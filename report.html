@@ -1,0 +1,522 @@
+<title>Oracle → Doris 抽取效能</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: one reading column; figures are full-width panels on shared seconds scales */
+:root {
+  --bg: #f6f7f9;
+  --surface: #ffffff;
+  --ink: #14181f;
+  --ink-2: #4a5260;
+  --ink-3: #7a8291;
+  --rule: #dfe3ea;
+  --accent: #1f4fa8;
+  --c1: #2a78d6; --c2: #eb6834; --c3: #1baf7a; --c4: #eda100; --c5: #e87ba4; --c6: #008300;
+  --s-other: #b9bfca;
+  --code-bg: #eef1f5;
+  --font-display: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
+  --font-body: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #12151a; --surface: #1a1e25; --ink: #eef0f4; --ink-2: #b7bdc8; --ink-3: #8790a0;
+    --rule: #2c323c; --accent: #7fa8f0;
+    --c1: #3987e5; --c2: #d95926; --c3: #199e70; --c4: #c98500; --c5: #d55181; --c6: #008300;
+    --s-other: #4a515d; --code-bg: #222731; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #12151a; --surface: #1a1e25; --ink: #eef0f4; --ink-2: #b7bdc8; --ink-3: #8790a0;
+  --rule: #2c323c; --accent: #7fa8f0;
+  --c1: #3987e5; --c2: #d95926; --c3: #199e70; --c4: #c98500; --c5: #d55181; --c6: #008300;
+  --s-other: #4a515d; --code-bg: #222731; color-scheme: dark;
+}
+
+body { background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 16px; line-height: 1.7; }
+.wrap { max-width: 880px; margin: 0 auto; padding-block: 48px 72px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: flex; flex-direction: column; gap: 48px; }
+section { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+h1, h2, h3 { font-family: var(--font-display); text-wrap: balance; margin: 0; line-height: 1.3; }
+h1 { font-size: clamp(28px, 5vw, 40px); font-weight: 900; letter-spacing: -0.01em; }
+h2 { font-size: 22px; font-weight: 700; border-top: 1px solid var(--rule); padding-top: 24px; }
+h3 { font-size: 17px; font-weight: 700; }
+p { margin: 0; max-width: 68ch; color: var(--ink-2); }
+p strong, li strong { color: var(--ink); }
+.eyebrow { font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); }
+.lede { font-size: 18px; color: var(--ink); max-width: 64ch; }
+.meta { font-size: 13px; color: var(--ink-3); font-family: var(--font-mono); }
+code { font-family: var(--font-mono); font-size: 0.88em; background: var(--code-bg); padding: 1px 6px; border-radius: 4px; }
+ul { margin: 0; padding-left: 1.2em; display: flex; flex-direction: column; gap: 8px; max-width: 72ch; color: var(--ink-2); }
+
+.tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.tile { background: var(--surface); border: 1px solid var(--rule); border-radius: 8px; padding: 16px; display: flex; flex-direction: column; gap: 4px; }
+.tile .name { font-size: 13px; color: var(--ink-2); font-weight: 500; }
+.tile .val { font-family: var(--font-mono); font-size: 30px; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.2; }
+.tile .val small { font-size: 15px; color: var(--ink-3); font-weight: 400; margin-left: 2px; }
+.tile .sub { font-size: 13px; color: var(--ink-3); font-family: var(--font-mono); }
+.tile.win { border-color: var(--accent); }
+.badge { align-self: flex-start; font-size: 11px; font-weight: 700; letter-spacing: 0.06em; color: var(--accent); border: 1px solid var(--accent); border-radius: 999px; padding: 0 8px; }
+@media (max-width: 600px) { .tiles { grid-template-columns: 1fr; } }
+
+.figure { background: var(--surface); border: 1px solid var(--rule); border-radius: 8px; padding: 20px; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.figure .cap { font-size: 13px; color: var(--ink-3); }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; color: var(--ink-2); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend i { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+.legend svg { display: block; }
+.scroll { overflow-x: auto; }
+.scroll svg { display: block; min-width: 600px; width: 100%; height: auto; }
+svg text { font-family: var(--font-mono); }
+.pt { cursor: default; }
+.pt:focus-visible { outline: none; }
+.pt:focus-visible circle.vis { stroke: var(--ink); stroke-width: 2; }
+
+.chart { display: grid; grid-template-columns: 150px minmax(0, 1fr) 56px; column-gap: 12px; row-gap: 12px; align-items: center; }
+.chart .lbl { font-size: 13px; font-weight: 500; color: var(--ink); line-height: 1.3; }
+.chart .tot { font-family: var(--font-mono); font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--ink); text-align: right; }
+.track { position: relative; height: 24px; }
+.bar { position: absolute; inset: 0 auto 0 0; display: flex; gap: 2px; background: var(--surface); }
+.seg { height: 100%; min-width: 1px; display: flex; align-items: center; justify-content: center; overflow: hidden;
+  font-family: var(--font-mono); font-size: 11px; color: #fff; font-weight: 600; cursor: default; }
+.seg:last-child { border-radius: 0 4px 4px 0; }
+.seg:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.axis { position: relative; height: 18px; grid-column: 2; }
+.axis span { position: absolute; transform: translateX(-50%); font-family: var(--font-mono); font-size: 11px; color: var(--ink-3); }
+.grid { position: absolute; inset: -4px 0 -4px 0; pointer-events: none; }
+.grid i { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--rule); }
+.axis-title { grid-column: 2; font-size: 12px; color: var(--ink-3); text-align: center; }
+@media (max-width: 600px) { .chart { grid-template-columns: 96px minmax(0, 1fr) 44px; column-gap: 8px; } .chart .lbl { font-size: 12px; } .seg { font-size: 0; } }
+
+#tip { position: fixed; z-index: 20; pointer-events: none; background: var(--ink); color: var(--bg); font-size: 12px; line-height: 1.5;
+  padding: 8px 10px; border-radius: 6px; font-family: var(--font-mono); white-space: nowrap; }
+
+.tbl-wrap { overflow-x: auto; border: 1px solid var(--rule); border-radius: 8px; background: var(--surface); }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th, td { padding: 9px 14px; text-align: right; border-bottom: 1px solid var(--rule); white-space: nowrap; }
+th:first-child, td:first-child { text-align: left; }
+thead th { font-size: 12px; font-weight: 500; color: var(--ink-3); letter-spacing: 0.04em; }
+tbody tr:last-child td { border-bottom: 0; }
+td.num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+td .sub { display: block; font-size: 11px; color: var(--ink-3); }
+td.best { color: var(--accent); font-weight: 600; }
+td .sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 8px; vertical-align: 0; }
+.kv td:first-child { color: var(--ink-2); white-space: normal; width: 8em; }
+.kv td:last-child { text-align: left; white-space: normal; }
+
+.cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.card { display: flex; flex-direction: column; gap: 8px; padding: 16px; background: var(--surface); border: 1px solid var(--rule); border-radius: 8px; min-width: 0; }
+.card p { font-size: 14px; }
+.card .big { font-family: var(--font-mono); font-size: 13px; color: var(--ink); }
+@media (max-width: 720px) { .cards { grid-template-columns: 1fr; } }
+
+pre { margin: 0; background: var(--code-bg); border-radius: 8px; padding: 14px 16px; overflow-x: auto; font-family: var(--font-mono); font-size: 13px; line-height: 1.6; color: var(--ink); }
+</style>
+
+<div class="wrap">
+
+<header style="display:flex;flex-direction:column;gap:14px">
+  <div class="eyebrow">Benchmark · 1,000,000 rows · 30 columns</div>
+  <h1>Oracle → Doris 抽取效能：從 1.76 秒優化到 0.95 秒</h1>
+  <p class="lede">同一張 100 萬筆、30 欄的 Oracle 表，讀出、轉成 CSV，再用 Stream Load 寫進 Doris。前半部是優化後的 <code>rust-fast</code> / <code>python-fast</code> 與原本最快實作的比較，以及每項優化的原理；後半部保留原本 6 種實作、1 到 8 個執行緒的基準測試。</p>
+  <div class="meta">2026-11-28 · 本機 colima (arm64, 8 vCPU / 16 GiB) · Oracle 26ai Free（限 2 CPU）· Doris 4.1.5</div>
+</header>
+
+<section>
+  <div class="tiles">
+    <div class="tile win"><span class="badge">最快</span><span class="name">rust-fast · 8 執行緒</span><span class="val">0.95<small>s</small></span><span class="sub">約 105 萬 rows/s · 原本 1.76s</span></div>
+    <div class="tile"><span class="name">python-fast · 8 執行緒</span><span class="val">1.12<small>s</small></span><span class="sub">約 89 萬 rows/s · 原本 3.16s</span></div>
+    <div class="tile"><span class="name">rust-fast · 單執行緒</span><span class="val">2.63<small>s</small></span><span class="sub">約 38 萬 rows/s · 原本 7.77s</span></div>
+  </div>
+  <p>時間都是從開始到最後一批 Stream Load 回傳 Success 為止，也就是資料完整寫進 Doris 的時間。優化前後的數字都在同一個環境、同樣的冷卻條件下各跑 3 輪取中位數。</p>
+</section>
+
+<section>
+  <h2>優化結果</h2>
+  <div class="tbl-wrap">
+    <table>
+      <thead><tr><th>實作</th><th>1 執行緒</th><th>8 執行緒</th><th>8 執行緒 rows/s</th></tr></thead>
+      <tbody>
+        <tr><td>Python thick + Arrow（原本 Python 最快）</td><td class="num">8.18</td><td class="num">3.16</td><td class="num">316,256</td></tr>
+        <tr><td>Python thin + Arrow</td><td class="num">7.25</td><td class="num">3.82</td><td class="num">261,917</td></tr>
+        <tr><td>Rust 逐筆（原本最快）</td><td class="num">7.77</td><td class="num">1.76</td><td class="num">566,893</td></tr>
+        <tr><td><strong>python-fast</strong></td><td class="num">3.56</td><td class="num">1.12</td><td class="num">889,680</td></tr>
+        <tr><td><strong>rust-fast</strong></td><td class="num best">2.63</td><td class="num best">0.95</td><td class="num best">1,053,741</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="meta" style="font-size:12px">單位：秒，3 輪中位數。30 次測試的 Doris checksum 全部相同。原始數據：results/fast_final.jsonl。</p>
+  <p><strong>先量出天花板。</strong>只讀 Oracle、不寫 Doris：8 個執行緒 <strong>0.46s</strong>。只寫 Doris、資料事先備好：<strong>0.61s</strong>。兩邊一起跑是 0.95s，因為 Oracle、Doris、抽取程式擠在同一台 8 vCPU 的虛擬機裡搶 CPU。再調執行緒數（4–16）或 arraysize（500–2000）都停在 0.93–1.1s，這台機器已經接近上限。</p>
+</section>
+
+<section>
+  <h2>優化原理</h2>
+  <div class="cards">
+    <div class="card">
+      <h3>1. 四段同時跑（管線化）</h3>
+      <div class="big">fetch → 轉 CSV → HTTP body，有界佇列串接</div>
+      <p>原本每個執行緒「讀完 → 轉完 → 壓完 → 送完」才做下一批，Oracle 在讀的時候 Doris 閒著，反之亦然。現在每個 worker 拆成三條執行緒，中間用有界佇列（bounded channel）接起來，總時間接近最慢那一段，而不是四段相加。佇列有上限，快的一段不會無限往前衝、把記憶體塞爆（背壓）。</p>
+    </div>
+    <div class="card">
+      <h3>2. 一個 worker 只送一次 chunked Stream Load</h3>
+      <div class="big">Transfer-Encoding: chunked · 每個 chunk 1 MB</div>
+      <p>不必等整批資料湊齊、算好長度才送。資料一邊產生一邊送進同一個 HTTP 請求，Doris 一邊收一邊解析、寫 memtable。每次 Stream Load 都有開交易、提交、發布版本的固定成本，從每 10 萬筆一次改成每個 worker 一次，固定成本也少了。</p>
+    </div>
+    <div class="card">
+      <h3>3. 用 ROWID 範圍切工作</h3>
+      <div class="big">每個 worker 只掃自己的 extent · 整張表只讀一次</div>
+      <p>執行計畫顯示 <code>WHERE id BETWEEN</code> 是 <code>TABLE ACCESS FULL</code>：8 個執行緒就讓只有 2 CPU 的 Oracle 把 544 MB 的表掃 8 遍。改成從 <code>DBA_EXTENTS</code> 讀出表在磁碟上的 extent 分布，依 block 數平均切成 ROWID 範圍（<code>DBMS_PARALLEL_EXECUTE</code> 的同一招），每段只掃自己的 block。切成執行緒數 × 4 段放進共用佇列，先做完的 worker 去拿下一段，不會被最慢的那個拖住。</p>
+    </div>
+    <div class="card">
+      <h3>4. 拿掉 gzip</h3>
+      <div class="big">省下壓縮約 1.9s CPU + Doris 解壓約 0.7s</div>
+      <p>壓縮是用 CPU 換頻寬。本機網路頻寬不是瓶頸、CPU 才是，所以 gzip 純粹是虧的。網路受限時（跨機房、雲端出口）可以設 <code>COMPRESS=lz4</code>：傳輸量 568 MB → 193 MB，CPU 成本比 gzip 低很多。</p>
+    </div>
+    <div class="card">
+      <h3>5. 自己寫 HTTP chunked（Rust 版最大的發現）</h3>
+      <div class="big">8 KB chunk × 7 萬個 → 1 MB chunk × 570 個</div>
+      <p>rust-fast 一開始在 1.0–3.0s 之間跳，Python 卻穩定 1.1s。查 reqwest 原始碼發現：用 Reader 當 body 時，它會切成 <strong>8 KB 一個 HTTP chunk</strong>，568 MB 變成約 7 萬個小 chunk，Doris 每個 chunk 都有固定處理成本。改成直接用 TcpStream 寫 HTTP/1.1，一次送 1 MB，Doris 收尾時間從 1–2s 降到約 0.25s，忽快忽慢的情況也沒了。</p>
+    </div>
+    <div class="card">
+      <h3>6. Python：多行程繞過 GIL</h3>
+      <div class="big">python-fast 8 執行緒 3.16s → 1.12s</div>
+      <p>多執行緒的 Python 同時只能有一個執行緒跑 Python 程式碼。改成 8 個行程（multiprocessing），各有自己的 GIL，再加上 Arrow 抓取，以及上面 1–4 的優化，用 generator 當 body 讓 requests 自動送 chunked。結果比原本的 Rust 還快。</p>
+    </div>
+    <div class="card">
+      <h3>7. Rust 轉 CSV 少花 CPU</h3>
+      <div class="big">NUMBER 直接輸出十進位 · itoa · 手寫時間格式</div>
+      <p>NUMBER 欄位直接用 Oracle 的十進位數字輸出，不經過 f64，值完全精確也比較快。整數用 <code>itoa</code>，時間欄位手寫格式化，字串直接借用、不複製。CPU 被搶時，抽取端每省一點，Oracle 和 Doris 就多一點。</p>
+    </div>
+    <div class="card">
+      <h3>8. 修掉測試環境的雜訊</h3>
+      <div class="big">同一個程式：1.0s ↔ 3.5s</div>
+      <p>TRUNCATE 會把舊分區留在 Doris 回收站一天，每跑一次留下約 600 MB，已累積 4.3 GB（磁碟 88% 滿），已改成 <code>TRUNCATE ... FORCE</code>。Doris 寫完後還會 compaction 10–30 秒，緊接著跑下一輪會互相搶 CPU，所以 <code>run_bench.sh</code> 現在每輪前會等 BE 閒下來。也關掉了 auto analyze。</p>
+    </div>
+  </div>
+  <h3>試過但沒有效果</h3>
+  <ul>
+    <li><strong>送 Arrow 格式給 Doris</strong>（<code>format: arrow</code>）：不比 CSV 快，而且更不穩定。</li>
+    <li><strong>Oracle SDU 從 8 KB 調到 2 MB</strong>：量不出差別。保留設定，沒有壞處。</li>
+    <li><strong>Doris <code>write_buffer_size</code></strong>（8–200 MB）：沒有改善，已改回預設值。</li>
+    <li><strong>bucket 數 4 / 16、RANDOM 分佈 + <code>load_to_single_tablet</code></strong>：沒有改善。這組是在修掉環境雜訊之前測的，只能當參考。</li>
+  </ul>
+</section>
+
+<section>
+  <h2>原本 6 種實作的基準測試：結論</h2>
+  <ul>
+    <li><strong>單執行緒時，Python 用 Arrow 就能追上 Rust。</strong>Python thin + Arrow 7.18s，Rust 逐筆 7.83s。Arrow 讓 Python 的 CSV 轉換從 3.85s 降到 0.84s，跟 Rust 一樣快。</li>
+    <li><strong>多執行緒時 Rust 明顯拉開差距。</strong>Rust 從 1 到 8 個執行緒幾乎照比例變快（7.83 → 4.23 → 2.33 → 1.65s）。Python 在 4 個執行緒之後就幾乎不再變快：逐筆版卡在約 7.5s，Arrow 版卡在約 3–4s。</li>
+    <li><strong>Python 卡住的原因是 GIL。</strong>Python 同一時間只有一個執行緒能跑 Python 程式碼。加執行緒後，各執行緒加總的讀取或轉換時間暴增（thin 讀取從 2.5s 變 43s），代表執行緒大多在等 GIL，而不是在做事。</li>
+    <li><strong>Rust 用 Arrow 反而比較慢。</strong>Rust 逐筆轉 CSV 只要 0.83s，經過 Arrow 再轉要 1.20s，讀取時間則一樣。Rust 本來就不需要靠 Arrow 加速。</li>
+    <li><strong>Python thin 比 thick 快，但加了 Arrow 和多執行緒後差距縮小。</strong>8 個執行緒時 thick + Arrow（3.06s）反而比 thin + Arrow（3.90s）快。這只是單輪結果，可能是 thick 在 C 函式庫內部會釋放 GIL。</li>
+    <li><strong>Oracle Free 的 2 CPU 限制還沒成為主要瓶頸。</strong>Rust 到 8 個執行緒仍持續變快。不過 Rust 各執行緒加總的讀取時間從 2.85s 增加到 4.66s，代表 Oracle 端已經開始擁擠。</li>
+  </ul>
+</section>
+
+<section>
+  <h2>執行緒數 vs 總時間</h2>
+  <div class="figure">
+    <h3>寫完 100 萬筆所需時間（秒，越低越好）</h3>
+    <div class="legend" id="lineLegend"></div>
+    <div class="scroll"><svg id="lines" viewBox="0 0 760 400" role="img" aria-label="六種實作在 1、2、4、8 個執行緒下的總時間折線圖"></svg></div>
+    <div class="cap">實線為逐筆抓取，虛線為 Arrow。1 個執行緒為 3 輪中位數，2、4、8 個執行緒各跑 1 輪。滑過或聚焦資料點可看數字。</div>
+  </div>
+
+  <div class="tbl-wrap">
+    <table>
+      <thead><tr><th>實作</th><th>1 執行緒</th><th>2 執行緒</th><th>4 執行緒</th><th>8 執行緒</th><th>1→8 加速</th></tr></thead>
+      <tbody id="matrix"></tbody>
+    </table>
+  </div>
+  <p class="meta" style="font-size:12px">單位：秒，下方小字為 rows/s。每欄最快的標為藍色。</p>
+</section>
+
+<section>
+  <h2>單執行緒：每一段花多少時間</h2>
+  <div class="figure">
+    <h3>各階段耗時（秒，1 個執行緒，取總時間為中位數的那一輪）</h3>
+    <div class="legend">
+      <span><i style="background:var(--c1)"></i>讀 Oracle</span>
+      <span><i style="background:var(--c2)"></i>轉 CSV</span>
+      <span><i style="background:var(--c3)"></i>gzip 壓縮</span>
+      <span><i style="background:var(--c4)"></i>Stream Load</span>
+      <span><i style="background:var(--s-other)"></i>連線與其他</span>
+    </div>
+    <div class="chart" id="stack"></div>
+    <div class="cap">滑過或聚焦色塊可看數字。「連線與其他」包含連線、查詢 id 範圍、以及各段之間的零碎時間。</div>
+  </div>
+  <div class="cards">
+    <div class="card">
+      <h3>讀 Oracle</h3>
+      <div class="big">Python thin + Arrow 2.13 · Python thin 2.52 · Rust 2.77–2.85 · Python thick 3.07–3.76</div>
+      <p>純 Python 的 thin 模式（Cython 實作）讀得最快，加上 Arrow 再快一點，因為不用為每一格建立 Python 物件。Rust 的 <code>oracledb</code> 也是直接走 Oracle 網路協定，沒有經過 Instant Client，但目前仍是 beta 版，讀取略慢於 Python thin。thick 要經過 OCI，是最慢的一組。</p>
+    </div>
+    <div class="card">
+      <h3>轉 CSV</h3>
+      <div class="big">Python 逐筆 3.85–3.93 · 其他四種 0.83–1.20</div>
+      <p>Python 逐筆要對 3,000 萬個值各呼叫一次 <code>str()</code>，是唯一明顯慢的。Python + Arrow 改由 pyarrow 的 C++ 程式整批轉換，速度跟 Rust 同級。Rust + Arrow 的 1.20s 比 Rust 逐筆的 0.83s 慢，因為 arrow-csv 要處理 Decimal 與時間格式。</p>
+    </div>
+    <div class="card">
+      <h3>gzip 壓縮（等級 1）</h3>
+      <div class="big">六種都是 1.87–1.95 · 568 MB → 137 MB（約 4.1 倍）</div>
+      <p>六種實作都用系統的 zlib，壓的是幾乎一樣的 CSV，所以時間相同。這一段約佔單執行緒總時間的 1/4。</p>
+    </div>
+    <div class="card">
+      <h3>Stream Load</h3>
+      <div class="big">六種都是 2.25–2.36</div>
+      <p>時間花在 Doris 解壓縮、解析 CSV、寫入。上一輪沒有 gzip 時約 1.56s（環境略有不同，僅供參考）。在本機網路下，gzip 多花約 1.9s 壓縮，Doris 又多花約 0.7s 解壓縮，<strong>整體是變慢的</strong>。只有在網路頻寬受限時（跨機房、雲端出口）gzip 才划算。</p>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>8 個執行緒：每一段花多少時間</h2>
+  <div class="figure">
+    <h3>平均每個執行緒在各階段的耗時（秒，8 個執行緒）</h3>
+    <div class="legend">
+      <span><i style="background:var(--c1)"></i>讀 Oracle</span>
+      <span><i style="background:var(--c2)"></i>轉 CSV</span>
+      <span><i style="background:var(--c3)"></i>gzip 壓縮</span>
+      <span><i style="background:var(--c4)"></i>Stream Load</span>
+      <span><i style="background:var(--s-other)"></i>等待與其他</span>
+    </div>
+    <div class="chart" id="stack8"></div>
+    <div class="cap">8 個執行緒同時在跑，每段時間取 8 個執行緒的加總再除以 8，代表每個執行緒平均花在該段的時間，疊起來約等於總時間。滑過色塊可同時看到平均值與加總值。條的總長度是實際總時間（牆鐘時間）。</div>
+  </div>
+  <ul>
+    <li><strong>Python thin</strong>：讀取佔了 5.4 秒，是單執行緒時（2.5 秒）的兩倍多。解碼要搶 GIL，執行緒大部分時間在排隊。</li>
+    <li><strong>Python thick</strong>：讀取在 C 函式庫內會釋放 GIL，所以讀取變短（2.1 秒），但轉 CSV 變成 3.8 秒，塞車點換了位置。</li>
+    <li><strong>Python + Arrow</strong>：每段都比逐筆短很多，但讀取仍佔一半以上，GIL 還是有影響。</li>
+    <li><strong>Rust</strong>：每段都很短，讀取（0.58 秒）和 Stream Load（0.54 秒）幾乎各佔一半。到這裡 Doris 寫入已經跟 Oracle 讀取一樣重，再加執行緒，兩端都可能成為瓶頸。</li>
+  </ul>
+</section>
+
+<section>
+  <h2>多執行緒時發生什麼事</h2>
+  <p>下表是各執行緒「加總」的階段時間。如果執行緒真的平行工作，加總時間應該跟單執行緒差不多，總時間則照比例下降；如果加總時間暴增，代表執行緒大多在排隊。</p>
+  <div class="tbl-wrap">
+    <table>
+      <thead><tr><th>實作 · 階段</th><th>1 執行緒</th><th>2 執行緒</th><th>4 執行緒</th><th>8 執行緒</th></tr></thead>
+      <tbody>
+        <tr><td><span class="sw" style="background:var(--c1)"></span>Python thin · 讀取加總</td><td class="num">2.52</td><td class="num">7.21</td><td class="num">17.72</td><td class="num">43.39</td></tr>
+        <tr><td><span class="sw" style="background:var(--c2)"></span>Python thick · 轉 CSV 加總</td><td class="num">3.93</td><td class="num">7.29</td><td class="num">14.50</td><td class="num">30.49</td></tr>
+        <tr><td><span class="sw" style="background:var(--c3)"></span>Python thin + Arrow · 讀取加總</td><td class="num">2.13</td><td class="num">3.21</td><td class="num">5.40</td><td class="num">12.69</td></tr>
+        <tr><td><span class="sw" style="background:var(--c5)"></span>Rust · 讀取加總</td><td class="num">2.85</td><td class="num">3.00</td><td class="num">3.32</td><td class="num">4.66</td></tr>
+        <tr><td><span class="sw" style="background:var(--c5)"></span>Rust · 轉 CSV 加總</td><td class="num">0.83</td><td class="num">0.90</td><td class="num">0.91</td><td class="num">1.02</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <ul>
+    <li><strong>Python thin 逐筆</strong>：讀取時解碼在 Python 裡做，要搶 GIL，8 個執行緒時加總讀取時間是單執行緒的 17 倍。</li>
+    <li><strong>Python thick 逐筆</strong>：讀取在 C 函式庫內會釋放 GIL，所以塞車的地方變成轉 CSV。</li>
+    <li><strong>Python + Arrow</strong>：大部分工作在 C++ 裡完成，GIL 影響小很多，所以能從 7s 降到 3–4s，但到 4 個執行緒以後也停住了。</li>
+    <li><strong>Rust</strong>：沒有 GIL，加總時間幾乎不變，總時間照比例下降。8 個執行緒時讀取加總開始上升，可能是 Oracle Free 的 2 CPU 限制開始出現影響。</li>
+    <li>要讓 Python 真的平行，可以改用多行程（multiprocessing）取代執行緒。前面的 python-fast 就是這樣做的：8 個行程 1.12s。</li>
+  </ul>
+</section>
+
+<section>
+  <h2>測試設定</h2>
+  <div class="tbl-wrap">
+    <table class="kv">
+      <tbody>
+        <tr><td>來源表</td><td>Oracle <code>APP.BENCH_WIDE</code>，1,000,000 筆，30 欄：6 個整數、6 個 NUMBER(p,s)、12 個 VARCHAR2/CHAR、5 個 DATE/TIMESTAMP，部分欄位含 NULL</td></tr>
+        <tr><td>抓取大小</td><td>10,000。Python 的 <code>arraysize</code>、<code>prefetchrows</code> 與 <code>fetch_df_batches(size=)</code>；Rust 的 <code>fetch_array_size</code>、<code>prefetch_rows</code> 與 <code>arrow_batch_size</code></td></tr>
+        <tr><td>壓縮</td><td>gzip 等級 1，Python <code>gzip</code> 與 Rust <code>flate2</code> 都使用系統 zlib</td></tr>
+        <tr><td>Stream Load</td><td>每個執行緒每 100,000 筆送一批；CSV，欄位分隔 <code>\x01</code>，NULL 為 <code>\N</code>，<code>compress_type: gz</code>；直接送 BE <code>:8040</code></td></tr>
+        <tr><td>多執行緒</td><td>依 id 平均切成 N 段，每個執行緒有自己的 Oracle 連線、HTTP 連線與 Stream Load，查詢為 <code>WHERE id BETWEEN :lo AND :hi</code></td></tr>
+        <tr><td>執行方式</td><td>原本 6 種實作：每個執行緒內，讀取、轉換、壓縮、寫入依序執行，每段可單獨計時；每次測試前 TRUNCATE Doris 表，並輪換各實作的執行順序</td></tr>
+        <tr><td>*-fast 實作</td><td>ROWID 範圍切成執行緒數 × 4 段；fetch / 轉 CSV / HTTP 三段重疊；每個 worker 一次 chunked Stream Load；不壓縮；arraysize 1,000；SDU 2 MB。需要先以 SYSDBA 執行 <code>sql/oracle_grants.sql</code></td></tr>
+        <tr><td>冷卻</td><td>優化結果那一節的數字：每次測試前 <code>TRUNCATE ... FORCE</code>，並等到 Doris BE 連續 3 次取樣 CPU &lt; 25% 才開始</td></tr>
+        <tr><td>測試輪數</td><td>1 個執行緒 3 輪取中位數；2、4、8 個執行緒各 1 輪</td></tr>
+        <tr><td>Python</td><td>Python 3.13 · python-oracledb 26.2.0 · pyarrow 26.0.1 · requests；thick 使用 Instant Client 23.26</td></tr>
+        <tr><td>Rust</td><td>rustc 1.95 · <code>oracledb</code> 26.0.0-beta.6（Oracle 官方純 Rust 驅動）· arrow-csv 60.1 · flate2 · reqwest 0.12 · release + LTO</td></tr>
+        <tr><td>資料庫</td><td>Oracle 26ai Free（<code>gvenzl/oracle-free:23-slim</code>，<code>cpu_count=2</code>）· Doris 4.1.5，1 FE（JVM 2 GB）+ 1 BE（<code>mem_limit=7G</code>），8 buckets，單副本</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section>
+  <h2>資料正確性</h2>
+  <p>每次寫完後在 Doris 算一組 checksum：筆數、<code>SUM(amount)</code>、<code>SUM(score)</code>、地址總長度、NULL 欄位計數、最大 timestamp、日期總和。<strong>36 次測試的 checksum 全部相同</strong>，代表 6 種實作、各種執行緒數寫進 Doris 的資料一致。</p>
+  <pre>1000000  49282942791.0000  49499901.000000  80139528  900000  833334  2021-03-05 16:04:17.000000  1664236789784800</pre>
+</section>
+
+<section>
+  <h2>解讀時要注意</h2>
+  <ul>
+    <li>後半部基準測試的數字是在修掉環境雜訊（回收站堆積、compaction 重疊）之前量的，絕對值偏慢、波動也較大。2、4、8 個執行緒只跑 1 輪。1 個執行緒 3 輪的差距在 0.1–1.0s 之間，多執行緒的數字可能有同樣程度的誤差，排名相近的（例如 8 個執行緒的兩個 Python Arrow）不要過度解讀。</li>
+    <li>Oracle 是 Free 版，固定只能用 2 個 CPU。正式環境的 Oracle 沒有這個限制，多執行緒的效果可能更好。</li>
+    <li>所有程式和資料庫都跑在同一台 Mac 的同一個虛擬機裡，彼此搶 CPU。絕對數字不代表正式環境，只適合比較相對差異。</li>
+    <li>Rust 的 <code>oracledb</code> 還是 beta 版，正式版的效能可能會改變。</li>
+    <li>上一份報告的 Rust 用的是 <code>oracle</code> crate（經過 Instant Client，等於 thick），而且沒有 gzip、Doris 記憶體設定也不同，所以不和這次直接比較。</li>
+  </ul>
+</section>
+
+<section>
+  <h2>重現方式</h2>
+  <pre>cd test_doris_pipeline
+./run_bench.sh 3                                   # 8 種實作 × 1/2/4/8/16 執行緒 × 3 輪
+THREADS="1 2 4 8" ./run_bench.sh 1                 # 指定執行緒數、跑 1 輪
+GZIP_LEVEL=1 ARRAY_SIZE=10000 ./run_bench.sh 1 rust-thin python-thin-arrow   # 只測指定實作
+docker exec -i oracle sqlplus -s / as sysdba &lt; sql/oracle_grants.sql   # *-fast 需要，只做一次
+THREADS="1 8" ./run_bench.sh 3 rust-fast python-fast rust-thin   # 優化版對照
+COMPRESS=lz4 THREADS=8 ./run_bench.sh 3 rust-fast               # 頻寬受限時改用 lz4</pre>
+  <p class="meta">程式：bench/python/bench.py · bench/rust/src/main.rs · bench/rust/src/fast.rs · bench/Dockerfile · run_bench.sh · 原始數據：results/fast_final.jsonl、results/matrix_t1.jsonl、results/matrix_t248.jsonl</p>
+</section>
+
+</div>
+<div id="tip" hidden></div>
+
+<script>
+const THREADS = [1, 2, 4, 8];
+const IMPLS = [
+  { key: "python-thin",        name: "Python thin",          color: "var(--c1)", dash: false,
+    totals: [10.693, 8.179, 7.566, 7.760], stages: { read: 2.516, xform: 3.852, gz: 1.881, load: 2.291 },
+    stages8: { read: 43.390, xform: 6.991, gz: 2.645, load: 3.116 } },
+  { key: "python-thick",       name: "Python thick",         color: "var(--c2)", dash: false,
+    totals: [12.080, 9.225, 7.342, 7.484], stages: { read: 3.759, xform: 3.931, gz: 1.879, load: 2.356 },
+    stages8: { read: 16.582, xform: 30.491, gz: 4.717, load: 4.643 } },
+  { key: "python-thin-arrow",  name: "Python thin + Arrow",  color: "var(--c3)", dash: true,
+    totals: [7.175, 4.943, 3.687, 3.896], stages: { read: 2.131, xform: 0.835, gz: 1.905, load: 2.260 },
+    stages8: { read: 12.693, xform: 9.306, gz: 2.544, load: 4.822 } },
+  { key: "python-thick-arrow", name: "Python thick + Arrow", color: "var(--c4)", dash: true,
+    totals: [8.412, 5.061, 3.682, 3.063], stages: { read: 3.068, xform: 0.882, gz: 1.948, load: 2.335 },
+    stages8: { read: 9.924, xform: 4.688, gz: 2.535, load: 5.912 } },
+  { key: "rust-thin",          name: "Rust",                 color: "var(--c5)", dash: false,
+    totals: [7.834, 4.231, 2.331, 1.653], stages: { read: 2.853, xform: 0.825, gz: 1.868, load: 2.246 },
+    stages8: { read: 4.655, xform: 1.023, gz: 2.063, load: 4.314 } },
+  { key: "rust-thin-arrow",    name: "Rust + Arrow",         color: "var(--c6)", dash: true,
+    totals: [8.195, 4.413, 2.844, 2.135], stages: { read: 2.771, xform: 1.203, gz: 1.874, load: 2.275 },
+    stages8: { read: 5.011, xform: 1.585, gz: 2.598, load: 5.619 } },
+];
+const ROWS = 1e6;
+const fmtRate = s => Math.round(ROWS / s / 1000).toLocaleString() + "K rows/s";
+
+const tip = document.getElementById("tip");
+function showTip(el, html) {
+  tip.innerHTML = html; tip.hidden = false;
+  const r = el.getBoundingClientRect(), t = tip.getBoundingClientRect();
+  let x = r.left + r.width / 2 - t.width / 2;
+  x = Math.max(8, Math.min(x, window.innerWidth - t.width - 8));
+  let y = r.top - t.height - 8; if (y < 8) y = r.bottom + 8;
+  tip.style.left = x + "px"; tip.style.top = y + "px";
+}
+function hideTip() { tip.hidden = true; }
+function bindTip(el, html) {
+  el.setAttribute("tabindex", "0"); el.setAttribute("aria-label", html.replace(/<[^>]+>/g, " "));
+  el.addEventListener("mouseenter", () => showTip(el, html));
+  el.addEventListener("mouseleave", hideTip);
+  el.addEventListener("focus", () => showTip(el, html));
+  el.addEventListener("blur", hideTip);
+}
+
+// legend for the line chart: swatch shows solid vs dashed
+(function () {
+  const lg = document.getElementById("lineLegend");
+  IMPLS.forEach(im => {
+    const s = document.createElement("span");
+    s.innerHTML = `<svg width="22" height="10" aria-hidden="true"><line x1="1" y1="5" x2="21" y2="5" stroke="${im.color}" stroke-width="2.5" ${im.dash ? 'stroke-dasharray="5 3"' : ""}/></svg>${im.name}`;
+    lg.appendChild(s);
+  });
+})();
+
+// line chart: x = thread count (evenly spaced), y = seconds 0–13
+(function () {
+  const svg = document.getElementById("lines"), NS = "http://www.w3.org/2000/svg";
+  const W = 760, H = 400, L = 48, R = 190, T = 16, B = 48, YMAX = 13;
+  const x = i => L + i * (W - L - R) / (THREADS.length - 1);
+  const y = v => T + (1 - v / YMAX) * (H - T - B);
+  const el = (tag, attrs, parent = svg) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); parent.appendChild(e); return e; };
+  for (let v = 0; v <= 12; v += 2) {
+    el("line", { x1: L, x2: W - R, y1: y(v), y2: y(v), stroke: "var(--rule)", "stroke-width": 1 });
+    el("text", { x: L - 8, y: y(v) + 4, "text-anchor": "end", "font-size": 12, fill: "var(--ink-3)" }).textContent = v;
+  }
+  THREADS.forEach((t, i) => {
+    el("text", { x: x(i), y: H - B + 22, "text-anchor": "middle", "font-size": 12, fill: "var(--ink-3)" }).textContent = t;
+  });
+  el("text", { x: (L + W - R) / 2, y: H - 8, "text-anchor": "middle", "font-size": 12, fill: "var(--ink-3)" }).textContent = "執行緒數";
+  el("text", { x: 12, y: T + 4, "font-size": 12, fill: "var(--ink-3)" }).textContent = "秒";
+
+  IMPLS.forEach(im => {
+    el("polyline", { points: im.totals.map((v, i) => `${x(i)},${y(v)}`).join(" "), fill: "none", stroke: im.color,
+      "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round", ...(im.dash ? { "stroke-dasharray": "6 4" } : {}) });
+  });
+  IMPLS.forEach(im => {
+    im.totals.forEach((v, i) => {
+      const g = el("g", { class: "pt" });
+      el("circle", { cx: x(i), cy: y(v), r: 12, fill: "transparent" }, g);
+      el("circle", { class: "vis", cx: x(i), cy: y(v), r: 4.5, fill: im.color, stroke: "var(--surface)", "stroke-width": 2 }, g);
+      bindTip(g, `${im.name} · ${THREADS[i]} 執行緒<br>${v.toFixed(2)} s · ${fmtRate(v)}`);
+    });
+  });
+
+  // direct labels at the right end, nudged apart so none overlap
+  const GAP = 17;
+  const labels = IMPLS.map(im => ({ im, v: im.totals[3], y: y(im.totals[3]) })).sort((a, b) => a.y - b.y);
+  for (let i = 1; i < labels.length; i++) labels[i].y = Math.max(labels[i].y, labels[i - 1].y + GAP);
+  const over = labels[labels.length - 1].y - (H - B);
+  if (over > 0) labels.forEach(l => l.y -= over);
+  for (let i = labels.length - 2; i >= 0; i--) labels[i].y = Math.min(labels[i].y, labels[i + 1].y - GAP);
+  labels.forEach(l => {
+    const x0 = x(3) + 10;
+    el("line", { x1: x(3) + 6, y1: y(l.v), x2: x0 + 4, y2: l.y, stroke: "var(--rule)", "stroke-width": 1 });
+    const t = el("text", { x: x0 + 8, y: l.y + 4, "font-size": 12, fill: "var(--ink)" });
+    t.textContent = `${l.im.name} ${l.v.toFixed(2)}`;
+  });
+})();
+
+// thread matrix table
+(function () {
+  const tb = document.getElementById("matrix");
+  const best = THREADS.map((_, i) => Math.min(...IMPLS.map(im => im.totals[i])));
+  IMPLS.forEach(im => {
+    const tr = document.createElement("tr");
+    tr.innerHTML = `<td><span class="sw" style="background:${im.color}"></span>${im.name}</td>` +
+      im.totals.map((v, i) => `<td class="num${v === best[i] ? " best" : ""}">${v.toFixed(2)}<span class="sub">${fmtRate(v)}</span></td>`).join("") +
+      `<td class="num">${(im.totals[0] / im.totals[3]).toFixed(1)}×</td>`;
+    tb.appendChild(tr);
+  });
+})();
+
+// stacked stage bars. threads > 1: stage values are summed over threads, so show the per-thread average
+function stackChart(id, key, threads, totalIdx, MAX, otherLabel, minLabel) {
+  const c = document.getElementById(id);
+  const labels = { read: "讀 Oracle", xform: "轉 CSV", gz: "gzip 壓縮", load: "Stream Load", other: otherLabel };
+  const colors = { read: "var(--c1)", xform: "var(--c2)", gz: "var(--c3)", load: "var(--c4)", other: "var(--s-other)" };
+  IMPLS.forEach(im => {
+    const raw = im[key], total = im.totals[totalIdx];
+    const s = { read: raw.read / threads, xform: raw.xform / threads, gz: raw.gz / threads, load: raw.load / threads };
+    const other = Math.max(0, +(total - s.read - s.xform - s.gz - s.load).toFixed(3));
+    const lbl = document.createElement("div"); lbl.className = "lbl"; lbl.textContent = im.name;
+    const track = document.createElement("div"); track.className = "track";
+    const g = document.createElement("div"); g.className = "grid";
+    for (let v = 0; v <= MAX; v += 2) { const i = document.createElement("i"); i.style.left = (v / MAX * 100) + "%"; g.appendChild(i); }
+    track.appendChild(g);
+    const bar = document.createElement("div"); bar.className = "bar"; bar.style.width = (total / MAX * 100) + "%";
+    [["read", s.read], ["xform", s.xform], ["gz", s.gz], ["load", s.load], ["other", other]].forEach(([k, v]) => {
+      const seg = document.createElement("div"); seg.className = "seg"; seg.style.background = colors[k];
+      seg.style.flex = v + " 0 0";
+      if (k !== "other" && v >= minLabel) seg.textContent = v.toFixed(2);
+      const sumNote = threads > 1 && k !== "other" ? `<br>${threads} 個執行緒加總：${raw[k].toFixed(3)} s` : "";
+      bindTip(seg, `${im.name} · ${threads} 執行緒<br>${labels[k]}${threads > 1 && k !== "other" ? "（每執行緒平均）" : ""}：${v.toFixed(3)} s（${(v / total * 100).toFixed(0)}%）${sumNote}`);
+      bar.appendChild(seg);
+    });
+    track.appendChild(bar);
+    const tot = document.createElement("div"); tot.className = "tot"; tot.textContent = total.toFixed(2);
+    c.append(lbl, track, tot);
+  });
+  const ax = document.createElement("div"); ax.className = "axis";
+  for (let v = 0; v <= MAX; v += 2) { const s = document.createElement("span"); s.textContent = v; s.style.left = (v / MAX * 100) + "%"; ax.appendChild(s); }
+  c.append(document.createElement("div"), ax, document.createElement("div"));
+  const t = document.createElement("div"); t.className = "axis-title"; t.textContent = "秒";
+  c.append(document.createElement("div"), t, document.createElement("div"));
+}
+stackChart("stack", "stages", 1, 0, 13, "連線與其他", 1.6);
+stackChart("stack8", "stages8", 8, 3, 8, "等待與其他", 0.9);
+</script>

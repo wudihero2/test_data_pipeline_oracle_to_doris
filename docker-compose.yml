@@ -1,0 +1,76 @@
+# Local Oracle + Apache Doris for pipeline testing
+# Oracle: gvenzl/oracle-free (the image Testcontainers uses for Oracle)
+# Doris:  apache/doris fe/be images from the official quick start
+services:
+  oracle:
+    image: gvenzl/oracle-free:23-slim
+    container_name: oracle
+    hostname: oracle
+    environment:
+      ORACLE_PASSWORD: oracle          # SYS / SYSTEM password
+      APP_USER: app
+      APP_USER_PASSWORD: app           # creates schema APP in FREEPDB1
+    ports:
+      - "1521:1521"
+    volumes:
+      - oracle-data:/opt/oracle/oradata
+    healthcheck:
+      test: ["CMD", "healthcheck.sh"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+    networks:
+      pipeline:
+        ipv4_address: 172.30.80.10
+
+  doris-fe:
+    image: apache/doris:fe-4.1.5
+    container_name: doris-fe
+    hostname: doris-fe
+    environment:
+      FE_SERVERS: fe1:172.30.80.2:9010
+      FE_ID: "1"
+    ports:
+      - "8030:8030"   # FE web UI / HTTP (stream load)
+      - "9030:9030"   # MySQL protocol
+    volumes:
+      - doris-fe-meta:/opt/apache-doris/fe/doris-meta
+      - ./doris-conf/fe.conf:/opt/apache-doris/fe/conf/fe.conf   # JVM heap 8g -> 2g
+    networks:
+      pipeline:
+        ipv4_address: 172.30.80.2
+
+  doris-be:
+    image: apache/doris:be-4.1.5
+    container_name: doris-be
+    hostname: doris-be
+    environment:
+      FE_SERVERS: fe1:172.30.80.2:9010
+      BE_ADDR: 172.30.80.3:9050
+    ports:
+      - "8040:8040"   # BE HTTP
+    ulimits:
+      nofile:
+        soft: 655350
+        hard: 655350
+    volumes:
+      - doris-be-storage:/opt/apache-doris/be/storage
+      - ./doris-conf/be.conf:/opt/apache-doris/be/conf/be.conf   # mem_limit = 7G
+    depends_on:
+      - doris-fe
+    networks:
+      pipeline:
+        ipv4_address: 172.30.80.3
+
+volumes:
+  oracle-data:
+  doris-fe-meta:
+  doris-be-storage:
+
+networks:
+  pipeline:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.30.80.0/24
