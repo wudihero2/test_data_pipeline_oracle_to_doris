@@ -1,3 +1,4 @@
 bench/rust/target*/
 .DS_Store
 __pycache__/
+ora2doris/target*/

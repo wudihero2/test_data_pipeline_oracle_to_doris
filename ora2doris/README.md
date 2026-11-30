@@ -1,0 +1,361 @@
+# ora2doris：Oracle（OCI thick mode）→ CSV → Doris Stream Load 專用程式
+
+為「舊版 Oracle、只能用 thick mode、文字編碼很怪」的情境寫的單一用途搬資料工具。直接呼叫 OCI（Oracle Call Interface），不經過任何通用 driver。
+
+> 圖文版的「為什麼快、和開源版差在哪、目前效能」：[`report.html`](report.html)
+
+- **支援各種版本的 Oracle client**：只用 Oracle 10g 起就有的 OCI 函式，`libclntsh` 在執行時才 dlopen。實測過 Instant Client **18.5 / 19.19 / 21.12 / 23.26**（x86_64）和 19 / 23（arm64），輸出完全相同。
+- **文字直接拿原始 bytes**：client charset 設成和資料庫相同，Oracle 就完全不轉碼。SQL 裡不需要 `UTL_RAW.CAST_TO_RAW`。
+  - 取出 bytes 後在 Rust 裡依參數解碼，可以逐欄指定，支援 40 多種編碼和 Oracle charset 名稱。
+  - Big5 照 Windows cp950 處理，支援造字對照表。
+- **型別**：NUMBER、BINARY_FLOAT/DOUBLE、DATE、TIMESTAMP（含 TZ/LTZ）、CHAR/VARCHAR2、NCHAR/NVARCHAR2、RAW、**CLOB/NCLOB/BLOB/LONG/LONG RAW**、ROWID/UROWID、INTERVAL。
+- **比開源 thick driver 快**：和 rust-oracle（ODPI-C）相比：
+  - 一般表：端到端快 **2.7 倍**，Oracle 端快 **6.3 倍**，CPU 用量不到一半；
+  - LOB 表：快 **4 倍**，CPU 用量約 **1/5**。
+
+```
+ora2doris/
+├── src/oci.rs          OCI FFI（dlopen）+ 薄包裝：Env/Conn/Stmt/define/fetch
+├── src/convert.rs      NUMBER/DATE/TIMESTAMP → 文字；文字解碼（cp950 造字表、CESU-8、encoding_rs）
+├── src/engine.rs       每個 worker 的 fetch → format → HTTP 三段 pipeline；欄位取法規劃
+├── src/doris.rs        手寫 HTTP/1.1 chunked Stream Load（100-continue、FE redirect、label 冪等）
+├── src/config.rs       CLI、ROWID 切分、worker 分配
+├── src/main.rs         規劃（charset、describe、extent）+ 啟動 worker + 報告
+├── src/bin/ref.rs      對照組：同樣架構但用開源 rust-oracle（ODPI-C），驗證正確性和比較速度
+├── src/bin/cp950_dump.rs  輸出整張 cp950 解碼表（和 Python codec 交叉比對用）
+├── build-linux.sh      產生 pod 用的 Linux binary（amd64/arm64，交叉編譯）
+├── report.html         圖文報告
+├── scripts/            dev.sh、bench.sh、doris_ceiling*.sh（Doris 上限實驗）、gen_*/verify_*（正確性驗證）
+└── sql/                測試表（Oracle / Doris）
+```
+
+## 1. 用法
+
+```bash
+export ORA_PASSWORD=... DORIS_PASSWORD=...          # 密碼用環境變數，不要放在命令列（ps 看得到）
+ora2doris \
+  --dsn db-host:1521/ORCL --user APP \
+  --table APP.CUSTOMER \
+  --encoding big5 \                                   # VARCHAR2/CHAR/CLOB/LONG 裡存的是 Big5（cp950）
+  --col-encoding ADDR_CN=gbk --col-encoding FILE_ID=hex \
+  --eudc-map /opt/ora2doris/eudc.txt \                # 公司造字表（可省略）
+  --on-delimiter quote \                              # 文字/CLOB 裡可能有換行時用
+  --workers 8 \
+  --doris-url http://doris-be:8040/api/ods/customer/_stream_load \
+  --label customer_{{ ts_nodash }}                    # Airflow：同一次執行重跑時用同一個 label
+```
+
+- `--table`：用 ROWID 範圍切成多段並行讀取，需要讀 `sys.dba_extents` / `dba_objects` 的權限（見 `../sql/oracle_grants.sql`），分區表也支援。
+- `--sql "SELECT ..."`：任意查詢，但只用一個 worker。
+- `--columns "a, b, TO_CHAR(c) c"` / `--where "..."`：限定欄位和條件。
+- `--output null`：只讀 Oracle、不寫 Doris，用來量 Oracle 端的上限。`--output csv:/tmp/x` 會寫成檔案。
+- 結束時 stdout 會印出一行 JSON 統計，診斷訊息走 stderr。結束碼：0 成功、1 有 worker 失敗、2 參數錯誤。
+- 完整參數請看 `ora2doris --help`，可用的編碼請看 `ora2doris --list-encodings`。
+
+### Airflow（BashOperator）
+
+```python
+BashOperator(
+    task_id="customer_to_doris",
+    bash_command=(
+        "install -m 755 /opt/airflow/dags/bin/ora2doris /tmp/ora2doris && "
+        "LD_LIBRARY_PATH=/opt/oracle/instantclient_19_19 /tmp/ora2doris "
+        "--dsn {{ var.value.ora_dsn }} --user APP --table APP.CUSTOMER --encoding big5 --workers 8 "
+        "--doris-url http://doris-be:8040/api/ods/customer/_stream_load "
+        "--label customer_{{ ts_nodash }}"
+    ),
+    env={"ORA_PASSWORD": "{{ var.value.ora_password }}", "DORIS_PASSWORD": "{{ var.value.doris_password }}"},
+    append_env=True,
+)
+```
+
+**重跑是冪等的：** worker *i* 的 label 是 `PREFIX_i`，每個 worker 負責哪幾段 ROWID 範圍是固定算出來的。用同一個 `--label` 重跑時，已經成功的 worker 會在讀 Oracle **之前**就被 Doris 回 `Label Already Exists`，直接跳過；只有失敗的 worker 會重做。
+
+## 2. 字元集與編碼（全部可用參數控制）
+
+| 參數 | 預設 | 作用 |
+|---|---|---|
+| `--client-charset` | `db` | OCI client 的 charset，用 Oracle 名稱。`db` 表示和資料庫相同，**完全不轉碼**，拿到原始 bytes。設成其他值的話，就由 Oracle 轉成那個 charset，程式再用對應的解碼器解碼 |
+| `--nchar-charset` | `AL32UTF8` | NCHAR/NVARCHAR2/NCLOB 的 client charset，在 define 時用 `OCI_ATTR_CHARSET_FORM` 指定 |
+| `--encoding` | 依資料庫 charset 自動對應 | CHAR/VARCHAR2/CLOB/LONG/RAW 的 bytes 用什麼解碼 |
+| `--col-encoding COL=ENC` | — | 逐欄覆蓋，可以重複給 |
+| `--eudc-map FILE` | — | Big5 造字對照表 |
+| `--on-invalid` | `replace` | 無法解碼的 bytes：換成 U+FFFD 並計數，或設成 `error` 直接失敗 |
+| `--list-encodings` | — | 列出所有可用的編碼名稱 |
+
+**原始 bytes 是怎麼拿出來的：**
+- 程式先讀 `NLS_CHARACTERSET`，再把 OCI 環境建成同一個 charset。Oracle 看到兩邊 charset 相同，就不做任何轉換或檢查。
+  - 實測：Big5 bytes 存在 AL32UTF8 資料庫裡，也能原樣拿到。
+  - 如果改成讓 Oracle 轉碼，同一筆資料會得到 `ORA-29275: partial multibyte character`，或被換成 `?`。
+- 把 VARCHAR2 define 成 SQLT_BIN 的做法行不通：OCI 會把字串當十六進位解析，回 ORA-01465。
+- SQL 裡寫 `UTL_RAW.CAST_TO_RAW(col)` 也支援，RAW 欄位一樣照 `--encoding` 解碼。真正的二進位資料（BLOB / LONG RAW / RAW）請用 `--col-encoding COL=hex`；BLOB 和 LONG RAW 預設就是 hex。
+
+**資料庫 charset 對應到的預設解碼器：**
+
+| 資料庫 charset | 預設解碼器 |
+|---|---|
+| AL32UTF8、US7ASCII | UTF-8 |
+| **UTF8**（Oracle 舊版的 UTF8，實際上是 CESU-8） | **CESU-8**：emoji 這類超過 U+FFFF 的字元會正確還原 |
+| ZHT16BIG5、ZHT16MSWIN950 | cp950 |
+| ZHT16HKSCS | big5-hkscs |
+| ZHS16GBK | gbk |
+| ZHS32GB18030 | gb18030 |
+| JA16SJIS / JA16EUC、KO16MSWIN949 | 對應的日文 / 韓文編碼 |
+| WE8/EE8/CL8/EL8/TR8/IW8/AR8/BLT8/VN8/TH8 系列 | 對應的 Windows / ISO 編碼 |
+
+- **US7ASCII 的資料庫裡常常存著 Big5：** 請明確給 `--encoding big5`。程式啟動時也會提醒。
+- **不支援的編碼：** EUC-TW、EBCDIC。遇到時請用 `--client-charset AL32UTF8`，讓 Oracle 來轉。
+
+**Big5 的兩種解碼方式：**
+
+| `--encoding` | 行為 |
+|---|---|
+| `big5`、`cp950`、`ms950` | **Windows cp950**：一般字和 Python 的 cp950 完全一致（13,503 個碼逐一比對過）。**造字區**（8140–A0FE、C6A1–C8FE、FA40–FEFE）對到 Unicode 私用區 U+E000–U+F848，和 Windows 的做法一樣，原始碼位可以還原 |
+| `big5-hkscs` | WHATWG Big5：造字區會被當成**香港字**，例如 `FA40` 變成 `𠕇`。只有資料真的是 HKSCS 才用這個 |
+
+**造字表** `--eudc-map`（範例在 `scripts/eudc_example.txt`）：每行寫 `FA40 U+2A6D6`、`FA40 2A6D6` 或 `FA40 𪛖`。
+
+## 3. CLOB / LONG / BLOB
+
+- 用 OCI 的 **LOB data interface**：CLOB/NCLOB/LONG 用 `SQLT_LVC` define，BLOB/LONG RAW 用 `SQLT_LVB` define（buffer 開頭 4 bytes 是長度）。
+- LOB 和一般欄位一樣一次 array fetch 多筆，**不需要每一列各拿一個 LOB locator 再去 server 讀**。
+- 參數：
+
+| 參數 | 預設 | 說明 |
+|---|---|---|
+| `--lob-max-bytes` | 1 MB | 每個值的上限 |
+| `--on-lob-overflow` | `error` | 超過上限時直接失敗；設成 `truncate` 則截斷並計數 |
+| `--fetch-buffer-mb` | 64 | 每組 buffer 的大小上限，程式會依此自動降低每次 fetch 的列數。例如 4 個 1 MB 的欄位，一次就抓 21 列 |
+
+- CLOB 裡常有換行、引號或反斜線，請加 `--on-delimiter quote`。
+  - 這會讓 Doris 用 `enclose:"`、`escape:\` 解析（需要 Doris 2.1 以上）。
+  - 只有含特殊字元的值才會加上引號，其他值不受影響。
+  - **注意：** Doris 在沒加引號的欄位裡也會處理 `\`，所以含 `\` 的值也必須加引號。這是實測發現的，已經處理好。
+
+## 4. 架構與優化原理
+
+```
+每個 worker = 1 個 Oracle session + 1 個 Stream Load，3 條 thread：
+
+ fetch thread ──(裝滿的 buffer set)──> format thread ──(1 MB CSV block)──> HTTP thread ──> Doris BE
+      ^──────────(空的 buffer set)─────────┘   ^──────────(空的 block)──────────┘
+```
+
+| 技巧 | 做法 | 為什麼快 |
+|---|---|---|
+| Array fetch 直接寫進自己的 buffer | `OCIDefineByPos` 把每個欄位綁到我們預先配置的 column-major 陣列（值 + indicator + 長度），一次 `OCIStmtFetch2` 取 N 列 | OCI 把每個值從網路 buffer 複製**一次**到我們的記憶體就結束了。沒有 Row 物件、沒有 String，也不會每個值配置一次記憶體 |
+| Buffer 重複使用 + 雙緩衝 | 每個 worker 有 3 組 buffer set 輪流用，每次 fetch 前用 `OCIDefineByPos` 換成另一組 | 穩定運作時完全不配置記憶體；OCI 填 B 組的同時，format thread 在處理 A 組 |
+| Schema 預先編譯 | 開始前 describe 一次，就決定好每欄的取法、寫法和解碼器 | 迴圈裡每個值只剩一個小 enum 的 match |
+| 用 Oracle 內部格式取值 | NUMBER 用 `SQLT_NUM`（base-100 bytes），DATE 用 `SQLT_DAT`（7 bytes），由我們自己轉成文字 | 精確、不經過 float、不受 NLS 影響 |
+| 文字不轉碼、不配置記憶體 | 拿原始 bytes：ASCII 直接 memcpy；非 ASCII 查表（cp950）或用 encoding_rs，**直接解碼寫進 CSV buffer** | 中間沒有 String 和暫存的 Vec |
+| LOB 一起 array fetch | `SQLT_LVC` / `SQLT_LVB` | 沒有 locator 也沒有額外的 round trip |
+| ROWID 範圍切分 | 從 `dba_extents` 算出 ROWID 區間，依 block 數平均分給 worker | 每個 session 只掃自己的 extent。用 `id BETWEEN` 切的話，每個 worker 都要掃一次全表 |
+| 一個 worker 一個 chunked Stream Load | 1 MB 一個 HTTP chunk，手寫的 HTTP/1.1 | Doris 一邊收資料一邊寫入，和讀 Oracle 重疊進行 |
+| SDU 64 KB | EZConnect 的 DSN 自動加上 `(SDU=65535)` | 每個網路封包變大、封包數變少，OCI 解析的開銷少 7% |
+| array size 256 | 每組 buffer 約 0.75 MB | buffer 留在 CPU 快取裡，轉換 CPU 少一半，記憶體也少 |
+| `memtable_on_sink_node: true` | Stream Load header | Doris 寫入時間少 26%，BE CPU 少 30% |
+| `Expect: 100-continue` | 先等 Doris 回應 header 再開始讀 Oracle | label 重複、權限錯誤這類問題在讀資料前就失敗；FE 的 307 redirect 也能自動跟著轉 |
+
+## 5. 正確性驗證
+
+| 驗證項目 | 方法 | 結果 |
+|---|---|---|
+| bench_wide（100 萬列 × 30 欄） | 和開源 rust-oracle thick 版**逐 byte 比對** CSV；Doris checksum | 完全相同 |
+| enc_test（20 萬列 × 15 欄：Big5、GBK、壞掉的 Big5、造字、UTF-8、NVARCHAR2、CHAR、RAW、NUMBER 極值、DATE 0001/9999、TIMESTAMP(9)、TZ、NULL） | 和 ref 逐 byte 比對；Python（codec + Decimal + python-oracledb）**獨立重算**每一格 | 全部一致 |
+| lob_test（20,000 列，620 MB：CLOB 0–300 KB 含換行、`\x01`、`"`、`\`、NCLOB、BLOB）、long_test（5,000 列）、longraw_test（2,000 列） | Python 逐值比對 CSV；載入 Doris 後**每列的 md5** 和 Oracle 比對 | 全部一致 |
+| 2 MB 的 CLOB | 預設報錯；`truncate` 會截斷並警告；`--lob-max-bytes 4194304` 可以完整取出 | 都如預期 |
+| 各種 client charset（db / ZHT16MSWIN950 / ZHS16GBK / UTF8 / US7ASCII）+ NCHAR | 實際跑過 | 解碼都正確；Oracle 無法表示的字元會由 Oracle 換成 `?` |
+| cp950 解碼表 | 所有雙位元組碼和 Python 比對 | 造字區以外完全相同 |
+| x86_64 binary + IC 18.5 / 19.19 / 21.12 / 23.26 | 輸出的 md5 | 全部相同 |
+| 冪等重跑 | 用同一個 `--label` 再跑一次 | 所有 worker 都跳過 |
+
+**測試時發現並修好的 bug：**
+- NUMBER 的 1E-130（`[0x80, …]`）和 9.99E125（指數 byte `0xFF`）原本解錯；
+- Doris 的 label 問題；
+- 換了 client charset 之後 NCHAR 亂碼（少設 charset form）；
+- Oracle `UTF8`（CESU-8）的 emoji 解不出來；
+- quote 模式下含 `\` 的值沒有加引號。
+
+## 6. 效能
+
+測試環境：同一台 8 核 colima VM 上跑 Oracle 23ai Free、Doris 4.1.5 和程式本身（CPU 共用），8 個 worker。
+
+以下數字都是分段優化後的新預設值，開源版也用同樣的設定（SDU、sink node、array size）：
+
+| 項目 | ora2doris | rust-oracle / ODPI-C thick |
+|---|---|---|
+| bench_wide 只讀 Oracle（100 萬列、568 MB CSV） | **0.34 s ≈ 295 萬列/s、1.67 GB/s** | 2.13 s（47 萬列/s） |
+| bench_wide 端到端寫入 Doris（交錯 5 輪中位數） | **1.09 s ≈ 91 萬列/s、519 MB/s** | 2.93 s |
+| lob_test 只讀 Oracle（620 MB，4 個 worker） | **0.32 s、1.95 GB/s** | 1.26 s、0.49 GB/s |
+| client CPU（bench_wide） | **1.47 core·s** | 3.37 core·s |
+| 記憶體（8 個 worker） | **65 MB** | 106 MB |
+
+### 分段優化
+
+每一段單獨量、單獨優化（交錯多輪取中位數），腳本和原始結果都在 `scripts/`、`results/`：
+
+| 段 | 量法 | 試過的做法 | 結果 | 採用 |
+|---|---|---|---|---|
+| ① Oracle → OCI | `--output fetch-only`（只抓不轉換），`scripts/seg1_oci.sh` | SDU 64 KB / 2 MB、prefetch、文字改用 SQLT_LVC | **SDU 64 KB：時間 −8%、CPU −7%**（封包變大，OCI 解析的封包數變少）。2 MB 沒有比 64 KB 更好；prefetch 反而變慢；LVC 沒有幫助 | `--sdu 65535` 設為預設 |
+| ② 轉 CSV | fetch-only 和 null 的差值，依欄位型別拆開量，`scripts/seg12.sh` | NUMBER 改用兩位數對照表；array size 100–1000 | **array 1000 → 256：轉換 CPU 0.87 → 0.41 core·s**（buffer 留在 CPU 快取裡），記憶體 115 → 65 MB。NUMBER 對照表的差異量不出來 | `--array-size 256` 設為預設 |
+| ③ HTTP 傳送 | chunk 64 KB / 1 MB / 8 MB、Content-Length、分段送 | — | 差異都小於雜訊 | 維持 1 MB |
+| ④ Doris 寫入 | 不經過 Oracle，直接灌現成檔案，同時量 BE CPU，`scripts/seg4_doris*.sh` | memtable_on_sink_node、表壓縮 LZ4/ZSTD、bucket 4/8/16、BE flush 並行度、**Arrow 格式** | **`memtable_on_sink_node: true`：Doris 時間 −26%（1.00 → 0.74 s）、BE CPU −30%**。表改 LZ4 −12%，但和 sink node 疊加沒有再變快。Arrow 反而更慢（1.1–1.4 s），因為 Doris 讀 Arrow 花的 CPU 比讀 CSV 還多 | header 預設帶 `memtable_on_sink_node: true` |
+| 整體 | 優化前和優化後交錯跑 5 輪，每輪都驗 checksum，`scripts/e2e_before_after.sh` | — | **1.35 s → 1.09 s（−19%）**，74 萬 → 91 萬列/s | — |
+
+### 各段和開源版的差異（同樣設定，`scripts/seg_vs_ref.sh`、`results/seg_vs_ref.log`、`results/oracle_server_cpu*.raw`）
+
+| 段 | 指標 | ora2doris | 開源 thick | 倍數 | 差異來源 |
+|---|---|---|---|---|---|
+| ① Oracle → client | 牆鐘（只抓） | 0.28 s | 1.94 s | 6.9× | 開源版要包 CAST_TO_RAW；同樣的 SQL 時 driver 本身也慢 1.5 倍 |
+| ① | client CPU | 1.04 | 1.79 | 1.7× | ODPI-C 每列先組 dpiData，再轉成 Rust 型別 |
+| ① | **Oracle server CPU** | **0.70** | **10.66** | **15×** | `UTL_RAW.CAST_TO_RAW` 是 PL/SQL：v$sql 顯示每次執行 0.40 秒 CPU，其中 0.30–0.34 秒是 PL/SQL |
+| ② 轉 CSV | client CPU | 0.42 | 1.62 | 3.9× | 開源版每個值配置一次 String / Vec |
+| ③④ HTTP + Doris | — | 共用 | 共用 | 1× | 同一個 Doris 模組 |
+| 整體 | 端到端 | 1.09 s | 2.93 s | 2.7× | — |
+
+**對照組：** 開源版直接拿字串、不包 CAST_TO_RAW 時是 0.56 s，client CPU 2.93，server CPU 0.67。但只有資料真的是資料庫 charset 時才能這樣拿，編碼怪的資料實務上只能包 CAST_TO_RAW。所以 ora2doris 的優勢分兩部分：driver 本身快 1.5 倍、CPU 少一半；另外靠 charset 直通，省掉 server 端 15 倍的 CPU。
+
+**依欄位型別的 client CPU**（core·s）：
+
+| 欄位 | ① 抓取：ours / 開源 | ② 轉換：ours / 開源 |
+|---|---|---|
+| 13 個 NUMBER | 0.41 / 0.68 | 0.16 / 0.26 |
+| 12 個 VARCHAR2 | 0.53 / 0.86 | 0.16 / 0.56 |
+| 2 個 DATE | 0.14 / 0.24 | 0.04 / 0.22 |
+| 3 個 TIMESTAMP | 0.21 / 0.28 | 0.06 / 0.44 |
+
+**每段的 client CPU 拆解**（新預設值，100 萬列）：
+
+| 段 | client CPU | 說明 |
+|---|---|---|
+| ① OCI 抓取 | 1.04 core·s | OCI 內部解析 Oracle 網路協定，已經到極限 |
+| ② 轉換 | 0.43 core·s | NUMBER 0.14、VARCHAR2 0.16、TIMESTAMP 0.07、DATE 0.03 |
+
+**還剩下的瓶頸：** Doris 單獨灌要 0.74 s，Oracle 單獨讀要 0.34 s，端到端卻是 1.09 s，因為三方在同一台 8 核 VM 上搶 CPU（Oracle 1.0 + 程式 1.5 + Doris BE 3.6 ≈ 6 core·s）。正式環境三方在不同機器上時，管線的時間會接近最慢的那一段，也就是 Doris 的 0.74 s，約 135 萬列/s。
+
+**Stream Load 是因為一次送太少才慢嗎？不是**（實驗腳本：`scripts/doris_ceiling.sh`、`doris_ceiling2.sh`）：
+- **每個 load 的量不小：** 每個 worker 一個 load，一個 load 約 71 MB / 12.5 萬列。
+- **Doris 自己就是上限：** 不經過 Oracle、直接拿現成的 CSV 灌 Doris，8 個 load 要 0.9–1.3 s，和我們端到端的 1.2 s 一樣。光 Doris BE 處理這 568 MB 就要 4.5–7.7 core·s 的 CPU。
+- **load 數：** 1 個 load 要 2.27 s，8 個最好，16 個反而變慢。
+- **chunk 大小和傳輸方式：** 64 KB、1 MB、8 MB 的 chunk，以及 Content-Length、切成 32/64 MB 分段，每種跑 3 輪，彼此的差異都小於雜訊（±0.4 s）。
+- **正式環境要更快，要從 Doris 端著手：** 多台 BE（不同 worker 或 pod 指向不同 BE）、bucket 數配合並行度，並讓 Oracle、程式和 Doris 跑在不同的機器上。
+
+### 記憶體
+
+峰值 RSS（`/usr/bin/time`）：
+
+| 情境 | ora2doris | 開源 thick |
+|---|---|---|
+| 只載入 client 函式庫 + 連線 | 24 MB | — |
+| 一般表，8 個 worker，新預設 array 256 | **65 MB** | 106 MB（同設定） |
+| 一般表，1 / 4 / 8 / 16 個 worker，舊 array 1000 | 35 / 70 / 115 / 209 MB | 8 個 worker：257 MB |
+| LOB 表，8 個 worker（預設） | **233 MB** | 580 MB |
+| LOB 表，8 個 worker，`--fetch-buffer-mb 16` | 148 MB | — |
+| LOB 表，8 個 worker，`--lob-max-bytes 8MB` | 515 MB | — |
+| 一般表，8 個 worker，array-size 5000（不建議，沒有變快） | 405 MB | — |
+
+- **用量組成：**
+  - 固定約 24 MB；
+  - 每個 worker 約 11–12 MB：3 組 fetch buffer、輪流使用的 1 MB CSV block，以及 OCI session。
+- **和表的大小無關：** buffer 會重複使用，不會把整張表放進記憶體。
+- **LOB 表：**
+  - 每組 buffer 最多佔用 `--fetch-buffer-mb`。
+  - Linux 只把真正寫到的部分算進記憶體，所以實測遠低於上限。
+  - 最壞情況：24 MB + worker 數 × 3 × fetch-buffer-mb。
+- **Pod 記憶體上限建議：**
+  - 一般表：約 30 MB + 15 MB × worker 數；
+  - 有 LOB 的表：30 MB + worker 數 × (3 × fetch-buffer-mb + 20 MB)。
+
+**省下的記憶體拿來累積多一點再送，有沒有用？沒有**（`scripts/accumulate.sh`，結果在 `results/accumulate.log`，3 輪中位數）：
+
+| `--block-size`（每次送出的大小） | 端到端 | 峰值記憶體 |
+|---|---|---|
+| **1 MB（預設）** | **1.44 s** | **129 MB** |
+| 8 MB | 1.54 s | 235 MB |
+| 32 MB | 1.36 s | 551 MB |
+| 128 MB（大於每個 worker 的全部輸出，等於全部累積完才送） | 1.68 s | 616 MB |
+
+- **為什麼沒用：** 每個 worker 本來就只開一個 Stream Load、一路串流送到底，「累積」只會改變每次送出的大小。
+- **代價：** Doris 要等資料累積完才能開始處理，記憶體增加 2–5 倍，速度沒有變快。全部累積完才送的設定最慢，因為讀 Oracle 和寫 Doris 無法重疊進行。
+- **省下的記憶體比較值得拿來：**
+  - 同一個 pod 同時跑更多張表或更多 worker；
+  - LOB 表調高 `--lob-max-bytes`；
+  - 把 pod 開小一點。
+
+**worker 數（新預設、端到端）：** 6 個 1.12 s、**8 個 1.09 s**、12 個 1.19 s。8 個最好；正式環境請依 CPU 數和 Doris BE 數調整 `--workers`。
+
+## 7. Doris 注意事項
+
+- **`group_commit: off_mode` 的意思是「關閉 group commit」**：走一般的交易式 load，不會因此掉資料。為什麼一定要帶這個 header，看 Doris 4.1.5 的原始碼（`be/src/service/http/action/stream_load.cpp`）就清楚了：
+
+  ```cpp
+  ctx->label = req->header(HTTP_LABEL_KEY);
+  Status st = _handle_group_commit(req, ctx);
+  if (!ctx->group_commit && ctx->label.empty()) ctx->label = generate_uuid_string();
+  // _handle_group_commit：
+  if (iequal(group_commit_header, OFF_MODE)) { ctx->group_commit = false; return Status::OK(); }  // label 保留
+  // _can_group_commit（只有沒帶這個 header 時才會走到這裡）：
+  if (is_chunk) { ctx->label = ""; }   // chunked 傳輸 → label 被清空 → 換成隨機 UUID
+  ```
+
+  - **不帶這個 header：** chunked 傳輸的 label 會被清掉，Airflow 重跑時資料就會重複寫入。
+  - **帶 `off_mode`：** 直接 return，label 保留，也不會走 group commit。
+  - 你們其他用 chunked 方式做 Stream Load 的程式，也請加上這個 header。
+- **`memtable_on_sink_node: true`（預設帶上）**：讓接收資料的 BE 直接組 memtable，省掉一次內部資料搬移。實測 Doris 時間少 26%、BE CPU 少 30%。Doris 2.1 以上才支援，舊版會忽略這個 header；要關掉可以用 `--header memtable_on_sink_node:false`。
+- **建表建議**：`"compression" = "LZ4"` 比預設值少 12% 寫入時間，代價是儲存空間稍大，看你們的取捨。也試過 Arrow 格式，比 CSV 慢，所以不採用。
+- **Oracle 連線數**：每次執行會開「worker 數 + 1」條 session，非 AL32UTF8 的情況是「+ 2」。DBA 設的 sessions/processes 上限要算進去。如果超過上限，或連續快速執行，會出現 `ORA-12516`。
+- **`--doris-url` 可以填 FE（8030）：** 程式會跟著 307 跳到 BE。但直接填 BE 的 8040 少一次轉跳。
+- **超過 Doris 型別範圍的值：** 在非 strict mode 下 Doris 會存成 NULL。需要的話加 `--header strict_mode:true`，讓載入直接失敗。
+
+## 8. 建置與部署
+
+```bash
+./build-linux.sh amd64    # 一般 x86_64 node，約 1 分鐘，產出 target-linux-amd64/.../ora2doris（1 MB）
+./build-linux.sh arm64    # ARM node
+```
+
+- binary 只依賴 `libc.so.6`、`libgcc_s.so.1`，需要 glibc ≥ 2.34。
+- 執行時需要 Instant Client：用 `LD_LIBRARY_PATH` 指到它的目錄，或用 `OCI_LIB=/path/libclntsh.so` 直接指定。舊版 client 還需要 `libaio1`。
+  - basic-lite 只認得 US7ASCII、WE8ISO8859P1、WE8MSWIN1252、UTF8、AL32UTF8 等少數 charset。
+  - 資料庫是 ZHT16BIG5、ZHT16MSWIN950 這類 charset 時，要用完整的 basic。
+- **不知道公司的 Oracle 是哪一版的話：** 先用 **Instant Client 19**，它可以連 11.2 以上的資料庫。連上後程式第一行會印出 server 的版本。如果是 10g 以前的版本，要改用 11.2 或 12.1 的 client，而這兩版現在需要用 Oracle 帳號登入才能下載。
+
+  | Instant Client | 可連的資料庫版本（以 Oracle Doc ID 207303.1 為準） |
+  |---|---|
+  | 23 | 19c 以上 |
+  | 21 | 12.1 以上 |
+  | 19 / 18 | 11.2 以上 |
+  | 12.1 / 11.2 | 10g、9i |
+
+- **還沒有連過真正的舊版資料庫：** 本機 Mac 上，Oracle 11g XE 在 x86 模擬下無法啟動（`ORA-00443: PMON did not start`）。
+- 推到 S3、再同步到 pod 的注意事項請看 `../docs/BUILD_AND_DEPLOY.md`。
+
+### 開發 / 測試
+
+```bash
+docker build -t ora2doris-dev -f docker/Dockerfile.dev docker    # Rust + Instant Client 19、23（arm64）
+scripts/dev.sh 'cargo build --release --bins --features reference && cargo test --release --lib'
+scripts/bench.sh 3 8                                                # 4 種實作輪流跑，附 Doris checksum
+```
+
+## 9. 限制：適合抓哪些表
+
+| 情況 | 狀態 | 說明 / 做法 |
+|---|---|---|
+| 一般表、分區表（含子分區） | ✅ | 依 ROWID 範圍平行讀，需要 dba_extents / dba_objects 的 SELECT 權限 |
+| IOT、view、外部表、DB link 遠端表 | ⚠️ 只能單一 worker | 沒有可以切的實體 ROWID / extent，改用 `--sql` |
+| 沒有 dba_extents 權限 | ⚠️ 只能單一 worker | 請 DBA 給權限（`../sql/oracle_grants.sql`）或改用 `--sql` |
+| NUMBER、FLOAT、BINARY_*、DATE、TIMESTAMP（含 TZ/LTZ）、CHAR/VARCHAR2、NCHAR/NVARCHAR2、RAW、ROWID、INTERVAL | ✅ | — |
+| CLOB、NCLOB、BLOB、LONG、LONG RAW | ✅ | 每個值上限由 `--lob-max-bytes` 控制（預設 1 MB，最大 2 GB）；有換行的文字請加 `--on-delimiter quote` |
+| XMLTYPE、物件型別、VARRAY、巢狀表、SDO_GEOMETRY | ⚠️ 先轉換 | 在 `--columns` 裡轉成文字（XMLSERIALIZE、JSON 函式、SDO_UTIL.TO_WKTGEOMETRY） |
+| BFILE | ❌ | 不支援 |
+| 西元前的日期 | ⚠️ | Doris DATETIME 不接受 |
+| TIMESTAMP WITH TIME ZONE | ⚠️ | 輸出該值本身時區的當地時間；需要 UTC 請用 `SYS_EXTRACT_UTC(c)` |
+| **抓取期間表還在被寫入** | ⚠️ | 各 worker 的查詢時間點不同，不是同一個快照；有 row movement 的分區表可能重複或漏抓。之後可以加 `AS OF SCN`（需要 FLASHBACK 權限和足夠的 undo） |
+| EUC-TW、EBCDIC 編碼 | ⚠️ | 用 `--client-charset AL32UTF8` 讓 Oracle 轉碼 |
+| 文字剛好是 `\N` | ⚠️ | error / replace 模式下 Doris 會當成 NULL；quote 模式沒問題 |
+| Oracle 連線數 | ⚠️ | 每次執行開「worker 數 + 1」條 session（非 AL32UTF8 時是 + 2），超過上限會出現 ORA-12516 |
+| Doris 單一 load | ✅ | 4.1.5 上限 100 GB（`streaming_load_max_mb`）、逾時 3 天 |
+| Doris 版本 | ✅ | 2.1 以上最好：memtable_on_sink_node 和 enclose/escape 需要 2.1 以上 |
+
+實測環境：Instant Client 18.5 / 19.19 / 21.12 / 23.26 連 Oracle 23ai Free，以及 Doris 4.1.5。還沒有連過真正的舊版資料庫。

@@ -1,0 +1,6 @@
+variant           wall s  fetch busy  client CPU
+ezconnect          0.313        1.74        1.10
+SDU 64K            0.287        1.47        1.02
+SDU 2M             0.299        1.51        1.03
+prefetch 256       0.351        1.95        1.27
+text LVC           0.333        1.80        1.14

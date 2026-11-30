@@ -1,0 +1,12 @@
+round 1 block    1 MB  total 1.841 s  rows 1000000  rss 143 MB
+round 1 block    8 MB  total 1.241 s  rows 1000000  rss 242 MB
+round 1 block   32 MB  total 1.355 s  rows 1000000  rss 530 MB
+round 1 block  128 MB  total 1.430 s  rows 1000000  rss 618 MB
+round 2 block    1 MB  total 1.090 s  rows 1000000  rss 122 MB
+round 2 block    8 MB  total 1.607 s  rows 1000000  rss 235 MB
+round 2 block   32 MB  total 1.223 s  rows 1000000  rss 551 MB
+round 2 block  128 MB  total 1.679 s  rows 1000000  rss 616 MB
+round 3 block    1 MB  total 1.438 s  rows 1000000  rss 129 MB
+round 3 block    8 MB  total 1.540 s  rows 1000000  rss 227 MB
+round 3 block   32 MB  total 1.547 s  rows 1000000  rss 570 MB
+round 3 block  128 MB  total 1.709 s  rows 1000000  rss 614 MB

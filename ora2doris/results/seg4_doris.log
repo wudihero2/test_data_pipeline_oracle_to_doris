@@ -1,0 +1,15 @@
+csv  base (8 buckets, default)     median 1.032s  (runs 2.09 1.03 0.82)  BE cpu 5.6 core-s
+csv  compression LZ4               median 0.739s  (runs 0.74 0.74 0.77)  BE cpu 3.7 core-s
+csv  compression ZSTD              median 0.822s  (runs 0.82 1.75 0.80)  BE cpu 4.2 core-s
+csv  4 buckets                     median 0.768s  (runs 0.77 0.79 0.74)  BE cpu 4.1 core-s
+csv  16 buckets                    median 0.834s  (runs 0.94 0.80 0.83)  BE cpu 4.0 core-s
+csv  memtable_on_sink_node         median 0.700s  (runs 0.70 0.65 0.77)  BE cpu 3.5 core-s
+csv  BE flush running limit 8      median 0.752s  (runs 0.74 0.75 0.80)  BE cpu 3.8 core-s
+arrow base                         median 1.440s  (runs 1.58 1.44 1.27)  BE cpu 6.4 core-s
+arrow compression LZ4              median 1.121s  (runs 1.15 1.12 0.96)  BE cpu 4.5 core-s
+
+variant     median s    min    max  BE core-s
+base           1.003   0.88   1.12        5.2
+lz4            0.885   0.81   0.90        4.2
+sink           0.743   0.68   0.78        3.6
+lz4+sink       0.764   0.70   0.91        4.1

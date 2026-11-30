@@ -1,0 +1,11 @@
+variant                         wall s  fetch busy  format busy  client CPU
+NUM 13 cols                      0.203        0.86         0.17        0.58
+NUM fetch-only                   0.199        0.74         0.00        0.44
+TEXT 12 cols                     0.253        1.19         0.19        0.74
+TEXT fetch-only                  0.235        1.04         0.00        0.58
+DATE 2                           0.155        0.37         0.03        0.18
+DATE fetch-only                  0.138        0.32         0.00        0.15
+TS 3                             0.164        0.49         0.08        0.28
+TS fetch-only                    0.144        0.40         0.00        0.21
+ALL a256                         0.387        2.19         0.53        1.50
+ALL fetch-only a256              0.323        1.75         0.00        1.09

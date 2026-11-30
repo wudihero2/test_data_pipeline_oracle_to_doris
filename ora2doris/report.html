@@ -1,0 +1,456 @@
+<title>ora2doris 效能報告</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: engineering report for colleagues
+   IDEA a control-room panel: one big readout, gauges beside it, then the wiring diagram
+   PICTURE the per-value path: open-source driver lane vs ora2doris lane, stations drawn as blocks
+   COLOUR steel panel, black ink, white, alarm red for ora2doris; night #16191c
+   TYPE Inter Tight 600 display + Inter / Noto Sans TC text
+   LAYOUT first screen: readout 40% left, comparison strips right; phone: stacked */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#16191c);--panel:light-dark(#d5dbe0,#22272c);--ink:light-dark(#0b0c0d,#eef1f3);--mute:light-dark(#4a5560,#a3adb6);--line:light-dark(#b3bcc4,#3a424a);--red:#e8251a;--grey:light-dark(#7d8892,#6f7a84);--code:light-dark(#eef1f3,#1d2125)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.6 Inter,"Noto Sans TC",system-ui,sans-serif;margin:0;overflow-x:clip}
+h1,h2,h3{font-family:"Inter Tight","Noto Sans TC",sans-serif;font-weight:700;letter-spacing:-.02em;line-height:1.12;margin:0}
+h1{font-size:clamp(32px,4.6vw,50px)}h2{font-size:clamp(22px,2.6vw,30px);margin-bottom:14px}h3{font-size:17px;margin-bottom:6px}
+p{margin:0 0 12px;max-width:72ch}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+.panel{background:var(--panel)}
+.lede{font-size:18px;color:var(--mute);margin-top:12px;max-width:62ch}
+.top{display:grid;gap:clamp(20px,3vw,44px);grid-template-columns:minmax(0,4fr) minmax(0,6fr);margin-top:28px;align-items:start}
+.readout{background:var(--ink);color:var(--bg);padding:24px 26px;border-radius:6px}
+.readout .big{font:700 clamp(48px,7vw,84px)/1 "Inter Tight",sans-serif;letter-spacing:-.03em;color:var(--red);white-space:nowrap}
+.readout .unit{font-size:16px;margin-top:6px;opacity:.85}
+.readout dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 18px;margin:22px 0 0}
+.readout dt{font-size:13px;opacity:.75}.readout dd{margin:0;font:600 22px/1.2 "Inter Tight",sans-serif;white-space:nowrap}
+.strips{display:grid;gap:16px}
+.strip h3{display:flex;justify-content:space-between;gap:12px;font-size:15px}
+.strip h3 span{color:var(--mute);font:500 14px Inter,sans-serif}
+.bar{display:grid;grid-template-columns:7.5em minmax(0,1fr) 5.2em;gap:10px;align-items:center;font-size:14px;margin-top:5px}
+.bar i{display:block;height:18px;border-radius:2px;background:var(--grey)}
+.bar.me i{background:var(--red)}
+.bar b{font-weight:600;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.lane{display:grid;grid-template-columns:9em minmax(0,1fr);gap:14px;align-items:center;padding:14px 0;border-top:1px solid var(--line)}
+.lane:first-of-type{border-top:0}
+.lane .who{font-weight:600}.lane .who small{display:block;color:var(--mute);font-weight:400;font-size:13px}
+.stations{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.st{padding:9px 12px;border-radius:4px;background:var(--bg);border:1px solid var(--line);font-size:14px;line-height:1.35}
+.st small{display:block;color:var(--mute);font-size:13px}
+.st.cost{border-color:var(--grey);background:color-mix(in srgb,var(--grey) 18%,var(--bg))}
+.st.me{border-color:var(--red);background:color-mix(in srgb,var(--red) 10%,var(--bg))}
+.arrow{color:var(--mute)}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(20px,3vw,40px)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600;font-size:14px;color:var(--mute)}
+td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+td.hot{color:var(--red);font-weight:600}
+.pipe{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:8px 0 18px}
+.pipe div{border:1px solid var(--line);border-radius:4px;padding:12px;background:var(--bg);font-size:14px}
+.pipe div b{display:block;font-family:"Inter Tight",sans-serif;font-size:16px;margin-bottom:4px}
+.pipe div:nth-child(2),.pipe div:nth-child(3){border-color:var(--red)}
+.stack{display:flex;height:34px;border-radius:3px;overflow:hidden;margin:10px 0 8px}
+.stack span{display:flex;align-items:center;justify-content:center;font-size:13px;color:#fff;white-space:nowrap;overflow:hidden}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--mute)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+pre{background:var(--code);padding:14px 16px;border-radius:4px;font:13px/1.55 ui-monospace,Menlo,monospace;overflow-x:auto;margin:10px 0 14px}
+code{font:14px ui-monospace,Menlo,monospace}
+ul{margin:0 0 12px;padding-left:1.2em}li{margin-bottom:6px}
+.note{font-size:14px;color:var(--mute)}
+.verdict{border-left:4px solid var(--red);padding:4px 0 4px 14px;margin:6px 0 16px;font-weight:500}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,19em),1fr));gap:14px}
+.card{border:1px solid var(--line);border-radius:4px;padding:14px 16px;background:var(--bg)}
+.card h3{margin-bottom:8px}.card p{font-size:15px;margin:0 0 8px}.card .num{color:var(--red);font-weight:600}
+td.ok{white-space:nowrap;font-weight:600}
+@media(max-width:860px){.top,.two{grid-template-columns:minmax(0,1fr)}.pipe{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.lane{grid-template-columns:minmax(0,1fr)}.bar{grid-template-columns:6.2em minmax(0,1fr) 4.6em}table{font-size:13px}th,td{padding:6px 4px}}
+</style>
+
+<section class="band panel">
+ <div class="wrap">
+  <h1>ora2doris 效能報告</h1>
+  <p class="lede">直接呼叫 OCI 的專用程式，和開源 thick driver（rust-oracle / ODPI-C）放在同樣的架構下比較：讀 Oracle 快 6.3 倍，端到端快 2.7 倍，CPU 不到一半，記憶體少 4 成。經過分段優化，端到端又再快了 19%。</p>
+  <div class="top">
+   <div class="readout">
+    <div class="big">2,950,000</div>
+    <div class="unit">列/秒：Oracle → CSV（30 欄寬表，8 worker，約 1.67 GB/s）</div>
+    <dl>
+     <dt>端到端寫進 Doris</dt><dd>91 萬 列/s</dd>
+     <dt>端到端吞吐</dt><dd>約 520 MB/s</dd>
+     <dt>LOB 讀取</dt><dd>1.95 GB/s</dd>
+     <dt>100 萬列的 client CPU</dt><dd>1.47 core·s</dd>
+    </dl>
+   </div>
+   <div class="strips" id="strips"></div>
+  </div>
+  <p class="note" style="margin-top:18px">測試環境：同一台 8 核 colima VM 上跑 Oracle 23ai Free、Doris 4.1.5 和程式本身。bench_wide 是 100 萬列 × 30 欄（568 MB CSV），lob_test 是 2 萬列、620 MB 的 CLOB/NCLOB/BLOB。時間取多輪的中位數。</p>
+ </div>
+</section>
+
+<section class="band">
+ <div class="wrap">
+  <h2>一個值從網路到 CSV 走過的路</h2>
+  <p>差距主要來自每個值經過的層數：每多一層，就多一次複製或記憶體配置。開源 driver 為了「什麼型別、什麼用法都支援」，要把值包成語言物件；ora2doris 只做一件事，所以可以直接把資料倒進最終格式。</p>
+  <div class="lane">
+   <div class="who">開源 thick<small>rust-oracle → ODPI-C → OCI</small></div>
+   <div class="stations">
+    <div class="st">網路封包</div><span class="arrow">→</span>
+    <div class="st cost">ODPI-C 的 buffer<small>dpiVar / dpiData</small></div><span class="arrow">→</span>
+    <div class="st cost">轉成 Rust 型別<small>每個值一次 String / Vec 配置</small></div><span class="arrow">→</span>
+    <div class="st cost">Row 物件<small>含 Rc，不能跨 thread</small></div><span class="arrow">→</span>
+    <div class="st cost">格式化成文字<small>再複製一次</small></div><span class="arrow">→</span>
+    <div class="st">CSV</div>
+   </div>
+  </div>
+  <div class="lane">
+   <div class="who">ora2doris<small>Rust → OCI</small></div>
+   <div class="stations">
+    <div class="st">網路封包</div><span class="arrow">→</span>
+    <div class="st me">OCI 直接寫進我們的欄位陣列<small>array fetch，buffer 重複使用</small></div><span class="arrow">→</span>
+    <div class="st me">從 Oracle 內部格式直接寫進 CSV block<small>NUMBER base-100、DATE 7 bytes、原始文字 bytes</small></div><span class="arrow">→</span>
+    <div class="st">CSV</div>
+   </div>
+  </div>
+ </div>
+</section>
+
+<section class="band panel">
+ <div class="wrap">
+  <h2>和開源版差在哪</h2>
+  <div class="scroll"><table>
+   <thead><tr><th>面向</th><th>開源 rust-oracle（ODPI-C）</th><th>ora2doris</th><th>效果</th></tr></thead>
+   <tbody id="diff"></tbody>
+  </table></div>
+ </div>
+</section>
+
+<section class="band">
+ <div class="wrap">
+  <h2>各段和開源版的差異（實測）</h2>
+  <p>每一段都用同樣的設定（8 個 worker、array 256、SDU 64 KB）分別量 ora2doris 和開源 rust-oracle，交錯多輪取中位數。①只抓資料、不轉換；②是「抓 + 轉 CSV」減去①；③④兩邊共用同一段程式，所以一樣。</p>
+  <div class="scroll"><table>
+   <thead><tr><th>段</th><th>指標</th><th>ora2doris</th><th>開源 thick</th><th>倍數</th><th>差異來源</th></tr></thead>
+   <tbody id="vsSeg"></tbody>
+  </table></div>
+  <h3 style="margin-top:22px">依欄位型別拆開（100 萬列，client CPU core·s）</h3>
+  <div class="scroll"><table>
+   <thead><tr><th>欄位</th><th>① 抓取 ours</th><th>① 抓取 開源</th><th>② 轉換 ours</th><th>② 轉換 開源</th><th>為什麼</th></tr></thead>
+   <tbody id="vsType"></tbody>
+  </table></div>
+  <div class="two" style="margin-top:26px">
+   <div>
+    <h3>Oracle server 端：被忽略的最大成本</h3>
+    <p>同一張表、同樣的執行計畫（plan hash 3876675459，ROWID 範圍掃描）、每次執行讀的 block 數也一樣，Oracle server 的 CPU 卻差了 15 倍。原因在 <code>v$sql</code> 裡看得很清楚：</p>
+    <div id="srvCpu"></div>
+    <p class="note" style="margin-top:8px">只讀 Oracle、8 個 worker，量 Oracle 容器的 CPU 秒數，3 輪中位數。</p>
+   </div>
+   <div>
+    <h3>為什麼 UTL_RAW.CAST_TO_RAW 這麼貴</h3>
+    <ul>
+     <li>用一般 driver 拿「怪編碼」文字的原始 bytes，只能在 SQL 裡包 <code>UTL_RAW.CAST_TO_RAW(col)</code>，這是你們現在的做法。</li>
+     <li><code>UTL_RAW</code> 是 PL/SQL 套件：Oracle 對<b>每一列的每個文字欄位</b>都要從 SQL 引擎切換到 PL/SQL 執行一次。12 欄 × 100 萬列就是 1,200 萬次切換。</li>
+     <li><code>v$sql</code> 實測：包了 CAST_TO_RAW 的查詢每次執行要 <b>0.40 秒 CPU，其中 0.30–0.34 秒是 PL/SQL</b>；不包的只要 0.016 秒。</li>
+     <li>ora2doris 把 OCI 的 client charset 設成和資料庫相同，Oracle 就會原樣送出 bytes，<b>不需要任何 SQL 函式</b>，server 端也零額外成本。</li>
+     <li>這個成本落在<b>正式環境的 Oracle 主機</b>上，其他使用這台資料庫的人也會被拖慢。</li>
+    </ul>
+   </div>
+  </div>
+ </div>
+</section>
+
+<section class="band panel">
+ <div class="wrap">
+  <h2>原理詳解：每一招為什麼有效</h2>
+  <div class="cards" id="principles"></div>
+ </div>
+</section>
+
+<section class="band">
+ <div class="wrap two">
+  <div>
+   <h2>每個 worker 的 pipeline</h2>
+   <div class="pipe">
+    <div><b>Oracle</b>ROWID 範圍，每個 session 只掃自己的 extent</div>
+    <div><b>fetch thread</b>OCIStmtFetch2 填 buffer set A／B／C</div>
+    <div><b>format thread</b>欄位陣列 → 1 MB CSV block</div>
+    <div><b>HTTP thread</b>chunked Stream Load 送到 BE</div>
+   </div>
+   <p>三段同時運作：OCI 填 B 組的同時，A 組在轉成 CSV，前一個 block 正在送往 Doris。用完的 buffer set 和 CSV block 都會送回池子重複使用，跑起來後完全不再配置記憶體。</p>
+   <p>開始前先用 <code>Expect: 100-continue</code> 和 Doris 確認：label 已經載入過、權限錯誤、表不存在這類問題，在讀 Oracle 之前就會知道。</p>
+  </div>
+  <div>
+   <h2>client CPU 花在哪</h2>
+   <p>用 perf 量 100 萬列（8 worker）。我們自己的轉換只佔 18%，其餘幾乎都在 OCI 內部解析 Oracle 的網路協定，這部分已經是 OCI 的極限。</p>
+   <div class="stack" id="perf"></div>
+   <div class="legend" id="perfl"></div>
+   <p class="note" style="margin-top:12px">依欄位型別拆開量：12 個 VARCHAR2 欄 0.75 core·s、13 個 NUMBER 欄 0.48、3 個 TIMESTAMP 欄 0.22、2 個 DATE 欄 0.11。</p>
+  </div>
+ </div>
+</section>
+
+<section class="band">
+ <div class="wrap">
+  <h2>分段優化：每一段各自量、各自改</h2>
+  <p>把管線拆成四段，每段用專門的方法單獨量測，交錯多輪取中位數，結果都保留在 <code>results/</code>。四段裡有三段找到了有效的改法：</p>
+  <div class="scroll"><table>
+   <thead><tr><th>段</th><th>單獨量測的方法</th><th>試過的做法</th><th>結果</th></tr></thead>
+   <tbody id="segTable"></tbody>
+  </table></div>
+  <div class="two" style="margin-top:24px">
+   <div>
+    <h3>端到端：優化前 → 優化後（交錯 5 輪中位數，checksum 全部一致）</h3>
+    <div id="e2e"></div>
+   </div>
+   <div>
+    <h3>④ Doris 寫入，不經過 Oracle（交錯 5 輪中位數）</h3>
+    <div id="seg4"></div>
+   </div>
+  </div>
+  <p class="note" style="margin-top:14px"><b>還剩下的瓶頸：</b>Doris 單獨灌要 0.74 秒，Oracle 單獨讀要 0.34 秒，端到端卻是 1.09 秒，因為三方在同一台 8 核 VM 上搶 CPU（Oracle 1.0 + 程式 1.5 + Doris 3.6 ≈ 6 core·s）。正式環境三方在不同機器上時，時間會接近最慢的 Doris 那段，也就是 0.74 秒，約 135 萬列/s。</p>
+ </div>
+</section>
+
+<section class="band panel">
+ <div class="wrap">
+  <h2>目前效能</h2>
+  <div class="scroll"><table>
+   <thead><tr><th>情境</th><th>時間</th><th>列/秒</th><th>MB/秒</th><th>開源 thick</th></tr></thead>
+   <tbody id="perfTable"></tbody>
+  </table></div>
+  <p class="note" style="margin-top:10px">MB 指輸出的 CSV 大小。不同的表欄寬不同，換算時請看 MB/s。正式環境的數字取決於 Oracle 和 Doris 的機器規格。</p>
+ </div>
+</section>
+
+<section class="band">
+ <div class="wrap two">
+  <div>
+   <h2>記憶體：同樣的工作，用量比開源版少</h2>
+   <div class="scroll"><table>
+    <thead><tr><th>情境（峰值 RSS）</th><th>ora2doris</th><th>開源 thick</th></tr></thead>
+    <tbody id="memTable"></tbody>
+   </table></div>
+   <p style="margin-top:14px"><b>用量從哪裡來：</b></p>
+   <ul>
+    <li><b>固定約 24 MB</b>：Instant Client 函式庫本身加一條連線。</li>
+    <li><b>每個 worker 約 5 MB</b>（array 256；舊預設 1000 時約 11–12 MB）：
+     <ul>
+      <li>3 組 fetch buffer，每組 = 每次 fetch 的列數 × 一列的寬度，256 列約 0.75 MB；</li>
+      <li>輪流使用的 1 MB CSV block；</li>
+      <li>OCI session。</li>
+     </ul>
+    </li>
+    <li>buffer 會重複使用，<b>用量和表的大小無關</b>：100 萬列和 1 億列一樣多。</li>
+    <li><b>LOB 表</b>：每組 buffer 最多 <code>--fetch-buffer-mb</code>（預設 64 MB）。Linux 只把真正寫到的部分算進記憶體，所以實測遠低於上限；但最壞情況可能到 24 MB + worker 數 × 3 × fetch-buffer-mb。</li>
+   </ul>
+   <p class="note"><b>Pod 記憶體上限怎麼設：</b></p>
+   <ul class="note">
+    <li>一般表：約 30 MB + 15 MB × worker 數。</li>
+    <li>有 LOB 的表：30 MB + worker 數 × (3 × fetch-buffer-mb + 20 MB)。</li>
+   </ul>
+  </div>
+  <div>
+   <h2>省下的記憶體拿來累積多一點再送？沒有幫助</h2>
+   <p class="verdict">每個 worker 本來就只開一個 Stream Load、一路串流送到底。「累積」只是改變每次送出的大小：Doris 要等資料累積完才能開始處理，記憶體增加 2–5 倍，速度卻沒有變快。</p>
+   <h3>每次送出的大小：端到端時間（3 輪中位數）</h3>
+   <div id="accT"></div>
+   <h3 style="margin-top:14px">同一組設定的峰值記憶體</h3>
+   <div id="accM"></div>
+   <p class="note" style="margin-top:8px">128 MB 大於每個 worker 的全部輸出（約 71 MB），等於全部累積完才一次送出。這時 Doris 必須等 Oracle 讀完才能開始，兩邊無法重疊進行，所以最慢。</p>
+   <p><b>省下的記憶體比較值得拿來：</b></p>
+   <ul>
+    <li>同一個 pod 同時跑更多張表或更多 worker；</li>
+    <li>LOB 表調高 <code>--lob-max-bytes</code>；</li>
+    <li>把 pod 開小一點，省成本。</li>
+   </ul>
+  </div>
+ </div>
+</section>
+
+<section class="band">
+ <div class="wrap two">
+  <div>
+   <h2>Stream Load 是因為一次送太少才慢嗎？不是</h2>
+   <p class="verdict">不經過 Oracle、直接拿現成的 CSV 灌 Doris 也要 0.9–1.3 秒，和當時端到端的 1.24 秒一樣。Doris 本身就是上限，所以後來的優化從 Doris 下手（見上方「分段優化」）。</p>
+   <ul>
+    <li>每個 worker 一個 load，約 71 MB / 12.5 萬列，量並不小。</li>
+    <li>Doris BE 解析並寫入 568 MB 要 4.5–7.7 core·s，和 Oracle、程式共用 8 核。</li>
+    <li>load 數：1 個要 2.27 s，8 個最好，16 個反而變慢。</li>
+    <li>chunk 64 KB / 1 MB / 8 MB、Content-Length、切成 32/64 MB 分段，各跑 3 輪，差異都小於雜訊（±0.4 s）。</li>
+   </ul>
+   <p>要更快只能從 Doris 端加資源：多台 BE（不同 worker 或 pod 指向不同 BE）、bucket 數配合並行度，並讓 Doris 和 Oracle、程式跑在不同機器上。</p>
+  </div>
+  <div>
+   <h3>只灌 Doris（現成 CSV，568 MB）</h3>
+   <div id="doris"></div>
+   <p class="note" style="margin-top:8px">每種設定 1 輪；chunk 那幾組另外各跑了 3 輪，差異都在雜訊範圍內。</p>
+  </div>
+ </div>
+</section>
+
+<section class="band panel">
+ <div class="wrap two">
+  <div>
+   <h2>group_commit: off_mode 不會掉資料</h2>
+   <p><code>off_mode</code> 的意思就是<b>關閉</b> group commit，走一般的交易式 load。之所以一定要帶這個 header，是因為 Doris 4.1.5 在沒帶它時，會把 chunked 傳輸的 label 清掉，結果重跑就會重複寫入。原始碼（<code>be/src/service/http/action/stream_load.cpp</code>）：</p>
+<pre>ctx-&gt;label = req-&gt;header(HTTP_LABEL_KEY);
+Status st = _handle_group_commit(req, ctx);
+if (!ctx-&gt;group_commit &amp;&amp; ctx-&gt;label.empty())
+    ctx-&gt;label = generate_uuid_string();
+
+// _handle_group_commit
+if (iequal(group_commit_header, OFF_MODE)) {
+    ctx-&gt;group_commit = false;   // 不用 group commit，label 保留
+    return Status::OK();
+}
+// _can_group_commit：只有沒帶這個 header 時才會走到
+if (is_chunk) { ctx-&gt;label = ""; }   // label 被清掉</pre>
+   <p class="note">實測：不帶 header 時 label 變成 UUID，同一份資料寫了兩次；帶 off_mode 時重跑，每個 worker 都收到 Label Already Exists 並跳過。</p>
+  </div>
+  <div>
+   <h2>正確性怎麼驗證的</h2>
+   <ul id="verify"></ul>
+   <h3 style="margin-top:18px">編碼重點</h3>
+   <ul>
+    <li><b>預設把 client charset 設成和資料庫相同</b>，Oracle 就不轉碼，Big5 bytes 原封不動拿到；改成讓 Oracle 轉的話，同樣的資料會出現 ORA-29275 或 <code>?</code>。</li>
+    <li><b>Big5 照 Windows cp950 處理</b>：一般字和 Python cp950 完全一致；造字區轉成私用區 U+E000–U+F848，可以用 <code>--eudc-map</code> 換成真正的字。WHATWG 的 Big5 會把造字變成香港字。</li>
+    <li>Oracle 舊版的 <code>UTF8</code> 其實是 CESU-8，emoji 這類字元需要另外處理，已支援。</li>
+   </ul>
+  </div>
+ </div>
+</section>
+
+<section class="band">
+ <div class="wrap">
+  <h2>限制：適合抓哪些表</h2>
+  <p>大部分表可以直接抓。下面列出需要換做法或要注意的情況：</p>
+  <div class="scroll"><table>
+   <thead><tr><th>情況</th><th>狀態</th><th>說明 / 做法</th></tr></thead>
+   <tbody id="limits"></tbody>
+  </table></div>
+  <p class="note" style="margin-top:10px">實測環境：Instant Client 18.5 / 19.19 / 21.12 / 23.26 連 Oracle 23ai Free，以及 Doris 4.1.5。還沒有連過真正的舊版資料庫（10g / 11g），在 Mac 上用 x86 模擬跑 Oracle 11g XE 無法啟動。</p>
+ </div>
+</section>
+
+<script>
+{
+const strips=[
+ {t:"只讀 Oracle：bench_wide 100 萬列",u:"秒，越短越好",me:0.34,oss:2.13,fmt:v=>v.toFixed(2)+" s"},
+ {t:"端到端寫入 Doris（交錯 5 輪中位數）",u:"秒",me:1.09,oss:2.93,fmt:v=>v.toFixed(2)+" s"},
+ {t:"LOB 讀取：620 MB",u:"秒",me:0.32,oss:1.26,fmt:v=>v.toFixed(2)+" s"},
+ {t:"client CPU：100 萬列",u:"core·s",me:1.47,oss:3.37,fmt:v=>v.toFixed(2)},
+ {t:"記憶體：8 個 worker",u:"MB",me:65,oss:106,fmt:v=>v+" MB"}];
+document.getElementById("strips").innerHTML=strips.map(s=>{const m=Math.max(s.me,s.oss);
+ return `<div class="strip"><h3>${s.t}<span>${(s.oss/s.me).toFixed(1)}× · ${s.u}</span></h3>
+ <div class="bar me"><span>ora2doris</span><i style="width:${s.me/m*100}%"></i><b>${s.fmt(s.me)}</b></div>
+ <div class="bar"><span>開源 thick</span><i style="width:${s.oss/m*100}%"></i><b>${s.fmt(s.oss)}</b></div></div>`}).join("");
+
+const diff=[
+ ["取值方式","每列轉成 Row 物件，每個值再轉成 String / Vec","OCIDefineByPos 綁到自己的欄位陣列，一次 fetch N 列","每個值只複製一次，沒有任何記憶體配置"],
+ ["Buffer","每次 fetch 都要經過 ODPI-C 的 buffer 再轉一次","3 組 buffer set 輪流用，fetch 前換一組","抓資料和轉格式同時進行，跑起來後不再配置記憶體"],
+ ["NUMBER","ODPI-C 轉成文字，再變成 String","拿 Oracle 內部的 base-100 bytes，直接寫成十進位","精確，不經過 float、不受 NLS 影響"],
+ ["文字編碼","driver 固定用 UTF-8：特殊編碼要在 SQL 裡寫 UTL_RAW.CAST_TO_RAW，取出 Vec 再解碼","client charset = DB charset，Oracle 不轉碼；直接解碼寫進 CSV","SQL 不用改、server 不必多算，也沒有中間的字串"],
+ ["LOB","一般用法是 locator，每列各自讀","LOB data interface（SQLT_LVC）和其他欄位一起 array fetch","LOB 快 4 倍，CPU 1/5"],
+ ["型別判斷","每個值都要經過泛型轉換","開始前 describe 一次就決定每欄怎麼取、怎麼寫","迴圈裡只剩一個小 enum 的 match"],
+ ["Thread 模型","Row 含 Rc，取值和格式化只能在同一條 thread","fetch / format / HTTP 三條 thread","Oracle、CPU、Doris 三邊同時運作"],
+ ["Doris","（不在 driver 的範圍內）","chunked 1 MB、100-continue、off_mode、固定的 label","重跑時冪等，問題在讀資料前就能發現"]];
+document.getElementById("diff").innerHTML=diff.map(r=>`<tr><td><b>${r[0]}</b></td><td>${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td></tr>`).join("");
+
+const perf=[["ora2doris 轉換",18,"#e8251a"],["OCI 解析欄位",34,"#4a5560"],["OCI 字元複製",14,"#7d8892"],["libc / kernel",9,"#a3adb6"],["其他 OCI",25,"#5d6871"]];
+document.getElementById("perf").innerHTML=perf.map(p=>`<span style="width:${p[1]}%;background:${p[2]}">${p[1]>=12?p[1]+"%":""}</span>`).join("");
+document.getElementById("perfl").innerHTML=perf.map(p=>`<span><i style="background:${p[2]}"></i>${p[0]} ${p[1]}%</span>`).join("");
+
+const rows=[
+ ["bench_wide 只讀 Oracle（100 萬列 × 30 欄）","0.34 s","2,950,000","1,670","2.13 s"],
+ ["bench_wide 端到端寫入 Doris（交錯 5 輪中位數）","1.09 s","914,000","519","2.93 s"],
+ ["lob_test 只讀 Oracle（2 萬列，620 MB LOB）","0.32 s","63,000","1,950","1.26 s"],
+ ["long_test 只讀 Oracle（5,000 列 LONG）","0.10 s","50,000","610","0.10 s"],
+ ["enc_test 端到端（20 萬列，Big5/GBK 解碼）","0.29 s","700,000","160","—"]];
+document.getElementById("perfTable").innerHTML=rows.map((r,i)=>`<tr><td>${r[0]}</td><td class="n ${i<3?"hot":""}">${r[1]}</td><td class="n">${r[2]}</td><td class="n">${r[3]}</td><td class="n">${r[4]}</td></tr>`).join("");
+
+const doris=[["1 個 load",2.27],["4 個 load",1.60],["8 個 load",1.30],["16 個 load",1.72],["8 個 · 64 KB chunk",1.47],["8 個 · 8 MB chunk",1.20],["8 個 · Content-Length",0.91],["ora2doris 端到端",1.24]];
+const dm=Math.max(...doris.map(d=>d[1]));
+document.getElementById("doris").innerHTML=doris.map(d=>`<div class="bar ${d[0].startsWith("ora2doris")?"me":""}" style="grid-template-columns:11em minmax(0,1fr) 3.6em"><span>${d[0]}</span><i style="width:${d[1]/dm*100}%"></i><b>${d[1].toFixed(2)} s</b></div>`).join("");
+
+const mem=[["只載入 client 函式庫 + 連線","24 MB","—"],["一般表，8 個 worker（新預設 array 256）","65 MB","106 MB"],["一般表，1 個 worker","35 MB","—"],["一般表，4 個 worker","70 MB","—"],["一般表，8 個 worker（舊 array 1000）","115 MB","257 MB"],["一般表，16 個 worker","209 MB","—"],["LOB 表，8 個 worker（預設）","233 MB","580 MB"],["LOB 表，8 個 worker，--fetch-buffer-mb 16","148 MB","—"],["LOB 表，8 個 worker，--lob-max-bytes 8MB","515 MB","—"],["一般表，8 個 worker，array-size 5000（不建議）","405 MB","—"]];
+document.getElementById("memTable").innerHTML=mem.map((r,i)=>`<tr><td>${r[0]}</td><td class="n ${i==1||i==6?"hot":""}">${r[1]}</td><td class="n">${r[2]}</td></tr>`).join("");
+const acc=[["1 MB（預設）",1.44,129],["8 MB",1.54,235],["32 MB",1.36,551],["128 MB 全部累積",1.68,616]];
+const at=Math.max(...acc.map(a=>a[1])),am=Math.max(...acc.map(a=>a[2]));
+const accRow=(a,v,m,f)=>`<div class="bar ${a[0].startsWith("1 MB")?"me":""}" style="grid-template-columns:9em minmax(0,1fr) 4.6em"><span>${a[0]}</span><i style="width:${v/m*100}%"></i><b>${f(v)}</b></div>`;
+document.getElementById("accT").innerHTML=acc.map(a=>accRow(a,a[1],at,v=>v.toFixed(2)+" s")).join("");
+document.getElementById("accM").innerHTML=acc.map(a=>accRow(a,a[2],am,v=>v+" MB")).join("");
+
+const seg=[
+ ["① Oracle → OCI","--output fetch-only（只抓不轉換）","SDU 64 KB / 2 MB、prefetch、文字改用 SQLT_LVC","<b>SDU 64 KB：時間 −8%、CPU −7%</b>。封包變大、封包數變少，OCI 解析的開銷跟著少。prefetch 反而變慢，LVC 沒有幫助。已設為預設 --sdu 65535"],
+ ["② 轉 CSV","fetch-only 和 null 相減，依欄位型別拆開量","NUMBER 改用兩位數對照表；array size 100–1000","<b>array 1000 → 256：轉換 CPU 0.87 → 0.41 core·s</b>，buffer 留在 CPU 快取裡；記憶體也從 115 MB 降到 65 MB"],
+ ["③ HTTP 傳送","每次送出的大小 64 KB～128 MB、Content-Length、分段送","—","差異都小於雜訊，維持 1 MB"],
+ ["④ Doris 寫入","直接灌現成檔案，同時量 BE CPU","sink node、LZ4/ZSTD、bucket 4/8/16、flush 並行度、Arrow 格式","<b>memtable_on_sink_node：時間 −26%、BE CPU −30%</b>，已設為預設 header。表改 LZ4 −12%，列為建議。Arrow 反而更慢"]];
+document.getElementById("segTable").innerHTML=seg.map(r=>`<tr><td><b>${r[0]}</b></td><td>${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td></tr>`).join("");
+const barList=(id,data,unit,best)=>{const m=Math.max(...data.map(d=>d[1]));document.getElementById(id).innerHTML=data.map(d=>`<div class="bar ${d[0]===best?"me":""}" style="grid-template-columns:10.5em minmax(0,1fr) 4.2em"><span>${d[0]}</span><i style="width:${d[1]/m*100}%"></i><b>${d[1].toFixed(2)} ${unit}</b></div>`).join("")};
+barList("e2e",[["優化前",1.351],["優化後",1.094],["開源 thick（同設定）",2.932]],"s","優化後");
+barList("seg4",[["base",1.003],["表改 LZ4",0.885],["sink node",0.743],["LZ4 + sink node",0.764],["Arrow 格式",1.44]],"s","sink node");
+
+const vsSeg=[
+ ["① Oracle → client","牆鐘（只抓，30 欄）","0.28 s","1.94 s","6.9×","開源版要包 CAST_TO_RAW 才拿得到原始 bytes，Oracle server CPU 多 15 倍；同樣的 SQL 時 driver 本身也慢 1.5 倍"],
+ ["① Oracle → client","client CPU","1.04","1.79","1.7×","ODPI-C 每列要先組 dpiData 再轉成 Rust 型別；我們讓 OCI 直接寫進欄位陣列"],
+ ["① Oracle → client","Oracle server CPU","0.70","10.66","15×","CAST_TO_RAW 是 PL/SQL，每個值切換一次；同 SQL 不包時兩邊都是 0.7"],
+ ["② 轉 CSV","client CPU","0.42","1.62","3.9×","開源版每個值配置一次 String / Vec 再格式化；我們從 Oracle 內部格式直接寫進 CSV block"],
+ ["①+② 合計","牆鐘（只讀 Oracle）","0.34 s","2.13 s","6.3×","—"],
+ ["③④ HTTP + Doris","時間","共用","共用","1×","兩邊共用同一個 Doris 模組（chunked、sink node、off_mode）"],
+ ["整體","端到端","1.09 s","2.93 s","2.7×","端到端被 Doris 寫入時間蓋過一部分，所以倍數比只讀 Oracle 時小"],
+ ["整體","記憶體（8 worker）","65 MB","106 MB","1.6×","開源版每列都是物件；我們只有 3 組固定的 buffer"]];
+document.getElementById("vsSeg").innerHTML=vsSeg.map(r=>`<tr><td><b>${r[0]}</b></td><td>${r[1]}</td><td class="n hot">${r[2]}</td><td class="n">${r[3]}</td><td class="n">${r[4]}</td><td>${r[5]}</td></tr>`).join("");
+const vsType=[
+ ["13 個 NUMBER","0.41","0.68","0.16","0.26","我們拿 Oracle 內部的 base-100 bytes 直接查表寫成十進位；開源版經過 ODPI-C 轉成字串，再變成 Rust String"],
+ ["12 個 VARCHAR2","0.53","0.86","0.16","0.56","開源版：server 端跑 CAST_TO_RAW → 回傳 RAW → Vec<u8> → 解碼成 String → 再複製一次；我們：原始 bytes 直接解碼進 CSV"],
+ ["2 個 DATE","0.14","0.24","0.04","0.22","7 個 byte 直接拆成年月日時分秒；開源版先轉成 Timestamp 物件，再用 format! 格式化"],
+ ["3 個 TIMESTAMP","0.21","0.28","0.06","0.44","同上；開源版 format! 每個值配置一次 String"]];
+document.getElementById("vsType").innerHTML=vsType.map(r=>`<tr><td><b>${r[0]}</b></td><td class="n hot">${r[1]}</td><td class="n">${r[2]}</td><td class="n hot">${r[3]}</td><td class="n">${r[4]}</td><td>${r[5]}</td></tr>`).join("");
+const srv=[["ora2doris（直通 charset）",0.70],["開源，直接拿字串*",0.67],["開源 + CAST_TO_RAW",10.66]];
+const sm=Math.max(...srv.map(x=>x[1]));
+document.getElementById("srvCpu").innerHTML=srv.map(x=>`<div class="bar ${x[0].startsWith("ora2doris")?"me":""}" style="grid-template-columns:12em minmax(0,1fr) 5.6em"><span>${x[0]}</span><i style="width:${x[1]/sm*100}%"></i><b>${x[1].toFixed(2)} core·s</b></div>`).join("")+`<p class="note" style="margin-top:6px">* 只有資料真的是資料庫 charset 時才能這樣拿。編碼很怪的資料用這個方式會變成 ? 或報錯，所以實務上只能用 CAST_TO_RAW。這組的牆鐘是 0.56 秒，client CPU 2.93 core·s。</p>`;
+const principles=[
+ ["為什麼直接用 OCI","開源 thick driver 的路徑是 rust-oracle → ODPI-C → OCI。ODPI-C 是通用層，要支援所有型別和用法，所以每列先放進自己的 dpiData buffer，rust-oracle 再把每個值轉成 Rust 型別（String、Vec、Timestamp…）。ora2doris 只做一件事，直接呼叫 OCI，省掉中間兩層。","client CPU：1.47 vs 3.37 core·s"],
+ ["Array fetch 直接寫進自己的 buffer","OCIDefineByPos 把每個欄位綁到我們預先配置好的連續陣列（值、indicator、長度），一次 OCIStmtFetch2 就拿 N 列。OCI 把網路上收到的值複製一次到我們的記憶體，之後完全不再複製，也不建立任何物件。","每個值只複製 1 次"],
+ ["Buffer 重複使用 + 快取大小","3 組 buffer set 輪流用，每次 fetch 前用 OCIDefineByPos 換成另一組，所以抓資料和轉格式同時進行，跑起來後也不再配置記憶體。每次抓 256 列，一組約 0.75 MB，剛好留在 CPU 快取裡；1000 列時一組約 3 MB，會被擠出快取。","轉換 CPU 0.87 → 0.41"],
+ ["Oracle 內部格式直接轉文字","NUMBER 用 SQLT_NUM 取原始 bytes：第一個 byte 是正負號和以 100 為底的指數，後面每個 byte 是一個 0–99 的「位數」。查「00」–「99」兩位數對照表就能直接寫成十進位字串，精確、不經過浮點數、不受 NLS 設定影響。DATE 是 7 個 byte（世紀、年、月、日、時、分、秒），直接拆開。","精確，沒有浮點誤差"],
+ ["Charset 直通，不需要 CAST_TO_RAW","OCI 的 client charset 設成和資料庫相同時，Oracle 認定不需要轉碼，會把欄位 bytes 原樣送出，Big5 存在 US7ASCII 資料庫裡也一樣。拿到 bytes 後在 Rust 裡用 cp950 對照表或 encoding_rs 直接解碼進 CSV buffer。","Oracle server CPU 0.70 vs 10.66"],
+ ["Big5 造字","encoding_rs 的 Big5 是 WHATWG 標準，會把造字區（FA40–FEFE 等）當成香港字。ora2doris 自己做了一張 cp950 對照表：一般字和 Windows / Python 完全一致，造字轉成私用區 U+E000–U+F848，可以用 --eudc-map 再換成真正的字。","13,503 個碼逐一比對"],
+ ["LOB data interface","CLOB/BLOB 一般要先拿 locator，再對每一列另外呼叫讀取函式，每列多一次網路來回。改用 SQLT_LVC / SQLT_LVB define，LOB 就和一般欄位一樣，一次 array fetch 多列。","LOB 1.95 vs 0.49 GB/s"],
+ ["SDU 64 KB","SDU 是 Oracle Net 每個封包的大小，預設 8 KB。調到 64 KB，同樣的資料封包數少 8 倍，OCI 拆封包和處理 TTC 協定的次數也跟著少。2 MB 並沒有比 64 KB 更好。","時間 −8%、CPU −7%"],
+ ["ROWID 範圍切分","從 dba_extents 算出每段 extent 的 ROWID 起訖，依 block 數平均分給各 worker。每個 session 只用 TABLE ACCESS BY ROWID RANGE 掃自己的 extent。如果用 id BETWEEN 切，就要靠索引，或每個 worker 各掃一次全表。","每個 worker 只讀 1/8"],
+ ["三段 pipeline","fetch、format、HTTP 三條 thread 用有容量上限的 channel 串起來，各段同時進行，總時間接近最慢的那一段。容量有上限，所以下游慢時上游會等，記憶體不會無限增加。累積更多才送反而更慢，因為 Doris 要等資料累積完才能開始。","全部累積完才送：1.44 → 1.68 s"],
+ ["Doris：chunked + 100-continue + off_mode","每個 worker 一個 chunked Stream Load，Doris 一邊收一邊寫。先送 header 等 100 Continue，label 重複或權限錯誤在讀 Oracle 之前就會知道。帶 group_commit: off_mode 才能讓 Doris 4.1 保留 label，重跑時冪等，不會重複寫入。","重跑自動跳過已完成的 worker"],
+ ["Doris：memtable_on_sink_node","預設流程是接收資料的 BE 把每列轉送給各 tablet 所在的 BE，各自組 memtable。開了這個選項後，接收端直接組 memtable、直接寫 segment，省掉一次內部的序列化和搬移。","Doris 時間 −26%、BE CPU −30%"]];
+document.getElementById("principles").innerHTML=principles.map(p=>`<div class="card"><h3>${p[0]}</h3><p>${p[1]}</p><p class="num">${p[2]}</p></div>`).join("");
+const limits=[
+ ["一般表、分區表（含子分區）","✅ 直接可用","依 ROWID 範圍平行讀，需要 sys.dba_extents / dba_objects 的 SELECT 權限"],
+ ["IOT、view、外部表、DB link 遠端表","⚠️ 只能單一 worker","沒有可以切的實體 ROWID 或 extent，改用 --sql \"SELECT ...\""],
+ ["沒有 dba_extents 權限","⚠️ 只能單一 worker","請 DBA 給 SELECT 權限（sql/oracle_grants.sql）或 SELECT_CATALOG_ROLE，或改用 --sql"],
+ ["NUMBER、FLOAT、BINARY_FLOAT/DOUBLE、DATE、TIMESTAMP（含 TZ/LTZ）、CHAR、VARCHAR2、NCHAR、NVARCHAR2、RAW、ROWID、INTERVAL","✅ 直接可用","—"],
+ ["CLOB、NCLOB、BLOB、LONG、LONG RAW","✅ 直接可用","每個值上限由 --lob-max-bytes 控制（預設 1 MB，最大 2 GB），超過預設報錯，也可以設成截斷；有換行的文字請加 --on-delimiter quote"],
+ ["XMLTYPE、物件型別、VARRAY、巢狀表、SDO_GEOMETRY","⚠️ 先轉換","在 --columns 裡轉成文字，例如 XMLSERIALIZE(CONTENT c AS CLOB)、JSON 函式、SDO_UTIL.TO_WKTGEOMETRY"],
+ ["BFILE","❌ 不支援","檔案在資料庫外部，不屬於表資料"],
+ ["西元前的日期","⚠️ Doris 不收","輸出會帶負號，Doris DATETIME 不接受"],
+ ["TIMESTAMP WITH TIME ZONE","⚠️ 注意語意","輸出該值本身時區的當地時間，不會換成 UTC；需要 UTC 請在 --columns 裡用 SYS_EXTRACT_UTC(c)"],
+ ["抓取期間表還在被寫入","⚠️ 不是同一個快照","各 worker 的查詢時間點不同；有 row movement 的分區表可能重複或漏抓。之後可以加 AS OF SCN，讓所有 worker 看同一個快照（需要 FLASHBACK 權限，undo 也要保留得夠久）"],
+ ["EUC-TW、EBCDIC 編碼","⚠️ 讓 Oracle 轉","沒有內建解碼器，改用 --client-charset AL32UTF8，由 Oracle 轉碼"],
+ ["文字剛好是 \\N","⚠️ error / replace 模式","Doris 會當成 NULL；quote 模式沒有這個問題"],
+ ["Oracle 連線數","⚠️ 要預算","每次執行開「worker 數 + 1」條 session，非 AL32UTF8 時是 + 2；超過上限會出現 ORA-12516"],
+ ["Doris 單一 load","✅ 夠大","每個 worker 一個 load；Doris 4.1.5 上限 100 GB（streaming_load_max_mb）、逾時 3 天，一般大表碰不到"],
+ ["Doris 版本","✅ 2.1 以上最好","memtable_on_sink_node 和 enclose/escape 需要 2.1 以上，舊版會忽略前者"]];
+document.getElementById("limits").innerHTML=limits.map(r=>`<tr><td>${r[0]}</td><td class="ok">${r[1]}</td><td>${r[2]}</td></tr>`).join("");
+
+const verify=[
+ "bench_wide 100 萬列：和開源 thick 版逐 byte 比對 CSV，完全相同；Doris checksum 也一致。",
+ "enc_test 20 萬列（Big5、GBK、壞掉的 Big5、造字、NUMBER 極值、DATE 0001/9999、TIMESTAMP(9)、TZ）：Python 獨立重算每一格，全部一致。",
+ "LOB / LONG / LONG RAW 共 27,000 列（含換行、\\x01、引號、反斜線）：CSV 逐值比對，載入 Doris 後每列 md5 全部一致。",
+ "cp950 解碼表：造字區以外 13,503 個碼和 Python 完全相同。",
+ "x86_64 binary 搭配 Instant Client 18.5 / 19.19 / 21.12 / 23.26：輸出 md5 全部相同。",
+ "用同一個 label 重跑：所有 worker 都跳過，資料沒有重複。"];
+document.getElementById("verify").innerHTML=verify.map(v=>`<li>${v}</li>`).join("");
+}
+</script>

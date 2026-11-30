@@ -1,0 +1,13 @@
+# Dev/test image: Rust toolchain + Oracle Instant Client 19 and 23 (pick one with LD_LIBRARY_PATH).
+# 19c client = what you'd use against an old database (19c client talks to 11.2+, 23 only to 19+).
+FROM rust:1-bookworm
+RUN apt-get update && apt-get install -y --no-install-recommends libaio1 unzip time \
+ && mkdir -p /opt/oracle && cd /opt/oracle \
+ && curl -fsSL -o ic19.zip https://download.oracle.com/otn_software/linux/instantclient/1919000/instantclient-basic-linux.arm64-19.19.0.0.0dbru.zip \
+ && curl -fsSL -o ic23.zip https://download.oracle.com/otn_software/linux/instantclient/instantclient-basic-linux-arm64.zip \
+ && unzip -q ic19.zip && unzip -q ic23.zip && rm ic*.zip \
+ && ln -s /opt/oracle/instantclient_19_* /opt/oracle/ic19 \
+ && ln -s "$(ls -d /opt/oracle/instantclient_2* | head -1)" /opt/oracle/ic23 \
+ && rm -rf /var/lib/apt/lists/*
+ENV LD_LIBRARY_PATH=/opt/oracle/ic19
+WORKDIR /src
