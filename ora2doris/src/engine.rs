@@ -10,8 +10,11 @@
 //! * Column handling is decided once from the describe ("compiled" plan); the hot loop is a
 //!   match on a small enum per value.
 //! * NUMBER/DATE arrive in Oracle's internal format and are turned into text by our code
-//!   (exact, no locale, no float); text arrives as the raw database bytes and is decoded by
-//!   encoding_rs straight into the CSV block.
+//!   (exact, no locale, no float); text arrives as the raw database bytes and is decoded
+//!   straight into the CSV block.
+//! * Data quality: every value that would be changed on the way (rounded, truncated, out of
+//!   range, undecodable) stops the job with the column and ROWID; the HTTP body is only
+//!   finished when the whole input was read, so a failure can never commit partial data.
 use std::sync::mpsc::{Receiver, SyncSender, sync_channel};
 use std::time::Instant;
 
@@ -19,6 +22,12 @@ use crate::config::{Config, OnDelimiter, Output, escape_for_doris};
 use crate::convert::{self, TextCodec};
 use crate::doris::{self, BoxError};
 use crate::oci::{self, ColumnDesc, Conn, DateTimes, Env, Ptr};
+use crate::target::Check;
+
+/// Name of the hidden ROWID column appended for error messages.
+pub const HIDDEN_RID: &str = "ORA2DORIS_RID";
+/// Prefix of hidden "LOB column i is not NULL" flags (empty LOB vs NULL).
+pub const HIDDEN_NN: &str = "ORA2DORIS_NN";
 
 #[derive(Clone, Copy, Debug)]
 pub enum Kind {
@@ -43,57 +52,95 @@ pub struct ColPlan {
     pub lvc: bool,
     /// NCHAR/NVARCHAR2/NCLOB: fetched in the national client charset
     pub nchar: bool,
+    /// TIMESTAMP WITH (LOCAL) TIME ZONE written as UTC
+    pub utc: bool,
+    pub prec: i16,
+    pub scale: i8,
+    pub nullable: bool,
+    /// worst-case UTF-8 bytes of one value (plan-time length checks)
+    pub max_out: usize,
+    /// fetched for error messages only, never written
+    pub hidden: bool,
+    /// value-level check against the Doris column (set by target::check_plan)
+    pub check: Check,
 }
 
 /// Decides, once, how every column is fetched and written.
 /// `db_charset`: bytes of RAW columns (UTL_RAW.CAST_TO_RAW) are in it. `client_charset`:
 /// CHAR/VARCHAR2/CLOB/LONG arrive in it (equal to db_charset = untouched bytes).
+/// Unsupported types are all reported together.
 pub fn plan_columns(cols: &[ColumnDesc], cfg: &Config, db_charset: &str, client_charset: &str) -> Result<Vec<ColPlan>, String> {
     let passthrough = db_charset == client_charset;
-    cols.iter()
-        .map(|c| {
-            let mk = |kind, dty, width: usize, dt_desc, type_name| ColPlan {
-                name: c.name.clone(),
-                kind,
-                dty,
-                width,
-                codec: TextCodec::Utf8,
-                dt_desc,
-                type_name,
-                lvc: false,
-                nchar: false,
-            };
-            let lob = |dty: u16, type_name, codec: TextCodec| ColPlan {
-                name: c.name.clone(),
-                kind: Kind::Text,
-                dty,
-                width: cfg.lob_max + 4,
-                codec,
-                dt_desc: 0,
-                type_name,
-                lvc: true,
-                nchar: false,
-            };
-            let nchar_codec = || cfg.codec_for_charset(&cfg.nchar_charset);
-            // text columns arrive in the client charset (= db charset unless overridden)
-            let text_codec = || cfg.codec_for(&c.name, client_charset);
-            // binary columns: hex unless the user named an encoding for this column
-            let bin_codec = || -> Result<TextCodec, String> {
-                Ok(if cfg.has_col_encoding(&c.name) { cfg.codec_for(&c.name, db_charset)? } else { TextCodec::Hex })
-            };
+    let eudc = cfg.eudc_map.is_some();
+    let mut errors = Vec::new();
+    let mut out = Vec::new();
+    for c in cols {
+        let mk = |kind, dty, width: usize, dt_desc, type_name| ColPlan {
+            name: c.name.clone(),
+            kind,
+            dty,
+            width,
+            codec: TextCodec::Utf8,
+            dt_desc,
+            type_name,
+            lvc: false,
+            nchar: false,
+            utc: false,
+            prec: c.precision,
+            scale: c.scale,
+            nullable: c.nullable,
+            max_out: width,
+            hidden: false,
+            check: Check::None,
+        };
+        let lob = |dty: u16, type_name, codec: TextCodec| {
+            // 4-byte length prefix + lob_max + 4 bytes of slack: a value that comes back longer
+            // than lob_max was too big, whether or not OCI flags the truncation (it does not
+            // when a multi-byte CLOB is converted and cut at the buffer end)
+            let mut p = mk(Kind::Text, dty, cfg.lob_max + 8, 0, type_name);
+            p.codec = codec;
+            p.lvc = true;
+            p.max_out = (cfg.lob_max as f64 * codec.max_utf8_ratio(eudc)).ceil() as usize;
+            p
+        };
+        let nchar_codec = || cfg.codec_for_charset(&cfg.nchar_charset);
+        // text columns arrive in the client charset (= db charset unless overridden)
+        let text_codec = || cfg.codec_for(&c.name, client_charset);
+        // binary columns: hex unless the user named an encoding for this column
+        let bin_codec = || -> Result<TextCodec, String> {
+            Ok(if cfg.has_col_encoding(&c.name) { cfg.codec_for(&c.name, db_charset)? } else { TextCodec::Hex })
+        };
+        let r: Result<ColPlan, String> = (|| {
             Ok(match c.data_type {
-                2 => mk(Kind::Num, oci::SQLT_NUM, 22, 0, "NUMBER"),
+                2 => {
+                    let mut p = mk(Kind::Num, oci::SQLT_NUM, 22, 0, "NUMBER");
+                    p.max_out = 172; // "-0." + 129 zeros + 40 digits, or 126 integer digits
+                    p
+                }
                 100 => mk(Kind::BFloat, oci::SQLT_BFLOAT, 4, 0, "BINARY_FLOAT"),
                 101 => mk(Kind::BDouble, oci::SQLT_BDOUBLE, 8, 0, "BINARY_DOUBLE"),
-                12 => mk(Kind::Date, oci::SQLT_DAT, 7, 0, "DATE"),
-                180 | 187 => mk(Kind::Ts, oci::SQLT_TIMESTAMP, size_of::<Ptr>(), oci::OCI_DTYPE_TIMESTAMP, "TIMESTAMP"),
-                181 | 188 => mk(Kind::Ts, oci::SQLT_TIMESTAMP_TZ, size_of::<Ptr>(), oci::OCI_DTYPE_TIMESTAMP_TZ, "TIMESTAMP WITH TIME ZONE"),
-                231 | 232 => mk(Kind::Ts, oci::SQLT_TIMESTAMP_LTZ, size_of::<Ptr>(), oci::OCI_DTYPE_TIMESTAMP_LTZ, "TIMESTAMP WITH LOCAL TIME ZONE"),
+                12 => {
+                    let mut p = mk(Kind::Date, oci::SQLT_DAT, 7, 0, "DATE");
+                    p.max_out = 19;
+                    p
+                }
+                180 | 187 | 181 | 188 | 231 | 232 => {
+                    let (dty, desc, name, tz) = match c.data_type {
+                        180 | 187 => (oci::SQLT_TIMESTAMP, oci::OCI_DTYPE_TIMESTAMP, "TIMESTAMP", false),
+                        181 | 188 => (oci::SQLT_TIMESTAMP_TZ, oci::OCI_DTYPE_TIMESTAMP_TZ, "TIMESTAMP WITH TIME ZONE", true),
+                        _ => (oci::SQLT_TIMESTAMP_LTZ, oci::OCI_DTYPE_TIMESTAMP_LTZ, "TIMESTAMP WITH LOCAL TIME ZONE", true),
+                    };
+                    let mut p = mk(Kind::Ts, dty, size_of::<Ptr>(), desc, name);
+                    p.utc = tz && cfg.tz_utc;
+                    p.max_out = 26;
+                    p
+                }
                 1 | 96 if c.charset_form == 2 => {
-                    // NCHAR/NVARCHAR2: Oracle converts AL16UTF16 -> UTF-8 (ncharset), 2 bytes -> <=3
-                    let mut p = mk(Kind::Text, oci::SQLT_CHR, (c.size as usize * 2).max(1), 0, "NVARCHAR2");
+                    // NCHAR/NVARCHAR2: AL16UTF16 (2 bytes per unit) -> UTF-8 (<= 3 bytes per unit)
+                    let mut p = mk(Kind::Text, oci::SQLT_CHR, (c.size as usize * 2).max(1), 0, if c.data_type == 1 { "NVARCHAR2" } else { "NCHAR" });
                     p.nchar = true;
                     p.codec = nchar_codec()?;
+                    p.max_out = c.size as usize / 2 * 3;
                     p
                 }
                 1 | 96 => {
@@ -101,6 +148,7 @@ pub fn plan_columns(cols: &[ColumnDesc], cfg: &Config, db_charset: &str, client_
                     let w = if passthrough { c.size as usize } else { c.size as usize * 4 };
                     let mut p = mk(Kind::Text, oci::SQLT_CHR, w.max(1), 0, if c.data_type == 1 { "VARCHAR2" } else { "CHAR" });
                     p.codec = text_codec()?;
+                    p.max_out = (w as f64 * p.codec.max_utf8_ratio(eudc)).ceil() as usize;
                     p
                 }
                 // LOBs and LONGs through the "data interface": fetched inline like any other
@@ -115,7 +163,11 @@ pub fn plan_columns(cols: &[ColumnDesc], cfg: &Config, db_charset: &str, client_
                 113 => lob(oci::SQLT_LVB, "BLOB", bin_codec()?),
                 24 => lob(oci::SQLT_LVB, "LONG RAW", bin_codec()?),
                 // Oracle formats these as text for us
-                11 | 104 => mk(Kind::Text, oci::SQLT_CHR, 64, 0, "ROWID"),
+                11 | 104 => {
+                    let mut p = mk(Kind::Text, oci::SQLT_CHR, 64, 0, "ROWID");
+                    p.max_out = 18;
+                    p
+                }
                 208 => mk(Kind::Text, oci::SQLT_CHR, 4000, 0, "UROWID"),
                 182 | 189 => mk(Kind::Text, oci::SQLT_CHR, 64, 0, "INTERVAL YEAR TO MONTH"),
                 183 | 190 => mk(Kind::Text, oci::SQLT_CHR, 64, 0, "INTERVAL DAY TO SECOND"),
@@ -123,24 +175,38 @@ pub fn plan_columns(cols: &[ColumnDesc], cfg: &Config, db_charset: &str, client_
                     // RAW is decoded as text by default: that's what UTL_RAW.CAST_TO_RAW(col) gives
                     let mut p = mk(Kind::Text, oci::SQLT_BIN, (c.size as usize).max(1), 0, "RAW");
                     p.codec = cfg.codec_for(&c.name, db_charset)?;
+                    p.max_out = (c.size as f64 * p.codec.max_utf8_ratio(eudc)).ceil() as usize;
                     p
                 }
                 t => {
                     let name = match t {
-                        114 => "BFILE",
-                        108 => "object/XMLTYPE",
+                        114 => "BFILE (external file pointer)",
+                        108 => "object type / XMLTYPE / ANYDATA / SDO_GEOMETRY",
+                        122 => "VARRAY / nested table",
                         111 => "REF",
+                        119 => "JSON",
+                        127 => "VECTOR",
+                        252 => "BOOLEAN",
                         _ => "unknown",
                     };
                     return Err(format!(
-                        "column {} has unsupported type {name} ({t}); convert it in --columns, e.g. \
-                         XMLSERIALIZE(CONTENT c AS CLOB), TO_CHAR(c)",
+                        "column {}: unsupported type {name} (OCI type {t}); convert it in --columns \
+                         (e.g. XMLSERIALIZE(CONTENT c AS CLOB NO INDENT), JSON_SERIALIZE(c RETURNING CLOB), \
+                         SDO_UTIL.TO_WKTGEOMETRY(c)) or leave it out",
                         c.name
                     ));
                 }
             })
-        })
-        .collect()
+        })();
+        match r {
+            Ok(mut p) => {
+                p.hidden = c.name.starts_with("ORA2DORIS_");
+                out.push(p);
+            }
+            Err(e) => errors.push(e),
+        }
+    }
+    if errors.is_empty() { Ok(out) } else { Err(errors.join("\n  ")) }
 }
 
 /// Rows per fetch: --array-size, lowered so one buffer set stays within --fetch-buffer-mb
@@ -192,6 +258,8 @@ pub struct WorkerStats {
     pub total_s: f64,
     pub loaded: u64,
     pub skipped: bool,
+    /// precommitted transaction (two-phase commit), committed or aborted by main
+    pub txn: Option<i64>,
 }
 
 const NSETS: usize = 3;
@@ -202,6 +270,42 @@ pub struct Job<'a> {
     pub plan: &'a [ColPlan],
     pub sql: &'a str,
     pub rows: usize,
+    /// bind ROWID ranges (false: one plain query)
+    pub split: bool,
+    /// Doris `columns` header (target column names in CSV order)
+    pub columns: Option<String>,
+    /// columns converted to UTC by SYS_EXTRACT_UTC (named in fetch errors)
+    pub tz_cols: Vec<String>,
+}
+
+/// What the format thread sends to the sink. The body is only finished on `End`: if the
+/// channel closes without it, something upstream failed and the load must not commit.
+enum Msg {
+    Data(Vec<u8>),
+    End,
+}
+
+fn stream_headers(job: &Job, w: usize) -> Vec<(String, String)> {
+    let cfg = job.cfg;
+    let mut headers = vec![
+        ("label".to_string(), format!("{}_{w}", cfg.label)),
+        ("format".into(), "csv".into()),
+        ("column_separator".into(), escape_for_doris(&cfg.col_sep)),
+        ("line_delimiter".into(), escape_for_doris(&cfg.line_delim)),
+    ];
+    if cfg.atomic {
+        headers.push(("two_phase_commit".into(), "true".into()));
+    }
+    if let Some(c) = &job.columns {
+        headers.push(("columns".into(), c.clone()));
+    }
+    headers.extend(cfg.doris_csv_headers());
+    headers.extend(cfg.headers.iter().cloned());
+    headers
+}
+
+pub fn doris_target(cfg: &Config, headers: Vec<(String, String)>) -> doris::Target {
+    doris::Target { url: cfg.doris_url.clone(), user: cfg.doris_user.clone(), password: cfg.doris_password.clone(), headers }
 }
 
 /// One worker: its ROWID ranges -> one stream load labelled `{label}_{w}`.
@@ -213,16 +317,17 @@ pub fn run_worker(job: &Job, w: usize, ranges: &[(String, String)]) -> Result<Wo
     // Doris first: if this label is already loaded (a retry), skip without reading Oracle.
     let session = match &cfg.output {
         Output::Doris => {
-            let mut headers = vec![
-                ("label".to_string(), format!("{}_{w}", cfg.label)),
-                ("format".into(), "csv".into()),
-                ("column_separator".into(), escape_for_doris(&cfg.col_sep)),
-                ("line_delimiter".into(), escape_for_doris(&cfg.line_delim)),
-            ];
-            headers.extend(cfg.doris_csv_headers());
-            headers.extend(cfg.headers.iter().cloned());
-            let target = doris::Target { url: cfg.doris_url.clone(), user: cfg.doris_user.clone(), password: cfg.doris_password.clone(), headers };
-            match doris::begin(&target)? {
+            let target = doris_target(cfg, stream_headers(job, w));
+            let mut begin = doris::begin(&target)?;
+            if let doris::Begin::Precommitted(_) = begin {
+                // an earlier run died between precommit and commit: abort it and load again
+                let (base, db, _) = doris::split_load_url(&cfg.doris_url)?;
+                let label = format!("{}_{w}", cfg.label);
+                eprintln!("worker {w}: label {label} was left precommitted by an earlier run; aborting it and reloading");
+                doris::txn_2pc(&target, &base, &db, doris::Txn::Label(label), "abort")?;
+                begin = doris::begin(&target)?;
+            }
+            match begin {
                 doris::Begin::Ready(s) => Some(s),
                 doris::Begin::AlreadyLoaded(v) => {
                     eprintln!("worker {w}: label {}_{w} already loaded, skipping ({})", cfg.label, v["Message"]);
@@ -230,6 +335,7 @@ pub fn run_worker(job: &Job, w: usize, ranges: &[(String, String)]) -> Result<Wo
                     st.total_s = t_start.elapsed().as_secs_f64();
                     return Ok(st);
                 }
+                doris::Begin::Precommitted(v) => return Err(format!("label {}_{w} still precommitted: {v}", cfg.label).into()),
             }
         }
         _ => None,
@@ -237,11 +343,13 @@ pub fn run_worker(job: &Job, w: usize, ranges: &[(String, String)]) -> Result<Wo
 
     let t0 = Instant::now();
     let conn = Conn::connect(job.env, &cfg.user, &cfg.password, &cfg.connect_string())?;
+    // TIMESTAMP WITH LOCAL TIME ZONE comes back in the session time zone: make that UTC
+    conn.execute("ALTER SESSION SET TIME_ZONE = '+00:00'")?;
     st.connect_s = t0.elapsed().as_secs_f64();
 
     let (free_tx, free_rx) = sync_channel::<BufSet>(NSETS);
-    let (full_tx, full_rx) = sync_channel::<(BufSet, usize)>(NSETS);
-    let (blk_tx, blk_rx) = sync_channel::<Vec<u8>>(4);
+    let (full_tx, full_rx) = sync_channel::<(BufSet, usize, usize)>(NSETS);
+    let (blk_tx, blk_rx) = sync_channel::<Msg>(4);
     let (rec_tx, rec_rx) = sync_channel::<Vec<u8>>(8);
     for _ in 0..NSETS {
         free_tx.send(BufSet::new(job.env, job.plan, job.rows)?).map_err(|_| "buffer pool")?;
@@ -251,24 +359,28 @@ pub fn run_worker(job: &Job, w: usize, ranges: &[(String, String)]) -> Result<Wo
         let output = cfg.output.clone();
         let http = sc.spawn(move || sink_loop(output, session, w, blk_rx, rec_tx));
         // only the format thread returns sets, so if it dies the fetch thread's recv fails
-        let fmt = sc.spawn(move || format_loop(job, full_rx, free_tx, blk_tx, rec_rx));
+        let fmt = sc.spawn(move || format_loop(job, w, ranges, full_rx, free_tx, blk_tx, rec_rx));
         let fetched = fetch_loop(job, &conn, ranges, free_rx, full_tx);
         let fmt_res = fmt.join().expect("format thread panicked");
         let http_res = http.join().expect("http thread panicked");
         // a failure in one stage stops the others with a "stopped" error: report the root cause
         let errs: Vec<String> = [fetched.as_ref().err(), fmt_res.as_ref().err(), http_res.as_ref().err()]
-            .into_iter().flatten().map(|e| e.to_string()).collect();
+            .into_iter()
+            .flatten()
+            .map(|e| e.to_string())
+            .collect();
         if let Some(e) = errs.iter().find(|e| !e.ends_with("stopped")).or(errs.first()) {
             return Err(e.clone().into());
         }
         st.fetch_s = fetched?;
         let (rows, bytes, invalid, format_s, body_done) = fmt_res?;
-        let (loaded, resp_at) = http_res?;
+        let (loaded, resp_at, txn) = http_res?;
         st.rows = rows;
         st.bytes = bytes;
         st.invalid = invalid;
         st.format_s = format_s;
         st.loaded = loaded;
+        st.txn = txn;
         st.tail_s = resp_at.saturating_duration_since(body_done).as_secs_f64();
         Ok(())
     })?;
@@ -281,7 +393,7 @@ fn fetch_loop(
     conn: &Conn,
     ranges: &[(String, String)],
     free_rx: Receiver<BufSet>,
-    full_tx: SyncSender<(BufSet, usize)>,
+    full_tx: SyncSender<(BufSet, usize, usize)>,
 ) -> Result<f64, BoxError> {
     let cfg = job.cfg;
     let mut busy = 0.0;
@@ -290,13 +402,13 @@ fn fetch_loop(
     stmt.set_attr_u32(oci::OCI_ATTR_PREFETCH_MEMORY, 0)?;
     let n = job.rows as u32;
     let whole = [(String::new(), String::new())];
-    let ranges: &[(String, String)] = if cfg.sql.is_some() { &whole } else { ranges };
+    let ranges: &[(String, String)] = if job.split { ranges } else { &whole };
     let mut spare: Option<BufSet> = None; // a set that came back empty at the end of a range
-    for (lo, hi) in ranges {
+    for (ri, (lo, hi)) in ranges.iter().enumerate() {
         let t = Instant::now();
         let mut lo_b = format!("{lo}\0").into_bytes();
         let mut hi_b = format!("{hi}\0").into_bytes();
-        if cfg.sql.is_none() {
+        if job.split {
             stmt.bind_str(1, &mut lo_b)?;
             stmt.bind_str(2, &mut hi_b)?;
         }
@@ -318,10 +430,19 @@ fn fetch_loop(
                     stmt.define_nchar(i as u32 + 1)?;
                 }
             }
-            let (got, done) = stmt.fetch(n)?;
+            let (got, done) = stmt.fetch(n).map_err(|e| -> BoxError {
+                let mut m = format!("{e} (ROWID range {lo}..{hi})");
+                if !job.tz_cols.is_empty() && ["ORA-01877", "ORA-01841", "ORA-01805", "ORA-01878", "ORA-01883"].iter().any(|c| m.contains(c)) {
+                    m.push_str(&format!(
+                        "; column {}: a TIME ZONE value converted to UTC is outside years 1..9999 (Doris cannot hold it)",
+                        job.tz_cols.join(", ")
+                    ));
+                }
+                m.into()
+            })?;
             busy += t.elapsed().as_secs_f64();
             if got > 0 {
-                if full_tx.send((set, got as usize)).is_err() {
+                if full_tx.send((set, got as usize, ri)).is_err() {
                     return Err("format thread stopped".into());
                 }
             } else {
@@ -337,11 +458,24 @@ fn fetch_loop(
 
 type FmtResult = Result<(u64, u64, u64, f64, Instant), BoxError>;
 
+#[inline]
+fn apply_check(c: Check, v: &[u8]) -> Result<(), String> {
+    match c {
+        Check::None => Ok(()),
+        Check::Decimal { int_max, scale } => convert::decimal_fits(v, int_max, scale),
+        Check::Int { min, max } => convert::int_fits(v, min, max),
+        Check::Bytes(n) if v.len() > n => Err(format!("value is {} UTF-8 bytes, the Doris column holds {n} bytes", v.len())),
+        Check::Bytes(_) => Ok(()),
+    }
+}
+
 fn format_loop(
     job: &Job,
-    full_rx: Receiver<(BufSet, usize)>,
+    w: usize,
+    ranges: &[(String, String)],
+    full_rx: Receiver<(BufSet, usize, usize)>,
     free_tx: SyncSender<BufSet>,
-    blk_tx: SyncSender<Vec<u8>>,
+    blk_tx: SyncSender<Msg>,
     rec_rx: Receiver<Vec<u8>>,
 ) -> FmtResult {
     let cfg = job.cfg;
@@ -355,53 +489,93 @@ fn format_loop(
     let nl = cfg.line_delim.as_slice();
     let (s0, n0) = (sep[0], nl[0]);
     let mut fb = ryu::Buffer::new();
+    let visible: Vec<usize> = (0..job.plan.len()).filter(|&c| !job.plan[c].hidden).collect();
+    let rid = job.plan.iter().position(|p| p.name == HIDDEN_RID);
+    // per column: index of its "is not NULL" flag (LOB columns from --columns *)
+    let nn: Vec<Option<usize>> = (0..job.plan.len())
+        .map(|c| job.plan.iter().position(|p| p.name == format!("{HIDDEN_NN}{c}")))
+        .collect();
 
     let fetch_only = cfg.output == Output::FetchOnly;
-    for (set, n) in full_rx {
+    for (set, n, ri) in full_rx {
         if fetch_only {
             rows += n as u64;
             let _ = free_tx.send(set);
             continue;
         }
+        // where a bad value sits: its ROWID when we have it, else the row number
+        let locate = |r: usize| -> String {
+            match rid {
+                Some(c) if set.cols[c].ind[r] != -1 => {
+                    let cb = &set.cols[c];
+                    let p = &job.plan[c];
+                    format!("ROWID {} (worker {w})", String::from_utf8_lossy(&cb.data[r * p.width..r * p.width + cb.len[r] as usize]))
+                }
+                _ => format!("row {} of worker {w}{}", rows + r as u64 + 1, ranges.get(ri).map(|(lo, hi)| format!(", ROWID range {lo}..{hi}")).unwrap_or_default()),
+            }
+        };
         let t = Instant::now();
         for r in 0..n {
-            for (c, p) in job.plan.iter().enumerate() {
-                if c > 0 {
+            for (vi, &c) in visible.iter().enumerate() {
+                let p = &job.plan[c];
+                if vi > 0 {
                     out.extend_from_slice(sep);
                 }
                 let cb = &set.cols[c];
                 if cb.ind[r] == -1 {
-                    out.extend_from_slice(b"\\N");
+                    // EMPTY_CLOB()/EMPTY_BLOB() come back as NULL through the data interface;
+                    // the flag column says whether the LOB was really NULL
+                    let empty_lob = nn[c].is_some_and(|f| {
+                        let fc = &set.cols[f];
+                        fc.ind[r] != -1 && fc.data[r * job.plan[f].width..r * job.plan[f].width + fc.len[r] as usize] == [0xC1, 0x02]
+                    });
+                    if !empty_lob {
+                        out.extend_from_slice(b"\\N");
+                    }
                     continue;
                 }
+                let bad = |e: String| -> BoxError { format!("column {}: {e} at {}", p.name, locate(r)).into() };
+                let start = out.len();
                 match p.kind {
                     Kind::Num => {
                         let off = r * p.width;
-                        convert::write_number(&mut out, &cb.data[off..off + cb.len[r] as usize])
-                            .map_err(|e| format!("column {}: {e}", p.name))?;
+                        convert::write_number(&mut out, &cb.data[off..off + cb.len[r] as usize]).map_err(bad)?;
                     }
                     Kind::Text => {
                         let off = r * p.width;
                         let val = if p.lvc {
-                            if cb.ind[r] != 0 {
-                                // -2 or the real length: value larger than the buffer
+                            let l = (i32::from_ne_bytes(cb.data[off..off + 4].try_into().unwrap()).max(0) as usize).min(p.width - 4);
+                            let mut v = &cb.data[off + 4..off + 4 + l];
+                            // ind -2 / the real length, or more than lob_max bytes came back
+                            if cb.ind[r] != 0 || l > cfg.lob_max {
                                 if !cfg.lob_truncate {
-                                    return Err(format!(
-                                        "column {}: value larger than --lob-max-bytes {} (raise it, or --on-lob-overflow truncate)",
-                                        p.name, cfg.lob_max
-                                    )
-                                    .into());
+                                    return Err(bad(format!(
+                                        "value larger than --lob-max-bytes {} (raise it, or --on-lob-overflow truncate)",
+                                        cfg.lob_max
+                                    )));
                                 }
                                 truncated += 1;
+                                v = &v[..l.min(cfg.lob_max)];
+                                if matches!(p.codec, TextCodec::Utf8 | TextCodec::Cesu8) {
+                                    // cut at a character boundary, not inside a UTF-8 sequence
+                                    while let Some(&b) = v.last() {
+                                        if b & 0xC0 == 0x80 || b >= 0xC0 {
+                                            v = &v[..v.len() - 1];
+                                            if b >= 0xC0 {
+                                                break;
+                                            }
+                                        } else {
+                                            break;
+                                        }
+                                    }
+                                }
                             }
-                            let l = i32::from_ne_bytes(cb.data[off..off + 4].try_into().unwrap()).max(0) as usize;
-                            &cb.data[off + 4..off + 4 + l.min(p.width - 4)]
+                            v
                         } else {
                             &cb.data[off..off + cb.len[r] as usize]
                         };
-                        let start = out.len();
-                        invalid += convert::write_text(&mut out, val, p.codec, cfg.on_invalid)
-                            .map_err(|e| format!("column {}: {e}", p.name))? as u64;
+                        invalid += convert::write_text(&mut out, val, p.codec, cfg.on_invalid).map_err(bad)? as u64;
+                        apply_check(p.check, &out[start..]).map_err(bad)?;
                         let hit = match cfg.on_delimiter {
                             // Doris applies the escape char to unquoted fields too, so '\\' needs quoting
                             OnDelimiter::Quote => {
@@ -412,13 +586,11 @@ fn format_loop(
                         if hit {
                             match cfg.on_delimiter {
                                 OnDelimiter::Error => {
-                                    return Err(format!(
-                                        "column {} contains the column separator or line delimiter: {:?} \
+                                    return Err(bad(format!(
+                                        "value contains the column separator or line delimiter: {:?} \
                                          (use --on-delimiter quote|replace, or another --column-separator/--line-delimiter)",
-                                        p.name,
                                         String::from_utf8_lossy(&out[start..(start + 200).min(out.len())])
-                                    )
-                                    .into());
+                                    )));
                                 }
                                 OnDelimiter::Replace => {
                                     for b in &mut out[start..] {
@@ -429,15 +601,25 @@ fn format_loop(
                                 }
                                 OnDelimiter::Quote => convert::enclose(&mut out, start),
                             }
+                        } else if out.len() - start == 2 && &out[start..] == b"\\N" && cfg.on_delimiter != OnDelimiter::Quote {
+                            return Err(bad("the text \\N would load as NULL; use --on-delimiter quote".into()));
                         }
+                        continue;
                     }
                     Kind::Date => {
                         let off = r * 7;
-                        convert::write_date(&mut out, &cb.data[off..off + 7]);
+                        convert::write_date(&mut out, &cb.data[off..off + 7]).map_err(bad)?;
                     }
                     Kind::Ts => {
                         let dt = cb.dts.as_ref().unwrap().ptrs[r];
-                        convert::write_timestamp(&mut out, oci::datetime_parts(job.env.h, err.0, dt)?);
+                        let parts = oci::datetime_parts(job.env.h, err.0, dt)?;
+                        let parts = if p.utc {
+                            convert::to_utc(parts, oci::datetime_tz_offset(job.env.h, err.0, dt)?)
+                        } else {
+                            let (y, mo, d, h, mi, s, ns) = parts;
+                            (y as i32, mo, d, h, mi, s, ns)
+                        };
+                        convert::write_timestamp(&mut out, parts).map_err(bad)?;
                     }
                     Kind::BDouble => {
                         let off = r * 8;
@@ -450,12 +632,13 @@ fn format_loop(
                         out.extend_from_slice(fb.format(v).as_bytes());
                     }
                 }
+                apply_check(p.check, &out[start..]).map_err(bad)?;
             }
             out.extend_from_slice(nl);
             if out.len() >= block {
                 bytes += out.len() as u64;
                 let next = rec_rx.try_recv().unwrap_or_else(|_| new_block());
-                if blk_tx.send(std::mem::replace(&mut out, next)).is_err() {
+                if blk_tx.send(Msg::Data(std::mem::replace(&mut out, next))).is_err() {
                     return Err("output stopped".into());
                 }
             }
@@ -466,54 +649,80 @@ fn format_loop(
     }
     if !out.is_empty() {
         bytes += out.len() as u64;
-        let _ = blk_tx.send(out);
+        blk_tx.send(Msg::Data(out)).map_err(|_| "output stopped")?;
     }
-    drop(blk_tx);
+    blk_tx.send(Msg::End).map_err(|_| "output stopped")?;
     if truncated > 0 {
         eprintln!("warning: {truncated} LOB/LONG values truncated to --lob-max-bytes {}", cfg.lob_max);
     }
     Ok((rows, bytes, invalid, busy, Instant::now()))
 }
 
-fn sink_loop(
-    output: Output,
-    session: Option<doris::Session>,
-    w: usize,
-    blk_rx: Receiver<Vec<u8>>,
-    rec_tx: SyncSender<Vec<u8>>,
-) -> Result<(u64, Instant), BoxError> {
+type SinkResult = Result<(u64, Instant, Option<i64>), BoxError>;
+
+fn sink_loop(output: Output, session: Option<doris::Session>, w: usize, blk_rx: Receiver<Msg>, rec_tx: SyncSender<Vec<u8>>) -> SinkResult {
+    let mut ended = false;
+    let recycle = |mut b: Vec<u8>| {
+        b.clear();
+        let _ = rec_tx.try_send(b);
+    };
+    let aborted = || -> BoxError { "output aborted because the reader stopped".into() };
     match output {
         Output::Null | Output::FetchOnly => {
-            for mut b in blk_rx {
-                b.clear();
-                let _ = rec_tx.try_send(b);
+            for m in blk_rx {
+                match m {
+                    Msg::Data(b) => recycle(b),
+                    Msg::End => ended = true,
+                }
             }
-            Ok((0, Instant::now()))
+            if !ended {
+                return Err(aborted());
+            }
+            Ok((0, Instant::now(), None))
         }
         Output::Csv(prefix) => {
             use std::io::Write;
-            let mut f = std::io::BufWriter::with_capacity(1 << 20, std::fs::File::create(format!("{prefix}.{w}.csv"))?);
-            for mut b in blk_rx {
-                f.write_all(&b)?;
-                b.clear();
-                let _ = rec_tx.try_send(b);
+            let path = format!("{prefix}.{w}.csv");
+            let mut f = std::io::BufWriter::with_capacity(1 << 20, std::fs::File::create(&path)?);
+            for m in blk_rx {
+                match m {
+                    Msg::Data(b) => {
+                        f.write_all(&b)?;
+                        recycle(b);
+                    }
+                    Msg::End => ended = true,
+                }
+            }
+            if !ended {
+                drop(f);
+                let _ = std::fs::remove_file(&path);
+                return Err(aborted());
             }
             f.flush()?;
-            Ok((0, Instant::now()))
+            Ok((0, Instant::now(), None))
         }
         Output::Doris => {
             let mut s = session.expect("doris session");
-            for mut b in blk_rx {
-                s.send(&b)?;
-                b.clear();
-                let _ = rec_tx.try_send(b);
+            for m in blk_rx {
+                match m {
+                    Msg::Data(b) => {
+                        s.send(&b)?;
+                        recycle(b);
+                    }
+                    Msg::End => ended = true,
+                }
+            }
+            if !ended {
+                // drop the connection without the final chunk: Doris aborts the transaction
+                drop(s);
+                return Err(aborted());
             }
             let v = s.finish()?;
             let at = Instant::now();
             if std::env::var_os("DEBUG").is_some() {
                 eprintln!("worker {w}: {v}");
             }
-            Ok((v["NumberLoadedRows"].as_u64().unwrap_or(0), at))
+            Ok((v["NumberLoadedRows"].as_u64().unwrap_or(0), at, v["TxnId"].as_i64()))
         }
     }
 }

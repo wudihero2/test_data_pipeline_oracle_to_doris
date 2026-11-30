@@ -35,6 +35,7 @@ pub const OCI_ATTR_DATA_SIZE: u32 = 1;
 pub const OCI_ATTR_DATA_TYPE: u32 = 2;
 pub const OCI_ATTR_NAME: u32 = 4;
 pub const OCI_ATTR_PRECISION: u32 = 5;
+pub const OCI_ATTR_IS_NULL: u32 = 7;
 pub const OCI_ATTR_SCALE: u32 = 6;
 pub const OCI_ATTR_SERVER: u32 = 6;
 pub const OCI_ATTR_SESSION: u32 = 7;
@@ -106,6 +107,7 @@ oci_api! {
     fn OCIBindByPos(Ptr, *mut Ptr, Ptr, u32, Ptr, i32, u16, Ptr, *mut u16, *mut u16, u32, *mut u32, u32) -> Sword;
     fn OCIDateTimeGetDate(Ptr, Ptr, Ptr, *mut i16, *mut u8, *mut u8) -> Sword;
     fn OCIDateTimeGetTime(Ptr, Ptr, Ptr, *mut u8, *mut u8, *mut u8, *mut u32) -> Sword;
+    fn OCIDateTimeGetTimeZoneOffset(Ptr, Ptr, Ptr, *mut i8, *mut i8) -> Sword;
     fn OCINlsCharSetNameToId(Ptr, *const u8) -> u16;
     fn OCIClientVersion(*mut i32, *mut i32, *mut i32, *mut i32, *mut i32) -> ();
 }
@@ -348,6 +350,7 @@ pub struct ColumnDesc {
     pub precision: i16,
     pub scale: i8,
     pub charset_form: u8,
+    pub nullable: bool,
 }
 
 pub struct Stmt<'c> {
@@ -385,6 +388,7 @@ impl Stmt<'_> {
                 let mut prec = 0i16;
                 let mut scale = 0i8;
                 let mut form = 0u8;
+                let mut is_null = 1u8;
                 let mut name_p: *mut c_char = null_mut();
                 let mut name_len = 0u32;
                 check((a.OCIAttrGet)(p, OCI_DTYPE_PARAM, &mut dt as *mut u16 as Ptr, null_mut(), OCI_ATTR_DATA_TYPE, e), e, "type")?;
@@ -392,10 +396,11 @@ impl Stmt<'_> {
                 check((a.OCIAttrGet)(p, OCI_DTYPE_PARAM, &mut prec as *mut i16 as Ptr, null_mut(), OCI_ATTR_PRECISION, e), e, "precision")?;
                 check((a.OCIAttrGet)(p, OCI_DTYPE_PARAM, &mut scale as *mut i8 as Ptr, null_mut(), OCI_ATTR_SCALE, e), e, "scale")?;
                 check((a.OCIAttrGet)(p, OCI_DTYPE_PARAM, &mut form as *mut u8 as Ptr, null_mut(), OCI_ATTR_CHARSET_FORM, e), e, "form")?;
+                check((a.OCIAttrGet)(p, OCI_DTYPE_PARAM, &mut is_null as *mut u8 as Ptr, null_mut(), OCI_ATTR_IS_NULL, e), e, "is_null")?;
                 check((a.OCIAttrGet)(p, OCI_DTYPE_PARAM, &mut name_p as *mut *mut c_char as Ptr, &mut name_len, OCI_ATTR_NAME, e), e, "name")?;
                 let name = String::from_utf8_lossy(std::slice::from_raw_parts(name_p as *const u8, name_len as usize)).into_owned();
                 (a.OCIDescriptorFree)(p, OCI_DTYPE_PARAM);
-                cols.push(ColumnDesc { name, data_type: dt, size, precision: prec, scale, charset_form: form });
+                cols.push(ColumnDesc { name, data_type: dt, size, precision: prec, scale, charset_form: form, nullable: is_null != 0 });
             }
             Ok(cols)
         }
@@ -494,4 +499,15 @@ pub fn datetime_parts(env: Ptr, err: Ptr, dt: Ptr) -> Result<(i16, u8, u8, u8, u
         check((a.OCIDateTimeGetTime)(env, err, dt, &mut h, &mut mi, &mut s, &mut ns), err, "OCIDateTimeGetTime")?;
     }
     Ok((y, mo, d, h, mi, s, ns))
+}
+
+/// UTC offset of a TIMESTAMP WITH (LOCAL) TIME ZONE value, in minutes (DST-aware for named
+/// regions such as America/New_York).
+#[inline]
+pub fn datetime_tz_offset(env: Ptr, err: Ptr, dt: Ptr) -> Result<i32> {
+    let (mut h, mut m) = (0i8, 0i8);
+    unsafe { check((api().OCIDateTimeGetTimeZoneOffset)(env, err, dt, &mut h, &mut m), err, "OCIDateTimeGetTimeZoneOffset")? };
+    // -05:30 comes back as (-5, -30); be lenient if only the hour carries the sign
+    let m = if h < 0 && m > 0 { -m } else { m };
+    Ok(h as i32 * 60 + m as i32)
 }

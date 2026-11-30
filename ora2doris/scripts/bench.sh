@@ -11,7 +11,7 @@ mkdir -p results
 NET=test_doris_pipeline_pipeline
 DSN=oracle:1521/FREEPDB1
 URL=http://doris-be:8040/api/bench/bench_wide/_stream_load
-ARGS="--dsn $DSN --user app --password app --table bench_wide --workers $WORKERS --doris-url $URL"
+ARGS="--dsn $DSN --user app --password app --table bench_wide --workers $WORKERS --doris-url $URL --doris-fe http://doris-fe:8030"
 
 doris() { docker exec doris-fe mysql -uroot -P9030 -h127.0.0.1 -N -e "$1"; }
 CHECKSUM_SQL="SELECT COUNT(*), SUM(amount), SUM(score), SUM(LENGTH(address)), COUNT(remark), COUNT(delivered_at),

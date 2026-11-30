@@ -163,7 +163,7 @@ fn worker(cfg: &Config, sql: &str, kinds: &[K], w: usize, ranges: &[(String, Str
             let t = doris::Target { url: cfg.doris_url.clone(), user: cfg.doris_user.clone(), password: cfg.doris_password.clone(), headers };
             match doris::begin(&t)? {
                 doris::Begin::Ready(s) => Some(s),
-                doris::Begin::AlreadyLoaded(_) => return Ok((0, 0, 0, 0.0, 0.0)),
+                doris::Begin::AlreadyLoaded(_) | doris::Begin::Precommitted(_) => return Ok((0, 0, 0, 0.0, 0.0)),
             }
         }
         _ => None,
@@ -262,7 +262,7 @@ fn format_row(row: &Row, kinds: &[K], cfg: &Config, out: &mut Vec<u8>) -> Result
                 TextCodec::Hex => Ok(Cow::Owned(b.iter().map(|x| format!("{x:02X}")).collect::<String>().into_bytes())),
                 TextCodec::Utf8 => Ok(Cow::Owned(String::from_utf8_lossy(&b).into_owned().into_bytes())),
                 // no cp950 in other crates: checked against Python's codec instead (verify_enc.py)
-                TextCodec::Cp950 | TextCodec::Cesu8 => {
+                TextCodec::Cp950 | TextCodec::Cesu8 | TextCodec::Latin1 => {
                     let mut o = Vec::new();
                     ora2doris::convert::write_text(&mut o, &b, *codec, cfg.on_invalid)?;
                     Ok(Cow::Owned(o))

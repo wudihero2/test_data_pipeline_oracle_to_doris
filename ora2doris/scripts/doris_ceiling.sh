@@ -30,6 +30,6 @@ echo "== Doris only (pre-made CSV, 568 MB, 1M rows)"
 for n in 1 4 8 16; do measure "doris-only loads=$n chunk=1MB" py $URL 1048576 $(files $n); done
 for c in 65536 8388608 0; do measure "doris-only loads=8 chunk=$c" py $URL $c $(files 8); done
 echo "== ora2doris end to end"
-for w in 4 8 16; do measure "ora2doris workers=$w" docker run --rm -v "$PWD":/src --network $NET ora2doris-dev /src/target/release/ora2doris --dsn oracle:1521/FREEPDB1 --user app --password app --table bench_wide --workers $w --doris-url $URL; done
-for b in 262144 8388608; do measure "ora2doris workers=8 block=$b" docker run --rm -v "$PWD":/src --network $NET ora2doris-dev /src/target/release/ora2doris --dsn oracle:1521/FREEPDB1 --user app --password app --table bench_wide --workers 8 --block-size $b --doris-url $URL; done
+for w in 4 8 16; do measure "ora2doris workers=$w" docker run --rm -v "$PWD":/src --network $NET ora2doris-dev /src/target/release/ora2doris --dsn oracle:1521/FREEPDB1 --user app --password app --table bench_wide --workers $w --doris-url $URL --no-schema-check; done
+for b in 262144 8388608; do measure "ora2doris workers=8 block=$b" docker run --rm -v "$PWD":/src --network $NET ora2doris-dev /src/target/release/ora2doris --dsn oracle:1521/FREEPDB1 --user app --password app --table bench_wide --workers 8 --block-size $b --doris-url $URL --no-schema-check; done
 measure "ora2doris workers=8 --output null" docker run --rm -v "$PWD":/src --network $NET ora2doris-dev /src/target/release/ora2doris --dsn oracle:1521/FREEPDB1 --user app --password app --table bench_wide --workers 8 --output null

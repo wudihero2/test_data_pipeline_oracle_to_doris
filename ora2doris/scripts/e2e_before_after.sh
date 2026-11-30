@@ -15,7 +15,7 @@ for r in $(seq 1 "$ROUNDS"); do
     W=8; [[ $name == w* ]] && W=${name#w}
     doris "TRUNCATE TABLE bench.bench_wide FORCE"; cooldown
     out=$(docker run --rm -v "$PWD":/src --network test_doris_pipeline_pipeline ora2doris-dev \
-      /src/target/release/$bin --dsn oracle:1521/FREEPDB1 --user app --password app --table bench_wide --workers ${W:-8} --doris-url $URL $extra 2>/dev/null | tail -1)
+      /src/target/release/$bin --dsn oracle:1521/FREEPDB1 --user app --password app --table bench_wide --workers ${W:-8} --doris-url $URL --no-schema-check $extra 2>/dev/null | tail -1)
     sum=$(doris "$CHK" | tr '\t' ' ')
     t=$(echo "$out" | python3 -c 'import json,sys; print(json.load(sys.stdin)["total_s"])')
     echo "$name|$t|$sum" | tee -a results/${OUT:-e2e_before_after}.txt

@@ -312,24 +312,105 @@ fn write_ymd_hms(out: &mut Vec<u8>, y: i32, mo: u32, d: u32, h: u32, mi: u32, s:
     push2(out, s);
 }
 
+/// Doris DATETIME holds years 0001..=9999; Oracle goes from -4712 to 9999 (and a TZ value
+/// moved to UTC can leave that range). Out-of-range values are an error, never clamped.
+#[inline]
+fn check_year(y: i32) -> Result<(), String> {
+    if (1..=9999).contains(&y) {
+        Ok(())
+    } else {
+        Err(format!("year {y} is outside Doris DATETIME range 0001..9999"))
+    }
+}
+
 /// Oracle DATE internal 7 bytes (SQLT_DAT): century+100, year+100, month, day, h+1, m+1, s+1.
 #[inline]
-pub fn write_date(out: &mut Vec<u8>, b: &[u8]) {
+pub fn write_date(out: &mut Vec<u8>, b: &[u8]) -> Result<(), String> {
     let y = (b[0] as i32 - 100) * 100 + (b[1] as i32 - 100);
+    check_year(y)?;
     write_ymd_hms(out, y, b[2] as u32, b[3] as u32, b[4] as u32 - 1, b[5] as u32 - 1, b[6] as u32 - 1);
+    Ok(())
+}
+
+/// Days since 1970-01-01 of a proleptic Gregorian date (H. Hinnant's algorithm).
+fn days_from_civil(y: i64, m: i64, d: i64) -> i64 {
+    let y = if m <= 2 { y - 1 } else { y };
+    let era = y.div_euclid(400);
+    let yoe = y - era * 400;
+    let doy = (153 * (m + if m > 2 { -3 } else { 9 }) + 2) / 5 + d - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    era * 146097 + doe - 719468
+}
+
+fn civil_from_days(z: i64) -> (i64, i64, i64) {
+    let z = z + 719468;
+    let era = z.div_euclid(146097);
+    let doe = z - era * 146097;
+    let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    (yoe + era * 400 + if m <= 2 { 1 } else { 0 }, m, d)
+}
+
+/// Local time with a UTC offset (minutes) -> UTC. Crosses day/month/year boundaries exactly.
+pub fn to_utc(p: (i16, u8, u8, u8, u8, u8, u32), offset_min: i32) -> (i32, u8, u8, u8, u8, u8, u32) {
+    let (y, mo, d, h, mi, s, ns) = p;
+    let secs = days_from_civil(y as i64, mo as i64, d as i64) * 86400 + h as i64 * 3600 + mi as i64 * 60 + s as i64
+        - offset_min as i64 * 60;
+    let (days, rem) = (secs.div_euclid(86400), secs.rem_euclid(86400));
+    let (y, mo, d) = civil_from_days(days);
+    (y as i32, mo as u8, d as u8, (rem / 3600) as u8, (rem / 60 % 60) as u8, (rem % 60) as u8, ns)
 }
 
 /// TIMESTAMP: fraction only when non-zero, microsecond precision (Doris DATETIME(6)).
+/// Digits past microseconds are truncated, never rounded (rounding can roll into the next
+/// day/year, or year 10000).
 #[inline]
-pub fn write_timestamp(out: &mut Vec<u8>, p: (i16, u8, u8, u8, u8, u8, u32)) {
+pub fn write_timestamp(out: &mut Vec<u8>, p: (i32, u8, u8, u8, u8, u8, u32)) -> Result<(), String> {
     let (y, mo, d, h, mi, s, ns) = p;
-    write_ymd_hms(out, y as i32, mo as u32, d as u32, h as u32, mi as u32, s as u32);
+    check_year(y)?;
+    write_ymd_hms(out, y, mo as u32, d as u32, h as u32, mi as u32, s as u32);
     let us = ns / 1000;
     if us > 0 {
         out.push(b'.');
         push2(out, us / 10000);
         push2(out, us / 100 % 100);
         push2(out, us % 100);
+    }
+    Ok(())
+}
+
+/// Checks that decimal text (as written by write_number, or text from the source) fits
+/// DECIMAL(p, s) without rounding: at most p - s integer digits and s fraction digits.
+pub fn decimal_fits(text: &[u8], int_max: u32, scale: u32) -> Result<(), String> {
+    let t = text.strip_prefix(b"-").or(text.strip_prefix(b"+")).unwrap_or(text);
+    let (int, frac) = match t.iter().position(|&c| c == b'.') {
+        Some(i) => (&t[..i], &t[i + 1..]),
+        None => (t, &t[..0]),
+    };
+    if int.is_empty() && frac.is_empty() || !int.iter().chain(frac).all(u8::is_ascii_digit) {
+        return Err(format!("{:?} is not a decimal number", String::from_utf8_lossy(text)));
+    }
+    let int_digits = int.iter().skip_while(|&&c| c == b'0').count() as u32;
+    let frac_digits = frac.len() - frac.iter().rev().take_while(|&&c| c == b'0').count();
+    if frac_digits as u32 > scale {
+        return Err(format!("{} has {frac_digits} decimal places, target scale is {scale} (would be rounded)", String::from_utf8_lossy(text)));
+    }
+    if int_digits > int_max {
+        return Err(format!("{} has {int_digits} integer digits, target allows {int_max} (overflow)", String::from_utf8_lossy(text)));
+    }
+    Ok(())
+}
+
+/// Checks that integer text fits [min, max] (no fraction, no overflow).
+pub fn int_fits(text: &[u8], min: i128, max: i128) -> Result<(), String> {
+    let s = std::str::from_utf8(text).unwrap_or("");
+    match s.parse::<i128>() {
+        Ok(v) if v >= min && v <= max => Ok(()),
+        Ok(_) | Err(_) if s.contains('.') => Err(format!("{s} has a fraction, target is an integer type (would be truncated)")),
+        _ => Err(format!("{s} is outside the target integer range {min}..{max}")),
     }
 }
 
@@ -344,6 +425,9 @@ pub enum TextCodec {
     Cp950,
     /// CESU-8 (Oracle charset UTF8): UTF-8 except supplementary chars as surrogate pairs
     Cesu8,
+    /// ISO-8859-1: byte value = code point (0x80..0x9F are C1 controls). encoding_rs maps
+    /// the label "iso-8859-1" to windows-1252 (WHATWG), where 0x80 is €.
+    Latin1,
     /// hex of the raw bytes (real binary RAW columns)
     Hex,
 }
@@ -357,6 +441,7 @@ impl TextCodec {
         match l.as_str() {
             "utf-8" => Ok(TextCodec::Utf8),
             "cesu-8" | "cesu8" => Ok(TextCodec::Cesu8),
+            "iso-8859-1" | "iso8859-1" | "latin1" | "latin-1" | "l1" => Ok(TextCodec::Latin1),
             "hex" => Ok(TextCodec::Hex),
             "big5" | "cp950" | "ms950" | "windows-950" => Ok(TextCodec::Cp950),
             "big5-hkscs" | "whatwg-big5" => Ok(TextCodec::Enc(encoding_rs::BIG5)),
@@ -376,7 +461,23 @@ impl TextCodec {
             TextCodec::Enc(e) => e.name(),
             TextCodec::Cp950 => "cp950",
             TextCodec::Cesu8 => "cesu-8",
+            TextCodec::Latin1 => "iso-8859-1",
             TextCodec::Hex => "hex",
+        }
+    }
+
+    /// Worst-case UTF-8 bytes per source byte (for plan-time length checks against
+    /// Doris VARCHAR(n), where n counts bytes).
+    pub fn max_utf8_ratio(&self, eudc_map: bool) -> f64 {
+        match self {
+            TextCodec::Utf8 | TextCodec::Cesu8 => 1.0,
+            TextCodec::Hex | TextCodec::Latin1 => 2.0,
+            // 2 bytes -> 3 (BMP / PUA); a 造字 map can point at 4-byte characters
+            TextCodec::Cp950 => if eudc_map { 2.0 } else { 1.5 },
+            TextCodec::Enc(e) if *e == encoding_rs::BIG5 => 2.0,
+            TextCodec::Enc(e) if *e == encoding_rs::UTF_16BE || *e == encoding_rs::UTF_16LE => 1.5,
+            TextCodec::Enc(e) if e.is_single_byte() => 3.0,
+            TextCodec::Enc(_) => 1.5,
         }
     }
 }
@@ -397,7 +498,8 @@ pub fn oracle_charset(name: &str) -> Option<TextCodec> {
         "ja16sjis" | "ja16sjistilde" => enc(e::SHIFT_JIS),
         "ja16euc" | "ja16euctilde" => enc(e::EUC_JP),
         "ko16mswin949" | "ko16ksc5601" => enc(e::EUC_KR),
-        "we8iso8859p1" | "we8mswin1252" => enc(e::WINDOWS_1252),
+        "we8iso8859p1" => Some(TextCodec::Latin1),
+        "we8mswin1252" => enc(e::WINDOWS_1252),
         "we8iso8859p15" => enc(e::ISO_8859_15),
         "ee8iso8859p2" => enc(e::ISO_8859_2),
         "ee8mswin1250" => enc(e::WINDOWS_1250),
@@ -479,6 +581,18 @@ pub fn write_text(out: &mut Vec<u8>, src: &[u8], codec: TextCodec, on_invalid: O
             Err(_) => decode_slow(out, src, encoding_rs::UTF_8, on_invalid),
         },
         TextCodec::Cp950 => decode_cp950(out, src, on_invalid),
+        TextCodec::Latin1 => {
+            out.reserve(src.len() * 2);
+            for &b in src {
+                if b < 0x80 {
+                    out.push(b);
+                } else {
+                    out.push(0xC0 | (b >> 6));
+                    out.push(0x80 | (b & 0x3F));
+                }
+            }
+            Ok(0)
+        }
         TextCodec::Cesu8 => match std::str::from_utf8(src) {
             Ok(_) => {
                 out.extend_from_slice(src);
@@ -576,6 +690,27 @@ mod tests {
         assert_eq!(cp950().get(0xA0, 0xFE), 0xEEB7);
         assert_eq!(cp950().get(0x8D, 0xFE), 0xF6B0);
         assert_eq!(cp950().get(0xC8, 0xFE), 0xF848);
+    }
+
+    #[test]
+    fn utc_and_checks() {
+        assert_eq!(to_utc((2024, 1, 1, 0, 0, 0, 0), 14 * 60), (2023, 12, 31, 10, 0, 0, 0));
+        assert_eq!(to_utc((2023, 12, 31, 23, 0, 0, 0), -12 * 60), (2024, 1, 1, 11, 0, 0, 0));
+        assert_eq!(to_utc((2024, 1, 1, 0, 0, 0, 0), 5 * 60 + 45), (2023, 12, 31, 18, 15, 0, 0));
+        assert_eq!(to_utc((2024, 3, 1, 0, 30, 0, 7), 60), (2024, 2, 29, 23, 30, 0, 7));
+        assert_eq!(to_utc((9999, 12, 31, 23, 0, 0, 0), -5 * 60).0, 10000);
+        assert_eq!(to_utc((1, 1, 1, 0, 30, 0, 0), 60).0, 0);
+        assert!(decimal_fits(b"0.3", 28, 10).is_ok());
+        assert!(decimal_fits(b"0.33333333333", 28, 10).is_err());
+        assert!(decimal_fits(b"99999999.99", 8, 2).is_ok());
+        assert!(decimal_fits(b"100000000", 8, 2).is_err());
+        assert!(decimal_fits(b"-0.01", 8, 2).is_ok());
+        assert!(int_fits(b"9223372036854775807", i64::MIN as i128, i64::MAX as i128).is_ok());
+        assert!(int_fits(b"9223372036854775808", i64::MIN as i128, i64::MAX as i128).is_err());
+        assert!(int_fits(b"1.5", -100, 100).is_err());
+        let mut o = Vec::new();
+        write_text(&mut o, &[0x80, 0xE9], TextCodec::parse("iso-8859-1").unwrap(), OnInvalid::Error).unwrap();
+        assert_eq!(o, [0xC2, 0x80, 0xC3, 0xA9]);
     }
 
     #[test]

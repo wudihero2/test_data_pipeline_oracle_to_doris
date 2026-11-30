@@ -1,0 +1,3858 @@
+[
+ {
+  "id": "NUM-001",
+  "status": "PASS",
+  "detail": "'99999999999999999999999999999999999999'",
+  "expect": "exact",
+  "oracle_type": "NUMBER(38,0)",
+  "doris_type": "DECIMAL(38,0)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        NUMBER                       fetch    22 B  check Decimal { int_max: 38, scale: 0 }",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.17
+ },
+ {
+  "id": "NUM-002",
+  "status": "PASS",
+  "detail": "'-99999999999999999999999999999999999999'",
+  "expect": "exact",
+  "oracle_type": "NUMBER(38,0)",
+  "doris_type": "DECIMAL(38,0)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        NUMBER                       fetch    22 B  check Decimal { int_max: 38, scale: 0 }",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.16
+ },
+ {
+  "id": "NUM-003",
+  "status": "PASS",
+  "detail": "'99999999999999999999999999999999999999'",
+  "expect": "exact",
+  "oracle_type": "NUMBER(38,0)",
+  "doris_type": "LARGEINT",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        NUMBER                       fetch    22 B  check Int { min: -170141183460469231731687303715884105728, max: 170141183460469231731687303715884105727 }",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.16
+ },
+ {
+  "id": "NUM-004",
+  "status": "PASS",
+  "detail": "'0.99999999999999999999999999999999999999'",
+  "expect": "exact",
+  "oracle_type": "NUMBER(38,38)",
+  "doris_type": "DECIMAL(38,38)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        NUMBER                       fetch    22 B  check Decimal { int_max: 0, scale: 38 }",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.16
+ },
+ {
+  "id": "NUM-005",
+  "status": "PASS",
+  "detail": "'-0.99999999999999999999999999999999999999'",
+  "expect": "exact",
+  "oracle_type": "NUMBER(38,38)",
+  "doris_type": "DECIMAL(38,38)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        NUMBER                       fetch    22 B  check Decimal { int_max: 0, scale: 38 }",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.18
+ },
+ {
+  "id": "NUM-006",
+  "status": "PASS",
+  "detail": "'0.00000000000000000000000000000000000001'",
+  "expect": "exact",
+  "oracle_type": "NUMBER(38,38)",
+  "doris_type": "DECIMAL(38,38)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        NUMBER                       fetch    22 B  check Decimal { int_max: 0, scale: 38 }",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.17
+ },
+ {
+  "id": "NUM-007",
+  "status": "PASS",
+  "detail": "'1.50'",
+  "expect": "exact",
+  "oracle_type": "NUMBER(10,2)",
+  "doris_type": "DECIMAL(10,2)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        NUMBER                       fetch    22 B  check Decimal { int_max: 8, scale: 2 }",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.16
+ },
+ {
+  "id": "NUM-008",
+  "status": "PASS",
+  "detail": "'0.00'",
+  "expect": "exact",
+  "oracle_type": "NUMBER(10,2)",
+  "doris_type": "DECIMAL(10,2)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        NUMBER                       fetch    22 B  check Decimal { int_max: 8, scale: 2 }",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.17
+ },
+ {
+  "id": "NUM-009",
+  "status": "PASS",
+  "detail": "'0.00'",
+  "expect": "exact",
+  "oracle_type": "NUMBER(10,2)",
+  "doris_type": "DECIMAL(10,2)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        NUMBER                       fetch    22 B  check Decimal { int_max: 8, scale: 2 }",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.18
+ },
+ {
+  "id": "NUM-010",
+  "status": "PASS",
+  "detail": "'-0.01'",
+  "expect": "exact",
+  "oracle_type": "NUMBER(10,2)",
+  "doris_type": "DECIMAL(10,2)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        NUMBER                       fetch    22 B  check Decimal { int_max: 8, scale: 2 }",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.17
+ },
+ {
+  "id": "NUM-011",
+  "status": "PASS",
+  "detail": "'-100.00'",
+  "expect": "exact",
+  "oracle_type": "NUMBER(10,2)",
+  "doris_type": "DECIMAL(10,2)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        NUMBER                       fetch    22 B  check Decimal { int_max: 8, scale: 2 }",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.16
+ },
+ {
+  "id": "NUM-012",
+  "status": "PASS",
+  "detail": "'99999999.99'",
+  "expect": "exact",
+  "oracle_type": "NUMBER(10,2)",
+  "doris_type": "DECIMAL(10,2)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        NUMBER                       fetch    22 B  check Decimal { int_max: 8, scale: 2 }",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.17
+ },
+ {
+  "id": "NUM-013",
+  "status": "PASS",
+  "detail": "'-99999999.99'",
+  "expect": "exact",
+  "oracle_type": "NUMBER(10,2)",
+  "doris_type": "DECIMAL(10,2)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        NUMBER                       fetch    22 B  check Decimal { int_max: 8, scale: 2 }",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.16
+ },
+ {
+  "id": "NUM-014",
+  "status": "PASS",
+  "detail": "'12300'",
+  "expect": "exact",
+  "oracle_type": "NUMBER(5,-2)",
+  "doris_type": "DECIMAL(7,0)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        NUMBER                       fetch    22 B  check Decimal { int_max: 7, scale: 0 }",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.17
+ },
+ {
+  "id": "NUM-015",
+  "status": "PASS",
+  "detail": "'9999900'",
+  "expect": "exact",
+  "oracle_type": "NUMBER(5,-2)",
+  "doris_type": "DECIMAL(7,0)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        NUMBER                       fetch    22 B  check Decimal { int_max: 7, scale: 0 }",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.17
+ },
+ {
+  "id": "NUM-016",
+  "status": "PASS",
+  "detail": "'0.00999'",
+  "expect": "exact",
+  "oracle_type": "NUMBER(3,5)",
+  "doris_type": "DECIMAL(5,5)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        NUMBER                       fetch    22 B  check Decimal { int_max: 0, scale: 5 }",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.16
+ },
+ {
+  "id": "NUM-017",
+  "status": "PASS",
+  "detail": "'99999999999999.9999'",
+  "expect": "exact",
+  "oracle_type": "NUMBER(18,4)",
+  "doris_type": "DECIMAL(18,4)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        NUMBER                       fetch    22 B  check Decimal { int_max: 14, scale: 4 }",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.17
+ },
+ {
+  "id": "NUM-018",
+  "status": "PASS",
+  "detail": "'0.3000000000'",
+  "expect": "exact",
+  "oracle_type": "NUMBER",
+  "doris_type": "DECIMAL(38,10)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        NUMBER                       fetch    22 B  check Decimal { int_max: 28, scale: 10 }",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.18
+ },
+ {
+  "id": "NUM-019",
+  "status": "PASS",
+  "detail": "'9007199254740993'",
+  "expect": "exact",
+  "oracle_type": "NUMBER(19,0)",
+  "doris_type": "BIGINT",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.16
+ },
+ {
+  "id": "NUM-020",
+  "status": "PASS",
+  "detail": "'9223372036854775807'",
+  "expect": "exact",
+  "oracle_type": "NUMBER(19,0)",
+  "doris_type": "BIGINT",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.17
+ },
+ {
+  "id": "NUM-021",
+  "status": "PASS",
+  "detail": "'-9223372036854775808'",
+  "expect": "exact",
+  "oracle_type": "NUMBER(19,0)",
+  "doris_type": "BIGINT",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.16
+ },
+ {
+  "id": "NUM-022",
+  "status": "PASS",
+  "detail": "  worker 0: column C: 9223372036854775808 is outside the target integer range -9223372036854775808..9223372036854775807 at ROWID AAAS0hAAYAAAvy1AAA (worker 0)",
+  "expect": "reject",
+  "oracle_type": "NUMBER(19,0)",
+  "doris_type": "BIGINT",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit",
+   "error: 1 worker(s) failed:",
+   "  worker 0: column C: 9223372036854775808 is outside the target integer range -9223372036854775808..9223372036854775807 at ROWID AAAS0hAAYAAAvy1AAA (worker 0)"
+  ],
+  "secs": 0.1
+ },
+ {
+  "id": "NUM-023",
+  "status": "PASS",
+  "detail": "'9999999999999999999'",
+  "expect": "exact",
+  "oracle_type": "NUMBER(19,0)",
+  "doris_type": "LARGEINT",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        NUMBER                       fetch    22 B  check Int { min: -170141183460469231731687303715884105728, max: 170141183460469231731687303715884105727 }",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.15
+ },
+ {
+  "id": "NUM-024",
+  "status": "PASS",
+  "detail": "'99'",
+  "expect": "exact",
+  "oracle_type": "NUMBER(2,0)",
+  "doris_type": "TINYINT",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        NUMBER                       fetch    22 B  check Int { min: -128, max: 127 }",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.16
+ },
+ {
+  "id": "NUM-025",
+  "status": "PASS",
+  "detail": "'-99'",
+  "expect": "exact",
+  "oracle_type": "NUMBER(2,0)",
+  "doris_type": "TINYINT",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        NUMBER                       fetch    22 B  check Int { min: -128, max: 127 }",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.16
+ },
+ {
+  "id": "NUM-026",
+  "status": "PASS",
+  "detail": "'9999'",
+  "expect": "exact",
+  "oracle_type": "NUMBER(4,0)",
+  "doris_type": "SMALLINT",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        NUMBER                       fetch    22 B  check Int { min: -32768, max: 32767 }",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.16
+ },
+ {
+  "id": "NUM-027",
+  "status": "PASS",
+  "detail": "'-9999'",
+  "expect": "exact",
+  "oracle_type": "NUMBER(4,0)",
+  "doris_type": "SMALLINT",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        NUMBER                       fetch    22 B  check Int { min: -32768, max: 32767 }",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.17
+ },
+ {
+  "id": "NUM-028",
+  "status": "PASS",
+  "detail": "'999999999'",
+  "expect": "exact",
+  "oracle_type": "NUMBER(9,0)",
+  "doris_type": "INT",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        NUMBER                       fetch    22 B  check Int { min: -2147483648, max: 2147483647 }",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.16
+ },
+ {
+  "id": "NUM-029",
+  "status": "PASS",
+  "detail": "'-999999999'",
+  "expect": "exact",
+  "oracle_type": "NUMBER(9,0)",
+  "doris_type": "INT",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        NUMBER                       fetch    22 B  check Int { min: -2147483648, max: 2147483647 }",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.16
+ },
+ {
+  "id": "NUM-030",
+  "status": "PASS",
+  "detail": "'999999999999999999'",
+  "expect": "exact",
+  "oracle_type": "NUMBER(18,0)",
+  "doris_type": "BIGINT",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.16
+ },
+ {
+  "id": "NUM-031",
+  "status": "PASS",
+  "detail": "'-999999999999999999'",
+  "expect": "exact",
+  "oracle_type": "NUMBER(18,0)",
+  "doris_type": "BIGINT",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.17
+ },
+ {
+  "id": "NUM-032",
+  "status": "PASS",
+  "detail": "'99999999999999999999999999999999999999'",
+  "expect": "exact",
+  "oracle_type": "INTEGER",
+  "doris_type": "DECIMAL(38,0)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        NUMBER                       fetch    22 B  check Decimal { int_max: 38, scale: 0 }",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.16
+ },
+ {
+  "id": "NUM-033",
+  "status": "PASS",
+  "detail": "'0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001'",
+  "expect": "exact",
+  "oracle_type": "NUMBER",
+  "doris_type": "VARCHAR(256)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        NUMBER                       fetch    22 B  check Bytes(256)",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.16
+ },
+ {
+  "id": "NUM-034",
+  "status": "PASS",
+  "detail": "'-0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001'",
+  "expect": "exact",
+  "oracle_type": "NUMBER",
+  "doris_type": "VARCHAR(256)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        NUMBER                       fetch    22 B  check Bytes(256)",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.16
+ },
+ {
+  "id": "NUM-035",
+  "status": "PASS",
+  "detail": "'999999999999999999999999999999999999999900000000000000000000000000000000000000000000000000000000000000000000000000000000000000'",
+  "expect": "exact",
+  "oracle_type": "NUMBER",
+  "doris_type": "VARCHAR(256)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        NUMBER                       fetch    22 B  check Bytes(256)",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.16
+ },
+ {
+  "id": "NUM-036",
+  "status": "PASS",
+  "detail": "'-999999999999999999999999999999999999999900000000000000000000000000000000000000000000000000000000000000000000000000000000000000'",
+  "expect": "exact",
+  "oracle_type": "NUMBER",
+  "doris_type": "VARCHAR(256)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        NUMBER                       fetch    22 B  check Bytes(256)",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": -0.26
+ },
+ {
+  "id": "NUM-037",
+  "status": "PASS",
+  "detail": "'-0.123456789012345678901234567890123456789'",
+  "expect": "exact",
+  "oracle_type": "NUMBER",
+  "doris_type": "VARCHAR(256)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        NUMBER                       fetch    22 B  check Bytes(256)",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.59
+ },
+ {
+  "id": "NUM-038",
+  "status": "PASS",
+  "detail": "'100'",
+  "expect": "exact",
+  "oracle_type": "NUMBER",
+  "doris_type": "VARCHAR(256)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        NUMBER                       fetch    22 B  check Bytes(256)",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.17
+ },
+ {
+  "id": "NUM-039",
+  "status": "PASS",
+  "detail": "'10'",
+  "expect": "exact",
+  "oracle_type": "NUMBER",
+  "doris_type": "VARCHAR(256)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        NUMBER                       fetch    22 B  check Bytes(256)",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.17
+ },
+ {
+  "id": "NUM-040",
+  "status": "PASS",
+  "detail": "'1000000'",
+  "expect": "exact",
+  "oracle_type": "NUMBER",
+  "doris_type": "VARCHAR(256)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        NUMBER                       fetch    22 B  check Bytes(256)",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.16
+ },
+ {
+  "id": "NUM-041",
+  "status": "PASS",
+  "detail": "'0.1'",
+  "expect": "exact",
+  "oracle_type": "NUMBER",
+  "doris_type": "VARCHAR(256)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        NUMBER                       fetch    22 B  check Bytes(256)",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.16
+ },
+ {
+  "id": "NUM-042",
+  "status": "PASS",
+  "detail": "'0.01'",
+  "expect": "exact",
+  "oracle_type": "NUMBER",
+  "doris_type": "VARCHAR(256)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        NUMBER                       fetch    22 B  check Bytes(256)",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.16
+ },
+ {
+  "id": "NUM-043",
+  "status": "PASS",
+  "detail": "'1.01'",
+  "expect": "exact",
+  "oracle_type": "NUMBER",
+  "doris_type": "VARCHAR(256)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        NUMBER                       fetch    22 B  check Bytes(256)",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.16
+ },
+ {
+  "id": "NUM-044",
+  "status": "PASS",
+  "detail": "'-1'",
+  "expect": "exact",
+  "oracle_type": "NUMBER",
+  "doris_type": "VARCHAR(256)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        NUMBER                       fetch    22 B  check Bytes(256)",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.16
+ },
+ {
+  "id": "NUM-045",
+  "status": "PASS",
+  "detail": "'123.456'",
+  "expect": "exact",
+  "oracle_type": "NUMBER",
+  "doris_type": "VARCHAR(256)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        NUMBER                       fetch    22 B  check Bytes(256)",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.18
+ },
+ {
+  "id": "NUM-046",
+  "status": "PASS",
+  "detail": "'100000000000000000000'",
+  "expect": "exact",
+  "oracle_type": "NUMBER",
+  "doris_type": "VARCHAR(256)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        NUMBER                       fetch    22 B  check Bytes(256)",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.16
+ },
+ {
+  "id": "NUM-047",
+  "status": "PASS",
+  "detail": "'0.3333333333333333333333333333333333333333'",
+  "expect": "exact",
+  "oracle_type": "NUMBER",
+  "doris_type": "DECIMAL(76,40)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        NUMBER                       fetch    22 B  check Decimal { int_max: 36, scale: 40 }",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.16
+ },
+ {
+  "id": "NUM-048",
+  "status": "PASS",
+  "detail": "  worker 0: column C: 0.3333333333333333333333333333333333333333 has 40 decimal places, target scale is 10 (would be rounded) at ROWID AAAS1VAAYAAAv5VAAA (worke",
+  "expect": "reject",
+  "oracle_type": "NUMBER",
+  "doris_type": "DECIMAL(38,10)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit",
+   "error: 1 worker(s) failed:",
+   "  worker 0: column C: 0.3333333333333333333333333333333333333333 has 40 decimal places, target scale is 10 (would be rounded) at ROWID AAAS1VAAYAAAv5VAAA (worker 0)"
+  ],
+  "secs": 0.11
+ },
+ {
+  "id": "NUM-049",
+  "status": "PASS",
+  "detail": "  worker 0: column C: 0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001 has 1",
+  "expect": "reject",
+  "oracle_type": "NUMBER",
+  "doris_type": "DECIMAL(38,10)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit",
+   "error: 1 worker(s) failed:",
+   "  worker 0: column C: 0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001 has 130 decimal places, target scale is 10 (would be rounded) at ROWID AAAS1XAAYAAAv5lAAA (worker 0)"
+  ],
+  "secs": 0.09
+ },
+ {
+  "id": "NUM-050",
+  "status": "PASS",
+  "detail": "  worker 0: column C: 100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000 has 126 int",
+  "expect": "reject",
+  "oracle_type": "NUMBER",
+  "doris_type": "DECIMAL(38,0)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit",
+   "error: 1 worker(s) failed:",
+   "  worker 0: column C: 100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000 has 126 integer digits, target allows 38 (overflow) at ROWID AAAS1ZAAYAAAv51AAA (worker 0)"
+  ],
+  "secs": 0.1
+ },
+ {
+  "id": "NUM-051",
+  "status": "PASS",
+  "detail": "'12345678901234567890.123456789'",
+  "expect": "exact",
+  "oracle_type": "FLOAT(126)",
+  "doris_type": "VARCHAR(256)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        NUMBER                       fetch    22 B  check Bytes(256)",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.16
+ },
+ {
+  "id": "NUM-052",
+  "status": "PASS",
+  "detail": "NULL",
+  "expect": "null",
+  "oracle_type": "NUMBER(10,2)",
+  "doris_type": "DECIMAL(10,2)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        NUMBER                       fetch    22 B  check Decimal { int_max: 8, scale: 2 }",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.16
+ },
+ {
+  "id": "FLOAT-001",
+  "status": "PASS",
+  "detail": "0.1 bits 3DCCCCCD",
+  "expect": "exact",
+  "oracle_type": "BINARY_FLOAT",
+  "doris_type": "FLOAT",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        BINARY_FLOAT                 fetch     4 B",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.16
+ },
+ {
+  "id": "FLOAT-002",
+  "status": "PASS",
+  "detail": "3.4028235e+38 bits 7F7FFFFF",
+  "expect": "exact",
+  "oracle_type": "BINARY_FLOAT",
+  "doris_type": "FLOAT",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        BINARY_FLOAT                 fetch     4 B",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.16
+ },
+ {
+  "id": "FLOAT-003",
+  "status": "PASS",
+  "detail": "-3.4028235e+38 bits FF7FFFFF",
+  "expect": "exact",
+  "oracle_type": "BINARY_FLOAT",
+  "doris_type": "FLOAT",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        BINARY_FLOAT                 fetch     4 B",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.16
+ },
+ {
+  "id": "FLOAT-004",
+  "status": "PASS",
+  "detail": "1.1754944e-38 bits 00800000",
+  "expect": "exact",
+  "oracle_type": "BINARY_FLOAT",
+  "doris_type": "FLOAT",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        BINARY_FLOAT                 fetch     4 B",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.17
+ },
+ {
+  "id": "FLOAT-005",
+  "status": "PASS",
+  "detail": "1e-45 bits 00000001",
+  "expect": "exact",
+  "oracle_type": "BINARY_FLOAT",
+  "doris_type": "FLOAT",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        BINARY_FLOAT                 fetch     4 B",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.18
+ },
+ {
+  "id": "FLOAT-006",
+  "status": "PASS",
+  "detail": "16777216 bits 4B800000",
+  "expect": "exact",
+  "oracle_type": "BINARY_FLOAT",
+  "doris_type": "FLOAT",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        BINARY_FLOAT                 fetch     4 B",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.16
+ },
+ {
+  "id": "FLOAT-007",
+  "status": "PASS",
+  "detail": "NaN bits NaN",
+  "expect": "exact",
+  "oracle_type": "BINARY_FLOAT",
+  "doris_type": "FLOAT",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        BINARY_FLOAT                 fetch     4 B",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.17
+ },
+ {
+  "id": "FLOAT-008",
+  "status": "PASS",
+  "detail": "Infinity bits 7F800000",
+  "expect": "exact",
+  "oracle_type": "BINARY_FLOAT",
+  "doris_type": "FLOAT",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        BINARY_FLOAT                 fetch     4 B",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.16
+ },
+ {
+  "id": "FLOAT-009",
+  "status": "PASS",
+  "detail": "-Infinity bits FF800000",
+  "expect": "exact",
+  "oracle_type": "BINARY_FLOAT",
+  "doris_type": "FLOAT",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        BINARY_FLOAT                 fetch     4 B",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.17
+ },
+ {
+  "id": "FLOAT-010",
+  "status": "PASS",
+  "detail": "0 bits 00000000",
+  "expect": "exact",
+  "oracle_type": "BINARY_FLOAT",
+  "doris_type": "FLOAT",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        BINARY_FLOAT                 fetch     4 B",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.16
+ },
+ {
+  "id": "FLOAT-011",
+  "status": "PASS",
+  "detail": "0.1 bits 3FB999999999999A",
+  "expect": "exact",
+  "oracle_type": "BINARY_DOUBLE",
+  "doris_type": "DOUBLE",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        BINARY_DOUBLE                fetch     8 B",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.16
+ },
+ {
+  "id": "FLOAT-012",
+  "status": "PASS",
+  "detail": "0.30000000000000004 bits 3FD3333333333334",
+  "expect": "exact",
+  "oracle_type": "BINARY_DOUBLE",
+  "doris_type": "DOUBLE",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        BINARY_DOUBLE                fetch     8 B",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.16
+ },
+ {
+  "id": "FLOAT-013",
+  "status": "PASS",
+  "detail": "1.7976931348623157e+308 bits 7FEFFFFFFFFFFFFF",
+  "expect": "exact",
+  "oracle_type": "BINARY_DOUBLE",
+  "doris_type": "DOUBLE",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        BINARY_DOUBLE                fetch     8 B",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.16
+ },
+ {
+  "id": "FLOAT-014",
+  "status": "PASS",
+  "detail": "-1.7976931348623157e+308 bits FFEFFFFFFFFFFFFF",
+  "expect": "exact",
+  "oracle_type": "BINARY_DOUBLE",
+  "doris_type": "DOUBLE",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        BINARY_DOUBLE                fetch     8 B",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.16
+ },
+ {
+  "id": "FLOAT-015",
+  "status": "PASS",
+  "detail": "2.2250738585072014e-308 bits 0010000000000000",
+  "expect": "exact",
+  "oracle_type": "BINARY_DOUBLE",
+  "doris_type": "DOUBLE",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        BINARY_DOUBLE                fetch     8 B",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.17
+ },
+ {
+  "id": "FLOAT-016",
+  "status": "PASS",
+  "detail": "5e-324 bits 0000000000000001",
+  "expect": "exact",
+  "oracle_type": "BINARY_DOUBLE",
+  "doris_type": "DOUBLE",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        BINARY_DOUBLE                fetch     8 B",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.16
+ },
+ {
+  "id": "FLOAT-017",
+  "status": "PASS",
+  "detail": "9007199254740992 bits 4340000000000000",
+  "expect": "exact",
+  "oracle_type": "BINARY_DOUBLE",
+  "doris_type": "DOUBLE",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        BINARY_DOUBLE                fetch     8 B",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.16
+ },
+ {
+  "id": "FLOAT-018",
+  "status": "PASS",
+  "detail": "123456789.12345679 bits 419D6F34547E6B75",
+  "expect": "exact",
+  "oracle_type": "BINARY_DOUBLE",
+  "doris_type": "DOUBLE",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        BINARY_DOUBLE                fetch     8 B",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.17
+ },
+ {
+  "id": "FLOAT-019",
+  "status": "PASS",
+  "detail": "NaN bits NaN",
+  "expect": "exact",
+  "oracle_type": "BINARY_DOUBLE",
+  "doris_type": "DOUBLE",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        BINARY_DOUBLE                fetch     8 B",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.16
+ },
+ {
+  "id": "FLOAT-020",
+  "status": "PASS",
+  "detail": "Infinity bits 7FF0000000000000",
+  "expect": "exact",
+  "oracle_type": "BINARY_DOUBLE",
+  "doris_type": "DOUBLE",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        BINARY_DOUBLE                fetch     8 B",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.18
+ },
+ {
+  "id": "FLOAT-021",
+  "status": "PASS",
+  "detail": "-Infinity bits FFF0000000000000",
+  "expect": "exact",
+  "oracle_type": "BINARY_DOUBLE",
+  "doris_type": "DOUBLE",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        BINARY_DOUBLE                fetch     8 B",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.18
+ },
+ {
+  "id": "FLOAT-022",
+  "status": "PASS",
+  "detail": "0 bits 0000000000000000",
+  "expect": "exact",
+  "oracle_type": "BINARY_DOUBLE",
+  "doris_type": "DOUBLE",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        BINARY_DOUBLE                fetch     8 B",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.16
+ },
+ {
+  "id": "FLOAT-023",
+  "status": "PASS",
+  "detail": "NULL",
+  "expect": "null",
+  "oracle_type": "BINARY_DOUBLE",
+  "doris_type": "DOUBLE",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        BINARY_DOUBLE                fetch     8 B",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.16
+ },
+ {
+  "id": "DATE-001",
+  "status": "PASS",
+  "detail": "'0001-01-01 00:00:00'",
+  "expect": "exact",
+  "oracle_type": "DATE",
+  "doris_type": "DATETIME",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        DATE                         fetch     7 B",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.16
+ },
+ {
+  "id": "DATE-002",
+  "status": "PASS",
+  "detail": "'9999-12-31 23:59:59'",
+  "expect": "exact",
+  "oracle_type": "DATE",
+  "doris_type": "DATETIME",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        DATE                         fetch     7 B",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.16
+ },
+ {
+  "id": "DATE-003",
+  "status": "PASS",
+  "detail": "'2024-01-01 00:00:00'",
+  "expect": "exact",
+  "oracle_type": "DATE",
+  "doris_type": "DATETIME",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        DATE                         fetch     7 B",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.16
+ },
+ {
+  "id": "DATE-004",
+  "status": "PASS",
+  "detail": "'2024-02-29 12:00:00'",
+  "expect": "exact",
+  "oracle_type": "DATE",
+  "doris_type": "DATETIME",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        DATE                         fetch     7 B",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.17
+ },
+ {
+  "id": "DATE-005",
+  "status": "PASS",
+  "detail": "'2000-02-29 00:00:00'",
+  "expect": "exact",
+  "oracle_type": "DATE",
+  "doris_type": "DATETIME",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        DATE                         fetch     7 B",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.16
+ },
+ {
+  "id": "DATE-006",
+  "status": "PASS",
+  "detail": "'1900-02-28 23:59:59'",
+  "expect": "exact",
+  "oracle_type": "DATE",
+  "doris_type": "DATETIME",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        DATE                         fetch     7 B",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.17
+ },
+ {
+  "id": "DATE-007",
+  "status": "PASS",
+  "detail": "'1582-10-04 00:00:00'",
+  "expect": "exact",
+  "oracle_type": "DATE",
+  "doris_type": "DATETIME",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        DATE                         fetch     7 B",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.17
+ },
+ {
+  "id": "DATE-008",
+  "status": "PASS",
+  "detail": "'1582-10-15 00:00:00'",
+  "expect": "exact",
+  "oracle_type": "DATE",
+  "doris_type": "DATETIME",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        DATE                         fetch     7 B",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.17
+ },
+ {
+  "id": "DATE-009",
+  "status": "PASS",
+  "detail": "'1000-06-15 12:00:00'",
+  "expect": "exact",
+  "oracle_type": "DATE",
+  "doris_type": "DATETIME",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        DATE                         fetch     7 B",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.16
+ },
+ {
+  "id": "DATE-010",
+  "status": "PASS",
+  "detail": "'1970-01-01 00:00:00'",
+  "expect": "exact",
+  "oracle_type": "DATE",
+  "doris_type": "DATETIME",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        DATE                         fetch     7 B",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.16
+ },
+ {
+  "id": "DATE-011",
+  "status": "PASS",
+  "detail": "'1969-12-31 23:59:59'",
+  "expect": "exact",
+  "oracle_type": "DATE",
+  "doris_type": "DATETIME",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        DATE                         fetch     7 B",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.16
+ },
+ {
+  "id": "DATE-012",
+  "status": "PASS",
+  "detail": "'2038-01-19 03:14:08'",
+  "expect": "exact",
+  "oracle_type": "DATE",
+  "doris_type": "DATETIME",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        DATE                         fetch     7 B",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.16
+ },
+ {
+  "id": "DATE-013",
+  "status": "PASS",
+  "detail": "'1900-01-01 00:00:00'",
+  "expect": "exact",
+  "oracle_type": "DATE",
+  "doris_type": "DATETIME",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        DATE                         fetch     7 B",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.16
+ },
+ {
+  "id": "DATE-014",
+  "status": "PASS",
+  "detail": "'2024-03-10 02:30:00'",
+  "expect": "exact",
+  "oracle_type": "DATE",
+  "doris_type": "DATETIME",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        DATE                         fetch     7 B",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.16
+ },
+ {
+  "id": "DATE-015",
+  "status": "PASS",
+  "detail": "'1979-07-01 00:30:00'",
+  "expect": "exact",
+  "oracle_type": "DATE",
+  "doris_type": "DATETIME",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        DATE                         fetch     7 B",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.16
+ },
+ {
+  "id": "DATE-016",
+  "status": "PASS",
+  "detail": "  worker 0: column C: year -4712 is outside Doris DATETIME range 0001..9999 at ROWID AAAS2rAAYAAAwB1AAA (worker 0)",
+  "expect": "reject",
+  "oracle_type": "DATE",
+  "doris_type": "DATETIME",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit",
+   "error: 1 worker(s) failed:",
+   "  worker 0: column C: year -4712 is outside Doris DATETIME range 0001..9999 at ROWID AAAS2rAAYAAAwB1AAA (worker 0)"
+  ],
+  "secs": 0.09
+ },
+ {
+  "id": "DATE-017",
+  "status": "PASS",
+  "detail": "  worker 0: column C: year -1 is outside Doris DATETIME range 0001..9999 at ROWID AAAS2tAAYAAAwCFAAA (worker 0)",
+  "expect": "reject",
+  "oracle_type": "DATE",
+  "doris_type": "DATETIME",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit",
+   "error: 1 worker(s) failed:",
+   "  worker 0: column C: year -1 is outside Doris DATETIME range 0001..9999 at ROWID AAAS2tAAYAAAwCFAAA (worker 0)"
+  ],
+  "secs": 0.11
+ },
+ {
+  "id": "DATE-018",
+  "status": "PASS",
+  "detail": "NULL",
+  "expect": "null",
+  "oracle_type": "DATE",
+  "doris_type": "DATETIME",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        DATE                         fetch     7 B",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.16
+ },
+ {
+  "id": "DATE-019",
+  "status": "PASS",
+  "detail": "error: plan: column C (DATE -> Doris date): Oracle DATE/TIMESTAMP carry a time of day; Doris DATE would drop it. Use DATETIME",
+  "expect": "plan_error",
+  "oracle_type": "DATE",
+  "doris_type": "DATE",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "oracle client 23.26.1.0.0 | server Oracle AI Database 26ai Free Release 23.26.4.0.0 - Develop, Learn, and Run for Free | db charset AL32UTF8 | client charset AL32UTF8 (raw bytes, no conversion)",
+   "  1 extents -> 1 ROWID ranges over 4 workers",
+   "error: plan: column C (DATE -> Doris date): Oracle DATE/TIMESTAMP carry a time of day; Doris DATE would drop it. Use DATETIME"
+  ],
+  "secs": 0.09
+ },
+ {
+  "id": "TS-001",
+  "status": "PASS",
+  "detail": "'2024-01-01 00:00:00.000000'",
+  "expect": "exact",
+  "oracle_type": "TIMESTAMP(6)",
+  "doris_type": "DATETIME(6)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        TIMESTAMP                    fetch     8 B",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.16
+ },
+ {
+  "id": "TS-002",
+  "status": "PASS",
+  "detail": "'2024-01-01 00:00:00.000001'",
+  "expect": "exact",
+  "oracle_type": "TIMESTAMP(6)",
+  "doris_type": "DATETIME(6)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        TIMESTAMP                    fetch     8 B",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.17
+ },
+ {
+  "id": "TS-003",
+  "status": "PASS",
+  "detail": "'2024-01-01 00:00:00.100000'",
+  "expect": "exact",
+  "oracle_type": "TIMESTAMP(6)",
+  "doris_type": "DATETIME(6)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        TIMESTAMP                    fetch     8 B",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.17
+ },
+ {
+  "id": "TS-004",
+  "status": "PASS",
+  "detail": "'2024-01-01 23:59:59.999999'",
+  "expect": "exact",
+  "oracle_type": "TIMESTAMP(6)",
+  "doris_type": "DATETIME(6)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        TIMESTAMP                    fetch     8 B",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.18
+ },
+ {
+  "id": "TS-005",
+  "status": "PASS",
+  "detail": "'0001-01-01 00:00:00.000000'",
+  "expect": "exact",
+  "oracle_type": "TIMESTAMP(6)",
+  "doris_type": "DATETIME(6)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        TIMESTAMP                    fetch     8 B",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.15
+ },
+ {
+  "id": "TS-006",
+  "status": "PASS",
+  "detail": "'9999-12-31 23:59:59.999999'",
+  "expect": "exact",
+  "oracle_type": "TIMESTAMP(6)",
+  "doris_type": "DATETIME(6)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        TIMESTAMP                    fetch     8 B",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": -0.26
+ },
+ {
+  "id": "TS-007",
+  "status": "PASS",
+  "detail": "'2024-03-10 02:30:00.000000'",
+  "expect": "exact",
+  "oracle_type": "TIMESTAMP(6)",
+  "doris_type": "DATETIME(6)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        TIMESTAMP                    fetch     8 B",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.16
+ },
+ {
+  "id": "TS-008",
+  "status": "PASS",
+  "detail": "'2024-06-15 12:34:56'",
+  "expect": "exact",
+  "oracle_type": "TIMESTAMP(0)",
+  "doris_type": "DATETIME(0)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        TIMESTAMP                    fetch     8 B",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.16
+ },
+ {
+  "id": "TS-009",
+  "status": "PASS",
+  "detail": "'2024-06-15 12:34:56.123'",
+  "expect": "exact",
+  "oracle_type": "TIMESTAMP(3)",
+  "doris_type": "DATETIME(3)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        TIMESTAMP                    fetch     8 B",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.16
+ },
+ {
+  "id": "TS-010",
+  "status": "PASS",
+  "detail": "'2024-06-15 12:34:56.123456'",
+  "expect": "exact",
+  "oracle_type": "TIMESTAMP(9)",
+  "doris_type": "DATETIME(6)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        TIMESTAMP                    fetch     8 B",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.16
+ },
+ {
+  "id": "TS-011",
+  "status": "PASS",
+  "detail": "'2024-06-15 12:34:56.000000'",
+  "expect": "exact",
+  "oracle_type": "TIMESTAMP(9)",
+  "doris_type": "DATETIME(6)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        TIMESTAMP                    fetch     8 B",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.17
+ },
+ {
+  "id": "TS-012",
+  "status": "PASS",
+  "detail": "'2024-12-31 23:59:59.999999'",
+  "expect": "exact",
+  "oracle_type": "TIMESTAMP(9)",
+  "doris_type": "DATETIME(6)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        TIMESTAMP                    fetch     8 B",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.16
+ },
+ {
+  "id": "TS-013",
+  "status": "PASS",
+  "detail": "'9999-12-31 23:59:59.999999'",
+  "expect": "exact",
+  "oracle_type": "TIMESTAMP(9)",
+  "doris_type": "DATETIME(6)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        TIMESTAMP                    fetch     8 B",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.16
+ },
+ {
+  "id": "TS-014",
+  "status": "PASS",
+  "detail": "NULL",
+  "expect": "null",
+  "oracle_type": "TIMESTAMP(6)",
+  "doris_type": "DATETIME(6)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        TIMESTAMP                    fetch     8 B",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.16
+ },
+ {
+  "id": "TS-015",
+  "status": "PASS",
+  "detail": "error: plan: column C (TIMESTAMP(6) -> Doris datetime): fractional seconds: source keeps 6 digits, DATETIME(0) would drop them; use DATETIME(6)",
+  "expect": "plan_error",
+  "oracle_type": "TIMESTAMP(6)",
+  "doris_type": "DATETIME(0)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "oracle client 23.26.1.0.0 | server Oracle AI Database 26ai Free Release 23.26.4.0.0 - Develop, Learn, and Run for Free | db charset AL32UTF8 | client charset AL32UTF8 (raw bytes, no conversion)",
+   "  1 extents -> 1 ROWID ranges over 4 workers",
+   "error: plan: column C (TIMESTAMP(6) -> Doris datetime): fractional seconds: source keeps 6 digits, DATETIME(0) would drop them; use DATETIME(6)"
+  ],
+  "secs": 0.08
+ },
+ {
+  "id": "TSTZ-001",
+  "status": "PASS",
+  "detail": "'2024-01-01 00:00:00.000000'",
+  "expect": "exact",
+  "oracle_type": "TIMESTAMP(6) WITH TIME ZONE",
+  "doris_type": "DATETIME(6)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        TIMESTAMP                    fetch     8 B",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.16
+ },
+ {
+  "id": "TSTZ-002",
+  "status": "PASS",
+  "detail": "'2023-12-31 10:00:00.000000'",
+  "expect": "exact",
+  "oracle_type": "TIMESTAMP(6) WITH TIME ZONE",
+  "doris_type": "DATETIME(6)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        TIMESTAMP                    fetch     8 B",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.18
+ },
+ {
+  "id": "TSTZ-003",
+  "status": "PASS",
+  "detail": "'2024-01-01 11:00:00.000000'",
+  "expect": "exact",
+  "oracle_type": "TIMESTAMP(6) WITH TIME ZONE",
+  "doris_type": "DATETIME(6)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        TIMESTAMP                    fetch     8 B",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.16
+ },
+ {
+  "id": "TSTZ-004",
+  "status": "PASS",
+  "detail": "'2023-12-31 18:15:00.000000'",
+  "expect": "exact",
+  "oracle_type": "TIMESTAMP(6) WITH TIME ZONE",
+  "doris_type": "DATETIME(6)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        TIMESTAMP                    fetch     8 B",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.16
+ },
+ {
+  "id": "TSTZ-005",
+  "status": "PASS",
+  "detail": "'2024-07-01 16:00:00.000000'",
+  "expect": "exact",
+  "oracle_type": "TIMESTAMP(6) WITH TIME ZONE",
+  "doris_type": "DATETIME(6)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        TIMESTAMP                    fetch     8 B",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.17
+ },
+ {
+  "id": "TSTZ-006",
+  "status": "PASS",
+  "detail": "'2024-01-01 17:00:00.000000'",
+  "expect": "exact",
+  "oracle_type": "TIMESTAMP(6) WITH TIME ZONE",
+  "doris_type": "DATETIME(6)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        TIMESTAMP                    fetch     8 B",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.16
+ },
+ {
+  "id": "TSTZ-007",
+  "status": "PASS",
+  "detail": "'2024-06-15 04:34:56.789012'",
+  "expect": "exact",
+  "oracle_type": "TIMESTAMP(6) WITH TIME ZONE",
+  "doris_type": "DATETIME(6)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        TIMESTAMP                    fetch     8 B",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.18
+ },
+ {
+  "id": "TSTZ-008",
+  "status": "PASS",
+  "detail": "'2024-01-01 00:00:00.000000'",
+  "expect": "exact",
+  "oracle_type": "TIMESTAMP(6) WITH TIME ZONE",
+  "doris_type": "DATETIME(6)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        TIMESTAMP                    fetch     8 B",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.17
+ },
+ {
+  "id": "TSTZ-009",
+  "status": "PASS",
+  "detail": "'2024-11-03 05:30:00.000000'",
+  "expect": "exact",
+  "oracle_type": "TIMESTAMP(6) WITH TIME ZONE",
+  "doris_type": "DATETIME(6)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        TIMESTAMP                    fetch     8 B",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.17
+ },
+ {
+  "id": "TSTZ-010",
+  "status": "PASS",
+  "detail": "'2024-11-03 06:30:00.000000'",
+  "expect": "exact",
+  "oracle_type": "TIMESTAMP(6) WITH TIME ZONE",
+  "doris_type": "DATETIME(6)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        TIMESTAMP                    fetch     8 B",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.17
+ },
+ {
+  "id": "TSTZ-011",
+  "status": "PASS",
+  "detail": "  worker 0: column C: year 10000 is outside Doris DATETIME range 0001..9999 at ROWID AAAS3lAAYAAAwJFAAA (worker 0)",
+  "expect": "reject",
+  "oracle_type": "TIMESTAMP(6) WITH TIME ZONE",
+  "doris_type": "DATETIME(6)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit",
+   "error: 1 worker(s) failed:",
+   "  worker 0: column C: year 10000 is outside Doris DATETIME range 0001..9999 at ROWID AAAS3lAAYAAAwJFAAA (worker 0)"
+  ],
+  "secs": 0.11
+ },
+ {
+  "id": "TSTZ-012",
+  "status": "PASS",
+  "detail": "  worker 0: column C: year -1 is outside Doris DATETIME range 0001..9999 at ROWID AAAS3nAAYAAAwJVAAA (worker 0)",
+  "expect": "reject",
+  "oracle_type": "TIMESTAMP(6) WITH TIME ZONE",
+  "doris_type": "DATETIME(6)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit",
+   "error: 1 worker(s) failed:",
+   "  worker 0: column C: year -1 is outside Doris DATETIME range 0001..9999 at ROWID AAAS3nAAYAAAwJVAAA (worker 0)"
+  ],
+  "secs": 0.1
+ },
+ {
+  "id": "TSTZ-013",
+  "status": "PASS",
+  "detail": "NULL",
+  "expect": "null",
+  "oracle_type": "TIMESTAMP(6) WITH TIME ZONE",
+  "doris_type": "DATETIME(6)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        TIMESTAMP                    fetch     8 B",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.17
+ },
+ {
+  "id": "TSLTZ-001",
+  "status": "PASS",
+  "detail": "'2024-01-01 00:00:00.000000'",
+  "expect": "exact",
+  "oracle_type": "TIMESTAMP(6) WITH LOCAL TIME ZONE",
+  "doris_type": "DATETIME(6)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        TIMESTAMP                    fetch     8 B",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.17
+ },
+ {
+  "id": "TSLTZ-002",
+  "status": "PASS",
+  "detail": "'2024-07-02 00:00:00.123456'",
+  "expect": "exact",
+  "oracle_type": "TIMESTAMP(6) WITH LOCAL TIME ZONE",
+  "doris_type": "DATETIME(6)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        TIMESTAMP                    fetch     8 B",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.17
+ },
+ {
+  "id": "TSLTZ-003",
+  "status": "PASS",
+  "detail": "NULL",
+  "expect": "null",
+  "oracle_type": "TIMESTAMP(6) WITH LOCAL TIME ZONE",
+  "doris_type": "DATETIME(6)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        TIMESTAMP                    fetch     8 B",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.17
+ },
+ {
+  "id": "INTERVAL-001",
+  "status": "PASS",
+  "detail": "'+01-02'",
+  "expect": "exact",
+  "oracle_type": "INTERVAL YEAR(2) TO MONTH",
+  "doris_type": "VARCHAR(64)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        INTERVAL YEAR TO MONTH       fetch    64 B -> utf-8  check Bytes(64)",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.17
+ },
+ {
+  "id": "INTERVAL-002",
+  "status": "PASS",
+  "detail": "'-99-11'",
+  "expect": "exact",
+  "oracle_type": "INTERVAL YEAR(2) TO MONTH",
+  "doris_type": "VARCHAR(64)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        INTERVAL YEAR TO MONTH       fetch    64 B -> utf-8  check Bytes(64)",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.16
+ },
+ {
+  "id": "INTERVAL-003",
+  "status": "PASS",
+  "detail": "'+00-00'",
+  "expect": "exact",
+  "oracle_type": "INTERVAL YEAR(2) TO MONTH",
+  "doris_type": "VARCHAR(64)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        INTERVAL YEAR TO MONTH       fetch    64 B -> utf-8  check Bytes(64)",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.16
+ },
+ {
+  "id": "INTERVAL-004",
+  "status": "PASS",
+  "detail": "'+999999999-11'",
+  "expect": "exact",
+  "oracle_type": "INTERVAL YEAR(9) TO MONTH",
+  "doris_type": "VARCHAR(64)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        INTERVAL YEAR TO MONTH       fetch    64 B -> utf-8  check Bytes(64)",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.16
+ },
+ {
+  "id": "INTERVAL-005",
+  "status": "PASS",
+  "detail": "'+03 04:05:06.789000'",
+  "expect": "exact",
+  "oracle_type": "INTERVAL DAY(2) TO SECOND(6)",
+  "doris_type": "VARCHAR(64)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        INTERVAL DAY TO SECOND       fetch    64 B -> utf-8  check Bytes(64)",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.17
+ },
+ {
+  "id": "INTERVAL-006",
+  "status": "PASS",
+  "detail": "'-99 23:59:59.999999'",
+  "expect": "exact",
+  "oracle_type": "INTERVAL DAY(2) TO SECOND(6)",
+  "doris_type": "VARCHAR(64)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        INTERVAL DAY TO SECOND       fetch    64 B -> utf-8  check Bytes(64)",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.24
+ },
+ {
+  "id": "INTERVAL-007",
+  "status": "PASS",
+  "detail": "'+00 00:00:00.000000'",
+  "expect": "exact",
+  "oracle_type": "INTERVAL DAY(2) TO SECOND(6)",
+  "doris_type": "VARCHAR(64)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        INTERVAL DAY TO SECOND       fetch    64 B -> utf-8  check Bytes(64)",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.17
+ },
+ {
+  "id": "INTERVAL-008",
+  "status": "PASS",
+  "detail": "'+999999999 23:59:59.999999999'",
+  "expect": "exact",
+  "oracle_type": "INTERVAL DAY(9) TO SECOND(9)",
+  "doris_type": "VARCHAR(64)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        INTERVAL DAY TO SECOND       fetch    64 B -> utf-8  check Bytes(64)",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.16
+ },
+ {
+  "id": "INTERVAL-009",
+  "status": "PASS",
+  "detail": "NULL",
+  "expect": "null",
+  "oracle_type": "INTERVAL DAY(2) TO SECOND(6)",
+  "doris_type": "VARCHAR(64)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        INTERVAL DAY TO SECOND       fetch    64 B -> utf-8  check Bytes(64)",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.19
+ },
+ {
+  "id": "TEXT-001",
+  "status": "PASS",
+  "detail": "NULL",
+  "expect": "null",
+  "oracle_type": "VARCHAR2(100 CHAR)",
+  "doris_type": "VARCHAR(400)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        VARCHAR2                     fetch   400 B -> utf-8  check Bytes(400)",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.18
+ },
+ {
+  "id": "TEXT-002",
+  "status": "PASS",
+  "detail": "hex 20",
+  "expect": "exact",
+  "oracle_type": "VARCHAR2(100 CHAR)",
+  "doris_type": "VARCHAR(400)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        VARCHAR2                     fetch   400 B -> utf-8  check Bytes(400)",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.16
+ },
+ {
+  "id": "TEXT-003",
+  "status": "PASS",
+  "detail": "hex 2020612020",
+  "expect": "exact",
+  "oracle_type": "VARCHAR2(100 CHAR)",
+  "doris_type": "VARCHAR(400)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        VARCHAR2                     fetch   400 B -> utf-8  check Bytes(400)",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.16
+ },
+ {
+  "id": "TEXT-004",
+  "status": "PASS",
+  "detail": "hex 4E554C4C",
+  "expect": "exact",
+  "oracle_type": "VARCHAR2(100 CHAR)",
+  "doris_type": "VARCHAR(400)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        VARCHAR2                     fetch   400 B -> utf-8  check Bytes(400)",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.17
+ },
+ {
+  "id": "TEXT-005",
+  "status": "PASS",
+  "detail": "hex 5C4E",
+  "expect": "exact",
+  "oracle_type": "VARCHAR2(100 CHAR)",
+  "doris_type": "VARCHAR(400)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        VARCHAR2                     fetch   400 B -> utf-8  check Bytes(400)",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.2
+ },
+ {
+  "id": "TEXT-006",
+  "status": "PASS",
+  "detail": "hex 5C",
+  "expect": "exact",
+  "oracle_type": "VARCHAR2(100 CHAR)",
+  "doris_type": "VARCHAR(400)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        VARCHAR2                     fetch   400 B -> utf-8  check Bytes(400)",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.16
+ },
+ {
+  "id": "TEXT-007",
+  "status": "PASS",
+  "detail": "hex 615C6E62",
+  "expect": "exact",
+  "oracle_type": "VARCHAR2(100 CHAR)",
+  "doris_type": "VARCHAR(400)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        VARCHAR2                     fetch   400 B -> utf-8  check Bytes(400)",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.16
+ },
+ {
+  "id": "TEXT-008",
+  "status": "PASS",
+  "detail": "hex 610962",
+  "expect": "exact",
+  "oracle_type": "VARCHAR2(100 CHAR)",
+  "doris_type": "VARCHAR(400)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        VARCHAR2                     fetch   400 B -> utf-8  check Bytes(400)",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.16
+ },
+ {
+  "id": "TEXT-009",
+  "status": "PASS",
+  "detail": "hex 610A62",
+  "expect": "exact",
+  "oracle_type": "VARCHAR2(100 CHAR)",
+  "doris_type": "VARCHAR(400)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        VARCHAR2                     fetch   400 B -> utf-8  check Bytes(400)",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.16
+ },
+ {
+  "id": "TEXT-010",
+  "status": "PASS",
+  "detail": "hex 610D0A62",
+  "expect": "exact",
+  "oracle_type": "VARCHAR2(100 CHAR)",
+  "doris_type": "VARCHAR(400)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        VARCHAR2                     fetch   400 B -> utf-8  check Bytes(400)",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.17
+ },
+ {
+  "id": "TEXT-011",
+  "status": "PASS",
+  "detail": "hex 610D62",
+  "expect": "exact",
+  "oracle_type": "VARCHAR2(100 CHAR)",
+  "doris_type": "VARCHAR(400)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        VARCHAR2                     fetch   400 B -> utf-8  check Bytes(400)",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.15
+ },
+ {
+  "id": "TEXT-012",
+  "status": "PASS",
+  "detail": "hex 610162",
+  "expect": "exact",
+  "oracle_type": "VARCHAR2(100 CHAR)",
+  "doris_type": "VARCHAR(400)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        VARCHAR2                     fetch   400 B -> utf-8  check Bytes(400)",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.16
+ },
+ {
+  "id": "TEXT-013",
+  "status": "PASS",
+  "detail": "hex 612C62",
+  "expect": "exact",
+  "oracle_type": "VARCHAR2(100 CHAR)",
+  "doris_type": "VARCHAR(400)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        VARCHAR2                     fetch   400 B -> utf-8  check Bytes(400)",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.15
+ },
+ {
+  "id": "TEXT-014",
+  "status": "PASS",
+  "detail": "hex 612262",
+  "expect": "exact",
+  "oracle_type": "VARCHAR2(100 CHAR)",
+  "doris_type": "VARCHAR(400)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        VARCHAR2                     fetch   400 B -> utf-8  check Bytes(400)",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.16
+ },
+ {
+  "id": "TEXT-015",
+  "status": "PASS",
+  "detail": "hex 22",
+  "expect": "exact",
+  "oracle_type": "VARCHAR2(100 CHAR)",
+  "doris_type": "VARCHAR(400)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        VARCHAR2                     fetch   400 B -> utf-8  check Bytes(400)",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.16
+ },
+ {
+  "id": "TEXT-016",
+  "status": "PASS",
+  "detail": "hex 612762",
+  "expect": "exact",
+  "oracle_type": "VARCHAR2(100 CHAR)",
+  "doris_type": "VARCHAR(400)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        VARCHAR2                     fetch   400 B -> utf-8  check Bytes(400)",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.16
+ },
+ {
+  "id": "TEXT-017",
+  "status": "PASS",
+  "detail": "hex 610062",
+  "expect": "exact",
+  "oracle_type": "VARCHAR2(100 CHAR)",
+  "doris_type": "VARCHAR(400)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        VARCHAR2                     fetch   400 B -> utf-8  check Bytes(400)",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.17
+ },
+ {
+  "id": "TEXT-018",
+  "status": "PASS",
+  "detail": "hex 7F",
+  "expect": "exact",
+  "oracle_type": "VARCHAR2(100 CHAR)",
+  "doris_type": "VARCHAR(400)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        VARCHAR2                     fetch   400 B -> utf-8  check Bytes(400)",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.15
+ },
+ {
+  "id": "TEXT-019",
+  "status": "PASS",
+  "detail": "hex 61C28562",
+  "expect": "exact",
+  "oracle_type": "VARCHAR2(100 CHAR)",
+  "doris_type": "VARCHAR(400)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        VARCHAR2                     fetch   400 B -> utf-8  check Bytes(400)",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.16
+ },
+ {
+  "id": "TEXT-020",
+  "status": "PASS",
+  "detail": "hex 61E280A862E280A963",
+  "expect": "exact",
+  "oracle_type": "VARCHAR2(100 CHAR)",
+  "doris_type": "VARCHAR(400)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        VARCHAR2                     fetch   400 B -> utf-8  check Bytes(400)",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.15
+ },
+ {
+  "id": "TEXT-021",
+  "status": "PASS",
+  "detail": "hex EFBBBF616263",
+  "expect": "exact",
+  "oracle_type": "VARCHAR2(100 CHAR)",
+  "doris_type": "VARCHAR(400)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        VARCHAR2                     fetch   400 B -> utf-8  check Bytes(400)",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.16
+ },
+ {
+  "id": "TEXT-022",
+  "status": "PASS",
+  "detail": "hex 61E2808B62",
+  "expect": "exact",
+  "oracle_type": "VARCHAR2(100 CHAR)",
+  "doris_type": "VARCHAR(400)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        VARCHAR2                     fetch   400 B -> utf-8  check Bytes(400)",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.16
+ },
+ {
+  "id": "TEXT-023",
+  "status": "PASS",
+  "detail": "hex 61C2A062",
+  "expect": "exact",
+  "oracle_type": "VARCHAR2(100 CHAR)",
+  "doris_type": "VARCHAR(400)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        VARCHAR2                     fetch   400 B -> utf-8  check Bytes(400)",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.16
+ },
+ {
+  "id": "TEXT-024",
+  "status": "PASS",
+  "detail": "hex C2A0",
+  "expect": "exact",
+  "oracle_type": "VARCHAR2(100 CHAR)",
+  "doris_type": "VARCHAR(400)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        VARCHAR2                     fetch   400 B -> utf-8  check Bytes(400)",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.16
+ },
+ {
+  "id": "TEXT-025",
+  "status": "PASS",
+  "detail": "hex E4B8ADE69687E8A8B1E58A9FE8938B",
+  "expect": "exact",
+  "oracle_type": "VARCHAR2(100 CHAR)",
+  "doris_type": "VARCHAR(400)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        VARCHAR2                     fetch   400 B -> utf-8  check Bytes(400)",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.17
+ },
+ {
+  "id": "TEXT-026",
+  "status": "PASS",
+  "detail": "hex F09F9880",
+  "expect": "exact",
+  "oracle_type": "VARCHAR2(100 CHAR)",
+  "doris_type": "VARCHAR(400)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        VARCHAR2                     fetch   400 B -> utf-8  check Bytes(400)",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.16
+ },
+ {
+  "id": "TEXT-027",
+  "status": "PASS",
+  "detail": "hex F09F91A8E2808DF09F91A9E2808DF09F91A7E2808DF09F91A6",
+  "expect": "exact",
+  "oracle_type": "VARCHAR2(100 CHAR)",
+  "doris_type": "VARCHAR(400)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        VARCHAR2                     fetch   400 B -> utf-8  check Bytes(400)",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.16
+ },
+ {
+  "id": "TEXT-028",
+  "status": "PASS",
+  "detail": "hex F09F87B9F09F87BC",
+  "expect": "exact",
+  "oracle_type": "VARCHAR2(100 CHAR)",
+  "doris_type": "VARCHAR(400)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        VARCHAR2                     fetch   400 B -> utf-8  check Bytes(400)",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.15
+ },
+ {
+  "id": "TEXT-029",
+  "status": "PASS",
+  "detail": "hex 65CC81",
+  "expect": "exact",
+  "oracle_type": "VARCHAR2(100 CHAR)",
+  "doris_type": "VARCHAR(400)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        VARCHAR2                     fetch   400 B -> utf-8  check Bytes(400)",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": -0.1
+ },
+ {
+  "id": "TEXT-030",
+  "status": "PASS",
+  "detail": "hex C3A9",
+  "expect": "exact",
+  "oracle_type": "VARCHAR2(100 CHAR)",
+  "doris_type": "VARCHAR(400)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        VARCHAR2                     fetch   400 B -> utf-8  check Bytes(400)",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.16
+ },
+ {
+  "id": "TEXT-031",
+  "status": "PASS",
+  "detail": "hex E284AB",
+  "expect": "exact",
+  "oracle_type": "VARCHAR2(100 CHAR)",
+  "doris_type": "VARCHAR(400)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        VARCHAR2                     fetch   400 B -> utf-8  check Bytes(400)",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.56
+ },
+ {
+  "id": "TEXT-032",
+  "status": "PASS",
+  "detail": "hex F0A0AEB7",
+  "expect": "exact",
+  "oracle_type": "VARCHAR2(100 CHAR)",
+  "doris_type": "VARCHAR(400)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        VARCHAR2                     fetch   400 B -> utf-8  check Bytes(400)",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.16
+ },
+ {
+  "id": "TEXT-033",
+  "status": "PASS",
+  "detail": "hex EFBCA1EFBCA2EFBCA3",
+  "expect": "exact",
+  "oracle_type": "VARCHAR2(100 CHAR)",
+  "doris_type": "VARCHAR(400)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        VARCHAR2                     fetch   400 B -> utf-8  check Bytes(400)",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.16
+ },
+ {
+  "id": "TEXT-034",
+  "status": "PASS",
+  "detail": "hex EE8080",
+  "expect": "exact",
+  "oracle_type": "VARCHAR2(100 CHAR)",
+  "doris_type": "VARCHAR(400)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        VARCHAR2                     fetch   400 B -> utf-8  check Bytes(400)",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.15
+ },
+ {
+  "id": "TEXT-035",
+  "status": "PASS",
+  "detail": "hex EFBFBD",
+  "expect": "exact",
+  "oracle_type": "VARCHAR2(100 CHAR)",
+  "doris_type": "VARCHAR(400)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        VARCHAR2                     fetch   400 B -> utf-8  check Bytes(400)",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.15
+ },
+ {
+  "id": "TEXT-036",
+  "status": "PASS",
+  "detail": "chars 4000 bytes 4000 md5 26f660b6b2f6e012af97444eefeb0c07",
+  "expect": "exact",
+  "oracle_type": "VARCHAR2(4000 BYTE)",
+  "doris_type": "VARCHAR(4000)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        VARCHAR2                     fetch  4000 B -> utf-8  check Bytes(4000)",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.15
+ },
+ {
+  "id": "TEXT-037",
+  "status": "PASS",
+  "detail": "chars 1333 bytes 3999 md5 66d310ee69be6878786675f4a1726015",
+  "expect": "exact",
+  "oracle_type": "VARCHAR2(4000 CHAR)",
+  "doris_type": "VARCHAR(4000)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        VARCHAR2                     fetch  4000 B -> utf-8  check Bytes(4000)",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.16
+ },
+ {
+  "id": "TEXT-038",
+  "status": "PASS",
+  "detail": "error: plan: column C (VARCHAR2 -> Doris varchar(30)): values can be up to 40 UTF-8 bytes, Doris varchar(30) holds 30 bytes (length counts bytes, not characters",
+  "expect": "plan_error",
+  "oracle_type": "VARCHAR2(10 CHAR)",
+  "doris_type": "VARCHAR(30)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "oracle client 23.26.1.0.0 | server Oracle AI Database 26ai Free Release 23.26.4.0.0 - Develop, Learn, and Run for Free | db charset AL32UTF8 | client charset AL32UTF8 (raw bytes, no conversion)",
+   "  1 extents -> 1 ROWID ranges over 4 workers",
+   "error: plan: column C (VARCHAR2 -> Doris varchar(30)): values can be up to 40 UTF-8 bytes, Doris varchar(30) holds 30 bytes (length counts bytes, not characters); use VARCHAR(40) or STRING, or --length-check value"
+  ],
+  "secs": 0.07
+ },
+ {
+  "id": "TEXT-039",
+  "status": "PASS",
+  "detail": "error: plan: column C (VARCHAR2 -> Doris varchar(10)): values can be up to 40 UTF-8 bytes, Doris varchar(10) holds 10 bytes (length counts bytes, not characters",
+  "expect": "plan_error",
+  "oracle_type": "VARCHAR2(10 CHAR)",
+  "doris_type": "VARCHAR(10)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "oracle client 23.26.1.0.0 | server Oracle AI Database 26ai Free Release 23.26.4.0.0 - Develop, Learn, and Run for Free | db charset AL32UTF8 | client charset AL32UTF8 (raw bytes, no conversion)",
+   "  1 extents -> 1 ROWID ranges over 4 workers",
+   "error: plan: column C (VARCHAR2 -> Doris varchar(10)): values can be up to 40 UTF-8 bytes, Doris varchar(10) holds 10 bytes (length counts bytes, not characters); use VARCHAR(40) or STRING, or --length-check value"
+  ],
+  "secs": 0.07
+ },
+ {
+  "id": "TEXT-040",
+  "status": "SKIP",
+  "detail": "environment: cannot create VARCHAR2(32767 BYTE): ORA-00910: specified length too long for its datatype",
+  "expect": "exact",
+  "oracle_type": "VARCHAR2(32767 BYTE)",
+  "doris_type": "VARCHAR(65533)",
+  "simulated_charset": false,
+  "stderr_tail": [],
+  "secs": 0.02
+ },
+ {
+  "id": "TEXT-041",
+  "status": "PASS",
+  "detail": "NULL",
+  "expect": "null",
+  "oracle_type": "VARCHAR2(100 CHAR)",
+  "doris_type": "VARCHAR(400)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        VARCHAR2                     fetch   400 B -> utf-8  check Bytes(400)",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.15
+ },
+ {
+  "id": "TEXT-042",
+  "status": "PASS",
+  "detail": "hex 61626320202020202020",
+  "expect": "exact",
+  "oracle_type": "CHAR(10)",
+  "doris_type": "VARCHAR(40)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        CHAR                         fetch    10 B -> utf-8  check Bytes(40)",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.15
+ },
+ {
+  "id": "TEXT-043",
+  "status": "PASS",
+  "detail": "hex 20",
+  "expect": "exact",
+  "oracle_type": "CHAR(1)",
+  "doris_type": "VARCHAR(40)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        CHAR                         fetch     1 B -> utf-8  check Bytes(40)",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.16
+ },
+ {
+  "id": "TEXT-044",
+  "status": "PASS",
+  "detail": "hex E4B8AD202020202020202020",
+  "expect": "exact",
+  "oracle_type": "CHAR(10 CHAR)",
+  "doris_type": "VARCHAR(40)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        CHAR                         fetch    40 B -> utf-8  check Bytes(40)",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.16
+ },
+ {
+  "id": "TEXT-045",
+  "status": "PASS",
+  "detail": "hex E4B8AD20202020202020",
+  "expect": "exact",
+  "oracle_type": "CHAR(10 BYTE)",
+  "doris_type": "VARCHAR(40)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        CHAR                         fetch    10 B -> utf-8  check Bytes(40)",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.15
+ },
+ {
+  "id": "TEXT-046",
+  "status": "PASS",
+  "detail": "chars 2000 bytes 2000 md5 d96617d8b29ee5c2159747aabafb6551",
+  "expect": "exact",
+  "oracle_type": "CHAR(2000)",
+  "doris_type": "VARCHAR(2000)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        CHAR                         fetch  2000 B -> utf-8  check Bytes(2000)",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.15
+ },
+ {
+  "id": "TEXT-047",
+  "status": "PASS",
+  "detail": "NULL",
+  "expect": "null",
+  "oracle_type": "CHAR(10)",
+  "doris_type": "VARCHAR(40)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        CHAR                         fetch    10 B -> utf-8  check Bytes(40)",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.15
+ },
+ {
+  "id": "TEXT-048",
+  "status": "PASS",
+  "detail": "hex E4B880E4BA8CE4B889E59B9BE4BA94E585ADE4B883E585ABE4B99DE58D81",
+  "expect": "exact",
+  "oracle_type": "VARCHAR2(10 CHAR)",
+  "doris_type": "VARCHAR(30)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        VARCHAR2                     fetch    40 B -> utf-8  check Bytes(30)",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.16
+ },
+ {
+  "id": "TEXT-049",
+  "status": "PASS",
+  "detail": "  worker 0: column C: value is 40 UTF-8 bytes, the Doris column holds 30 bytes at ROWID AAAS5hAAYAAAxk9AAA (worker 0)",
+  "expect": "reject",
+  "oracle_type": "VARCHAR2(10 CHAR)",
+  "doris_type": "VARCHAR(30)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit",
+   "error: 1 worker(s) failed:",
+   "  worker 0: column C: value is 40 UTF-8 bytes, the Doris column holds 30 bytes at ROWID AAAS5hAAYAAAxk9AAA (worker 0)"
+  ],
+  "secs": 0.09
+ },
+ {
+  "id": "TEXT-050",
+  "status": "PASS",
+  "detail": "  worker 0: column C: value is 30 UTF-8 bytes, the Doris column holds 10 bytes at ROWID AAAS5jAAYAAAxlNAAA (worker 0)",
+  "expect": "reject",
+  "oracle_type": "VARCHAR2(10 CHAR)",
+  "doris_type": "VARCHAR(10)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit",
+   "error: 1 worker(s) failed:",
+   "  worker 0: column C: value is 30 UTF-8 bytes, the Doris column holds 10 bytes at ROWID AAAS5jAAYAAAxlNAAA (worker 0)"
+  ],
+  "secs": 0.09
+ },
+ {
+  "id": "NTEXT-001",
+  "status": "PASS",
+  "detail": "hex F09F9880",
+  "expect": "exact",
+  "oracle_type": "NVARCHAR2(100)",
+  "doris_type": "VARCHAR(400)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        NVARCHAR2                    fetch   400 B -> utf-8  check Bytes(400)",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.15
+ },
+ {
+  "id": "NTEXT-002",
+  "status": "PASS",
+  "detail": "hex E4B8ADE69687F0A0AEB7",
+  "expect": "exact",
+  "oracle_type": "NVARCHAR2(100)",
+  "doris_type": "VARCHAR(400)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        NVARCHAR2                    fetch   400 B -> utf-8  check Bytes(400)",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.15
+ },
+ {
+  "id": "NTEXT-003",
+  "status": "PASS",
+  "detail": "hex 610062",
+  "expect": "exact",
+  "oracle_type": "NVARCHAR2(100)",
+  "doris_type": "VARCHAR(400)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        NVARCHAR2                    fetch   400 B -> utf-8  check Bytes(400)",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.15
+ },
+ {
+  "id": "NTEXT-004",
+  "status": "PASS",
+  "detail": "hex 6162202020",
+  "expect": "exact",
+  "oracle_type": "NCHAR(5)",
+  "doris_type": "VARCHAR(400)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        NCHAR                        fetch    20 B -> utf-8  check Bytes(400)",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.15
+ },
+ {
+  "id": "NTEXT-005",
+  "status": "PASS",
+  "detail": "hex E4B8AD20202020",
+  "expect": "exact",
+  "oracle_type": "NCHAR(5)",
+  "doris_type": "VARCHAR(400)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        NCHAR                        fetch    20 B -> utf-8  check Bytes(400)",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.15
+ },
+ {
+  "id": "NTEXT-006",
+  "status": "PASS",
+  "detail": "chars 2000 bytes 6000 md5 2bda3bf3ad5a4f6bf96e59442a5ccfd5",
+  "expect": "exact",
+  "oracle_type": "NVARCHAR2(2000)",
+  "doris_type": "VARCHAR(8000)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        NVARCHAR2                    fetch  8000 B -> utf-8  check Bytes(8000)",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.15
+ },
+ {
+  "id": "NTEXT-007",
+  "status": "PASS",
+  "detail": "NULL",
+  "expect": "null",
+  "oracle_type": "NVARCHAR2(100)",
+  "doris_type": "VARCHAR(400)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        NVARCHAR2                    fetch   400 B -> utf-8  check Bytes(400)",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.15
+ },
+ {
+  "id": "ENC-001",
+  "status": "PASS",
+  "detail": "hex E8A8B1E58A9FE8938B",
+  "expect": "exact",
+  "oracle_type": "VARCHAR2(100 BYTE)",
+  "doris_type": "VARCHAR(400)",
+  "simulated_charset": true,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        VARCHAR2                     fetch   100 B -> cp950  check Bytes(400)",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.17
+ },
+ {
+  "id": "ENC-002",
+  "status": "PASS",
+  "detail": "hex E8A8B15C",
+  "expect": "exact",
+  "oracle_type": "VARCHAR2(100 BYTE)",
+  "doris_type": "VARCHAR(400)",
+  "simulated_charset": true,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        VARCHAR2                     fetch   100 B -> cp950  check Bytes(400)",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.15
+ },
+ {
+  "id": "ENC-003",
+  "status": "PASS",
+  "detail": "hex E4B8ADE69687",
+  "expect": "exact",
+  "oracle_type": "VARCHAR2(100 BYTE)",
+  "doris_type": "VARCHAR(400)",
+  "simulated_charset": true,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        VARCHAR2                     fetch   100 B -> cp950  check Bytes(400)",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.16
+ },
+ {
+  "id": "ENC-004",
+  "status": "PASS",
+  "detail": "hex E7A281E98AB9E8A38F",
+  "expect": "exact",
+  "oracle_type": "VARCHAR2(100 BYTE)",
+  "doris_type": "VARCHAR(400)",
+  "simulated_charset": true,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        VARCHAR2                     fetch   100 B -> cp950  check Bytes(400)",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.16
+ },
+ {
+  "id": "ENC-005",
+  "status": "PASS",
+  "detail": "hex E29590E29693",
+  "expect": "exact",
+  "oracle_type": "VARCHAR2(100 BYTE)",
+  "doris_type": "VARCHAR(400)",
+  "simulated_charset": true,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        VARCHAR2                     fetch   100 B -> cp950  check Bytes(400)",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.15
+ },
+ {
+  "id": "ENC-006",
+  "status": "PASS",
+  "detail": "hex EFBFA3",
+  "expect": "exact",
+  "oracle_type": "VARCHAR2(100 BYTE)",
+  "doris_type": "VARCHAR(400)",
+  "simulated_charset": true,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        VARCHAR2                     fetch   100 B -> cp950  check Bytes(400)",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.15
+ },
+ {
+  "id": "ENC-007",
+  "status": "PASS",
+  "detail": "hex EE8080",
+  "expect": "exact",
+  "oracle_type": "VARCHAR2(100 BYTE)",
+  "doris_type": "VARCHAR(400)",
+  "simulated_charset": true,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        VARCHAR2                     fetch   100 B -> cp950  check Bytes(400)",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.16
+ },
+ {
+  "id": "ENC-008",
+  "status": "PASS",
+  "detail": "hex F0AA9B96",
+  "expect": "exact",
+  "oracle_type": "VARCHAR2(100 BYTE)",
+  "doris_type": "VARCHAR(400)",
+  "simulated_charset": true,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        VARCHAR2                     fetch   100 B -> cp950  check Bytes(400)",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.15
+ },
+ {
+  "id": "ENC-009",
+  "status": "PASS",
+  "detail": "hex E5A083",
+  "expect": "exact",
+  "oracle_type": "VARCHAR2(100 BYTE)",
+  "doris_type": "VARCHAR(400)",
+  "simulated_charset": true,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        VARCHAR2                     fetch   100 B -> cp950  check Bytes(400)",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.15
+ },
+ {
+  "id": "ENC-010",
+  "status": "PASS",
+  "detail": "  worker 0: column C: invalid cp950 bytes at offset 1: [A4] at ROWID AAAS6FAAYAAAwcVAAA (worker 0)",
+  "expect": "reject",
+  "oracle_type": "VARCHAR2(100 BYTE)",
+  "doris_type": "VARCHAR(400)",
+  "simulated_charset": true,
+  "stderr_tail": [
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit",
+   "error: 1 worker(s) failed:",
+   "  worker 0: column C: invalid cp950 bytes at offset 1: [A4] at ROWID AAAS6FAAYAAAwcVAAA (worker 0)"
+  ],
+  "secs": 0.09
+ },
+ {
+  "id": "ENC-011",
+  "status": "PASS",
+  "detail": "  worker 0: column C: invalid cp950 bytes at offset 1: [80, FF] at ROWID AAAS6HAAYAAAwclAAA (worker 0)",
+  "expect": "reject",
+  "oracle_type": "VARCHAR2(100 BYTE)",
+  "doris_type": "VARCHAR(400)",
+  "simulated_charset": true,
+  "stderr_tail": [
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit",
+   "error: 1 worker(s) failed:",
+   "  worker 0: column C: invalid cp950 bytes at offset 1: [80, FF] at ROWID AAAS6HAAYAAAwclAAA (worker 0)"
+  ],
+  "secs": 0.09
+ },
+ {
+  "id": "ENC-012",
+  "status": "PASS",
+  "detail": "hex 41EFBFBDEFBFBD42",
+  "expect": "exact",
+  "oracle_type": "VARCHAR2(100 BYTE)",
+  "doris_type": "VARCHAR(400)",
+  "simulated_charset": true,
+  "stderr_tail": [
+   "  C                        VARCHAR2                     fetch   100 B -> cp950  check Bytes(400)",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit",
+   "warning: 2 undecodable byte sequences were replaced by U+FFFD (--on-invalid error to fail instead)"
+  ],
+  "secs": 0.15
+ },
+ {
+  "id": "ENC-013",
+  "status": "PASS",
+  "detail": "hex E4B8ADE69687",
+  "expect": "exact",
+  "oracle_type": "VARCHAR2(100 BYTE)",
+  "doris_type": "VARCHAR(400)",
+  "simulated_charset": true,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        VARCHAR2                     fetch   100 B -> GBK  check Bytes(400)",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.15
+ },
+ {
+  "id": "ENC-014",
+  "status": "PASS",
+  "detail": "hex F0A0AEB7",
+  "expect": "exact",
+  "oracle_type": "VARCHAR2(100 BYTE)",
+  "doris_type": "VARCHAR(400)",
+  "simulated_charset": true,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        VARCHAR2                     fetch   100 B -> gb18030  check Bytes(400)",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.16
+ },
+ {
+  "id": "ENC-015",
+  "status": "PASS",
+  "detail": "  worker 0: column C: invalid UTF-8 bytes at offset 1: ...[C3, 28]... at ROWID AAAS6PAAYAAAwdlAAA (worker 0)",
+  "expect": "reject",
+  "oracle_type": "VARCHAR2(100 BYTE)",
+  "doris_type": "VARCHAR(400)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit",
+   "error: 1 worker(s) failed:",
+   "  worker 0: column C: invalid UTF-8 bytes at offset 1: ...[C3, 28]... at ROWID AAAS6PAAYAAAwdlAAA (worker 0)"
+  ],
+  "secs": 0.1
+ },
+ {
+  "id": "ENC-016",
+  "status": "PASS",
+  "detail": "  worker 0: column C: invalid UTF-8 bytes at offset 1: ...[ED, A0, BD, ED, B8]... at ROWID AAAS6RAAYAAAwd1AAA (worker 0)",
+  "expect": "reject",
+  "oracle_type": "VARCHAR2(100 BYTE)",
+  "doris_type": "VARCHAR(400)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit",
+   "error: 1 worker(s) failed:",
+   "  worker 0: column C: invalid UTF-8 bytes at offset 1: ...[ED, A0, BD, ED, B8]... at ROWID AAAS6RAAYAAAwd1AAA (worker 0)"
+  ],
+  "secs": 0.1
+ },
+ {
+  "id": "ENC-017",
+  "status": "PASS",
+  "detail": "hex F09F9880",
+  "expect": "exact",
+  "oracle_type": "VARCHAR2(100 BYTE)",
+  "doris_type": "VARCHAR(400)",
+  "simulated_charset": true,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        VARCHAR2                     fetch   100 B -> cesu-8  check Bytes(400)",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.17
+ },
+ {
+  "id": "ENC-018",
+  "status": "PASS",
+  "detail": "hex E282ACE2809CE2809D41",
+  "expect": "exact",
+  "oracle_type": "VARCHAR2(100 BYTE)",
+  "doris_type": "VARCHAR(400)",
+  "simulated_charset": true,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        VARCHAR2                     fetch   100 B -> windows-1252  check Bytes(400)",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.16
+ },
+ {
+  "id": "ENC-019",
+  "status": "PASS",
+  "detail": "hex C280C3A9",
+  "expect": "exact",
+  "oracle_type": "VARCHAR2(100 BYTE)",
+  "doris_type": "VARCHAR(400)",
+  "simulated_charset": true,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        VARCHAR2                     fetch   100 B -> iso-8859-1  check Bytes(400)",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.16
+ },
+ {
+  "id": "ENC-020",
+  "status": "PASS",
+  "detail": "hex E4B8ADE69687",
+  "expect": "exact",
+  "oracle_type": "VARCHAR2(100 BYTE)",
+  "doris_type": "VARCHAR(400)",
+  "simulated_charset": true,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        VARCHAR2                     fetch   100 B -> cp950  check Bytes(400)",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.16
+ },
+ {
+  "id": "ENC-021",
+  "status": "PASS",
+  "detail": "hex E4B8ADE69687",
+  "expect": "exact",
+  "oracle_type": "RAW(100)",
+  "doris_type": "VARCHAR(400)",
+  "simulated_charset": true,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        RAW                          fetch   100 B -> cp950  check Bytes(400)",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.16
+ },
+ {
+  "id": "ENC-022",
+  "status": "PASS",
+  "detail": "hex 303046463746383035433041",
+  "expect": "exact",
+  "oracle_type": "RAW(100)",
+  "doris_type": "VARCHAR(400)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        RAW                          fetch   100 B -> hex  check Bytes(400)",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.15
+ },
+ {
+  "id": "RAW-001",
+  "status": "PASS",
+  "detail": "chars 4000 bytes 4000 md5 e05e5e6b02381870dc7b48a12954f286",
+  "expect": "exact",
+  "oracle_type": "RAW(2000)",
+  "doris_type": "VARCHAR(4000)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        RAW                          fetch  2000 B -> hex  check Bytes(4000)",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.15
+ },
+ {
+  "id": "RAW-002",
+  "status": "PASS",
+  "detail": "'00000000000000000000000000000000'",
+  "expect": "exact",
+  "oracle_type": "RAW(16)",
+  "doris_type": "VARCHAR(32)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        RAW                          fetch    16 B -> hex  check Bytes(32)",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.15
+ },
+ {
+  "id": "RAW-003",
+  "status": "PASS",
+  "detail": "NULL",
+  "expect": "null",
+  "oracle_type": "RAW(16)",
+  "doris_type": "VARCHAR(32)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        RAW                          fetch    16 B -> hex  check Bytes(32)",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.16
+ },
+ {
+  "id": "LOB-001",
+  "status": "PASS",
+  "detail": "hex ",
+  "expect": "exact",
+  "oracle_type": "CLOB",
+  "doris_type": "STRING",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        CLOB                         fetch 1048584 B -> utf-8",
+   "  63 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.17
+ },
+ {
+  "id": "LOB-002",
+  "status": "PASS",
+  "detail": "NULL",
+  "expect": "null",
+  "oracle_type": "CLOB",
+  "doris_type": "STRING",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        CLOB                         fetch 1048584 B -> utf-8",
+   "  63 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.17
+ },
+ {
+  "id": "LOB-003",
+  "status": "PASS",
+  "detail": "hex 616263",
+  "expect": "exact",
+  "oracle_type": "CLOB",
+  "doris_type": "STRING",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        CLOB                         fetch 1048584 B -> utf-8",
+   "  63 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.17
+ },
+ {
+  "id": "LOB-004",
+  "status": "PASS",
+  "detail": "hex 6C696E65310A6C696E65320D0A0901225C4E",
+  "expect": "exact",
+  "oracle_type": "CLOB",
+  "doris_type": "STRING",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        CLOB                         fetch 1048584 B -> utf-8",
+   "  63 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.16
+ },
+ {
+  "id": "LOB-005",
+  "status": "PASS",
+  "detail": "chars 4000 bytes 4000 md5 26f660b6b2f6e012af97444eefeb0c07",
+  "expect": "exact",
+  "oracle_type": "CLOB",
+  "doris_type": "STRING",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        CLOB                         fetch 1048584 B -> utf-8",
+   "  63 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.17
+ },
+ {
+  "id": "LOB-006",
+  "status": "PASS",
+  "detail": "chars 4001 bytes 4001 md5 772efb7605dc66e37a6da94c43c91bcf",
+  "expect": "exact",
+  "oracle_type": "CLOB",
+  "doris_type": "STRING",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        CLOB                         fetch 1048584 B -> utf-8",
+   "  63 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.17
+ },
+ {
+  "id": "LOB-007",
+  "status": "PASS",
+  "detail": "chars 32767 bytes 32767 md5 f92977ca3046643f0e26dbcf945ec7df",
+  "expect": "exact",
+  "oracle_type": "CLOB",
+  "doris_type": "STRING",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        CLOB                         fetch 1048584 B -> utf-8",
+   "  63 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.17
+ },
+ {
+  "id": "LOB-008",
+  "status": "PASS",
+  "detail": "chars 32768 bytes 32768 md5 7515e2ca2f78be0c2437f3fb674412c6",
+  "expect": "exact",
+  "oracle_type": "CLOB",
+  "doris_type": "STRING",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        CLOB                         fetch 1048584 B -> utf-8",
+   "  63 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.18
+ },
+ {
+  "id": "LOB-009",
+  "status": "PASS",
+  "detail": "chars 1048576 bytes 1048576 md5 7202826a7791073fe2787f0c94603278",
+  "expect": "exact",
+  "oracle_type": "CLOB",
+  "doris_type": "STRING",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        CLOB                         fetch 1048584 B -> utf-8",
+   "  63 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.21
+ },
+ {
+  "id": "LOB-010",
+  "status": "PASS",
+  "detail": "  worker 0: column C: value larger than --lob-max-bytes 1048576 (raise it, or --on-lob-overflow truncate) at ROWID AAAS7JAAYAAAwwNAAA (worker 0)",
+  "expect": "reject",
+  "oracle_type": "CLOB",
+  "doris_type": "STRING",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  63 rows per fetch, 3 buffer sets per worker, two-phase commit",
+   "error: 1 worker(s) failed:",
+   "  worker 0: column C: value larger than --lob-max-bytes 1048576 (raise it, or --on-lob-overflow truncate) at ROWID AAAS7JAAYAAAwwNAAA (worker 0)"
+  ],
+  "secs": 0.13
+ },
+ {
+  "id": "LOB-011",
+  "status": "PASS",
+  "detail": "chars 349525 bytes 1048575 md5 02df70065a97da0b3e44697745ed7fea",
+  "expect": "exact",
+  "oracle_type": "CLOB",
+  "doris_type": "STRING",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        CLOB                         fetch 1048584 B -> utf-8",
+   "  63 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.23
+ },
+ {
+  "id": "LOB-012",
+  "status": "PASS",
+  "detail": "  worker 0: column C: value larger than --lob-max-bytes 1048576 (raise it, or --on-lob-overflow truncate) at ROWID AAAS7RAAYAAAwx9AAA (worker 0)",
+  "expect": "reject",
+  "oracle_type": "CLOB",
+  "doris_type": "STRING",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  63 rows per fetch, 3 buffer sets per worker, two-phase commit",
+   "error: 1 worker(s) failed:",
+   "  worker 0: column C: value larger than --lob-max-bytes 1048576 (raise it, or --on-lob-overflow truncate) at ROWID AAAS7RAAYAAAwx9AAA (worker 0)"
+  ],
+  "secs": 0.12
+ },
+ {
+  "id": "LOB-013",
+  "status": "PASS",
+  "detail": "chars 8193 bytes 8196 md5 642e4ec834672b5d7308b15933fe7ab5",
+  "expect": "exact",
+  "oracle_type": "CLOB",
+  "doris_type": "STRING",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        CLOB                         fetch 1048584 B -> utf-8",
+   "  63 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.18
+ },
+ {
+  "id": "LOB-014",
+  "status": "PASS",
+  "detail": "chars 32769 bytes 32772 md5 0b9d0471505c174da6f510b189bc31be",
+  "expect": "exact",
+  "oracle_type": "CLOB",
+  "doris_type": "STRING",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        CLOB                         fetch 1048584 B -> utf-8",
+   "  63 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": -0.24
+ },
+ {
+  "id": "LOB-015",
+  "status": "PASS",
+  "detail": "chars 65537 bytes 65540 md5 7e82806c3111b4cb81692ba40cc957b8",
+  "expect": "exact",
+  "oracle_type": "CLOB",
+  "doris_type": "STRING",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        CLOB                         fetch 1048584 B -> utf-8",
+   "  63 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.19
+ },
+ {
+  "id": "LOB-016",
+  "status": "PASS",
+  "detail": "chars 10923 bytes 32769 md5 c729ea928f8beef7cfde10c61916dc3f",
+  "expect": "exact",
+  "oracle_type": "CLOB",
+  "doris_type": "STRING",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        CLOB                         fetch 1048584 B -> utf-8",
+   "  63 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.58
+ },
+ {
+  "id": "LOB-017",
+  "status": "FAIL",
+  "detail": "hex E59A99E7A980E59A99E7A980 != E8A8B1E58A9F",
+  "expect": "exact",
+  "oracle_type": "CLOB",
+  "doris_type": "STRING",
+  "simulated_charset": true,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        CLOB                         fetch 1048584 B -> cp950",
+   "  63 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.16
+ },
+ {
+  "id": "LOB-018",
+  "status": "PASS",
+  "detail": "hex F09F9880E4B8AD",
+  "expect": "exact",
+  "oracle_type": "NCLOB",
+  "doris_type": "STRING",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        NCLOB                        fetch 1048584 B -> utf-8",
+   "  63 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.16
+ },
+ {
+  "id": "LOB-019",
+  "status": "PASS",
+  "detail": "hex ",
+  "expect": "exact",
+  "oracle_type": "NCLOB",
+  "doris_type": "STRING",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        NCLOB                        fetch 1048584 B -> utf-8",
+   "  63 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.17
+ },
+ {
+  "id": "LOB-020",
+  "status": "PASS",
+  "detail": "hex ",
+  "expect": "exact",
+  "oracle_type": "BLOB",
+  "doris_type": "STRING",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        BLOB                         fetch 1048584 B -> hex",
+   "  63 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.16
+ },
+ {
+  "id": "LOB-021",
+  "status": "PASS",
+  "detail": "NULL",
+  "expect": "null",
+  "oracle_type": "BLOB",
+  "doris_type": "STRING",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        BLOB                         fetch 1048584 B -> hex",
+   "  63 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.17
+ },
+ {
+  "id": "LOB-022",
+  "status": "PASS",
+  "detail": "hex 303046463041354337463830",
+  "expect": "exact",
+  "oracle_type": "BLOB",
+  "doris_type": "STRING",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        BLOB                         fetch 1048584 B -> hex",
+   "  63 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.16
+ },
+ {
+  "id": "LOB-023",
+  "status": "PASS",
+  "detail": "chars 1048576 bytes 1048576 md5 58b0ac0465d0c8e6c3574acb88ee4ea5",
+  "expect": "exact",
+  "oracle_type": "BLOB",
+  "doris_type": "STRING",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        BLOB                         fetch 1048584 B -> hex",
+   "  63 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.21
+ },
+ {
+  "id": "LOB-024",
+  "status": "PASS",
+  "detail": "chars 40000 bytes 40000 md5 ab27dea3e28b9908cff71404374bc5b8",
+  "expect": "exact",
+  "oracle_type": "LONG",
+  "doris_type": "STRING",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        LONG                         fetch 1048584 B -> utf-8",
+   "  63 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.17
+ },
+ {
+  "id": "LOB-025",
+  "status": "PASS",
+  "detail": "NULL",
+  "expect": "null",
+  "oracle_type": "LONG",
+  "doris_type": "STRING",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        LONG                         fetch 1048584 B -> utf-8",
+   "  63 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.16
+ },
+ {
+  "id": "LOB-026",
+  "status": "PASS",
+  "detail": "hex 303046463130",
+  "expect": "exact",
+  "oracle_type": "LONG RAW",
+  "doris_type": "STRING",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        LONG RAW                     fetch 1048584 B -> hex",
+   "  63 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.17
+ },
+ {
+  "id": "LOB-027",
+  "status": "PASS",
+  "detail": "error: plan: column C: type BFILE has no faithful text form; leave it out or convert it in --columns",
+  "expect": "plan_error",
+  "oracle_type": "BFILE",
+  "doris_type": "STRING",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "oracle client 23.26.1.0.0 | server Oracle AI Database 26ai Free Release 23.26.4.0.0 - Develop, Learn, and Run for Free | db charset AL32UTF8 | client charset AL32UTF8 (raw bytes, no conversion)",
+   "error: plan: column C: type BFILE has no faithful text form; leave it out or convert it in --columns"
+  ],
+  "secs": 0.06
+ },
+ {
+  "id": "OTHER-001",
+  "status": "PASS",
+  "detail": "'AAAS8JAAYAAAxZlAAA'",
+  "expect": "exact_from_oracle",
+  "oracle_type": "ROWID",
+  "doris_type": "VARCHAR(18)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        ROWID                        fetch    64 B -> utf-8  check Bytes(18)",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.16
+ },
+ {
+  "id": "OTHER-002",
+  "status": "PASS",
+  "detail": "'*BAYDFnsCwQL+'",
+  "expect": "exact_from_oracle",
+  "oracle_type": "UROWID",
+  "doris_type": "VARCHAR(4000)",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        ROWID                        fetch    64 B -> utf-8  check Bytes(4000)",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.21
+ },
+ {
+  "id": "OTHER-003",
+  "status": "PASS",
+  "detail": "'<a x=\"1\">中</a>'",
+  "expect": "exact",
+  "oracle_type": "XMLTYPE",
+  "doris_type": "STRING",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        CLOB                         fetch 1048584 B -> utf-8",
+   "  63 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.38
+ },
+ {
+  "id": "OTHER-004",
+  "status": "PASS",
+  "detail": "{\"a\":1,\"b\":[true,null,\"中\"]}",
+  "expect": "exact",
+  "oracle_type": "JSON",
+  "doris_type": "JSON",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        CLOB                         fetch 1048584 B -> utf-8",
+   "  63 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.16
+ },
+ {
+  "id": "OTHER-005",
+  "status": "PASS",
+  "detail": "'1'",
+  "expect": "exact",
+  "oracle_type": "BOOLEAN",
+  "doris_type": "BOOLEAN",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        NUMBER                       fetch    22 B  check Int { min: 0, max: 1 }",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.15
+ },
+ {
+  "id": "OTHER-006",
+  "status": "PASS",
+  "detail": "'0'",
+  "expect": "exact",
+  "oracle_type": "BOOLEAN",
+  "doris_type": "BOOLEAN",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
+   "  C                        NUMBER                       fetch    22 B  check Int { min: 0, max: 1 }",
+   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+  ],
+  "secs": 0.16
+ },
+ {
+  "id": "OTHER-007",
+  "status": "PASS",
+  "detail": "error: plan: column C: type SDO_GEOMETRY has no faithful text form; leave it out or convert it in --columns",
+  "expect": "plan_error",
+  "oracle_type": "SDO_GEOMETRY",
+  "doris_type": "-",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "oracle client 23.26.1.0.0 | server Oracle AI Database 26ai Free Release 23.26.4.0.0 - Develop, Learn, and Run for Free | db charset AL32UTF8 | client charset AL32UTF8 (raw bytes, no conversion)",
+   "error: plan: column C: type SDO_GEOMETRY has no faithful text form; leave it out or convert it in --columns"
+  ],
+  "secs": 0.06
+ },
+ {
+  "id": "OTHER-008",
+  "status": "PASS",
+  "detail": "error: plan: column C: user-defined type APP.TC_OBJ (object/VARRAY/nested table) is not supported; convert it in --columns",
+  "expect": "plan_error",
+  "oracle_type": "user-defined OBJECT TYPE",
+  "doris_type": "-",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "oracle client 23.26.1.0.0 | server Oracle AI Database 26ai Free Release 23.26.4.0.0 - Develop, Learn, and Run for Free | db charset AL32UTF8 | client charset AL32UTF8 (raw bytes, no conversion)",
+   "error: plan: column C: user-defined type APP.TC_OBJ (object/VARRAY/nested table) is not supported; convert it in --columns"
+  ],
+  "secs": 0.06
+ },
+ {
+  "id": "OTHER-009",
+  "status": "PASS",
+  "detail": "error: plan: column C: user-defined type APP.TC_VARR (object/VARRAY/nested table) is not supported; convert it in --columns",
+  "expect": "plan_error",
+  "oracle_type": "VARRAY",
+  "doris_type": "-",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "oracle client 23.26.1.0.0 | server Oracle AI Database 26ai Free Release 23.26.4.0.0 - Develop, Learn, and Run for Free | db charset AL32UTF8 | client charset AL32UTF8 (raw bytes, no conversion)",
+   "error: plan: column C: user-defined type APP.TC_VARR (object/VARRAY/nested table) is not supported; convert it in --columns"
+  ],
+  "secs": 0.06
+ },
+ {
+  "id": "OTHER-010",
+  "status": "PASS",
+  "detail": "error: plan: column C: user-defined type APP.TC_NTAB (object/VARRAY/nested table) is not supported; convert it in --columns",
+  "expect": "plan_error",
+  "oracle_type": "NESTED TABLE",
+  "doris_type": "-",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "oracle client 23.26.1.0.0 | server Oracle AI Database 26ai Free Release 23.26.4.0.0 - Develop, Learn, and Run for Free | db charset AL32UTF8 | client charset AL32UTF8 (raw bytes, no conversion)",
+   "error: plan: column C: user-defined type APP.TC_NTAB (object/VARRAY/nested table) is not supported; convert it in --columns"
+  ],
+  "secs": 0.07
+ },
+ {
+  "id": "OTHER-011",
+  "status": "PASS",
+  "detail": "error: plan: column C: type ANYDATA has no faithful text form; leave it out or convert it in --columns",
+  "expect": "plan_error",
+  "oracle_type": "ANYDATA",
+  "doris_type": "-",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "oracle client 23.26.1.0.0 | server Oracle AI Database 26ai Free Release 23.26.4.0.0 - Develop, Learn, and Run for Free | db charset AL32UTF8 | client charset AL32UTF8 (raw bytes, no conversion)",
+   "error: plan: column C: type ANYDATA has no faithful text form; leave it out or convert it in --columns"
+  ],
+  "secs": 0.07
+ },
+ {
+  "id": "OTHER-012",
+  "status": "PASS",
+  "detail": "error: plan: column C: type VECTOR has no faithful text form; leave it out or convert it in --columns",
+  "expect": "plan_error",
+  "oracle_type": "VECTOR",
+  "doris_type": "-",
+  "simulated_charset": false,
+  "stderr_tail": [
+   "oracle client 23.26.1.0.0 | server Oracle AI Database 26ai Free Release 23.26.4.0.0 - Develop, Learn, and Run for Free | db charset AL32UTF8 | client charset AL32UTF8 (raw bytes, no conversion)",
+   "error: plan: column C: type VECTOR has no faithful text form; leave it out or convert it in --columns"
+  ],
+  "secs": 0.06
+ },
+ {
+  "id": "RECON-001",
+  "status": "PASS",
+  "detail": "exit 0, oracle 300004, doris 300004, tool read 300004 loaded 300004",
+  "expect": "recon"
+ },
+ {
+  "id": "RECON-002",
+  "status": "PASS",
+  "detail": "all-NULL rows in Doris: 1",
+  "expect": "recon"
+ },
+ {
+  "id": "RECON-003",
+  "status": "PASS",
+  "detail": "duplicate rows in DUPLICATE KEY table: 2; UNIQUE KEY target warned: True",
+  "expect": "recon"
+ },
+ {
+  "id": "RECON-004",
+  "status": "PASS",
+  "detail": "oracle (362159646314.95, -999992133.05, 999994824.19, 3017472, 2, datetime.datetime(2000, 1, 1, 0, 1), datetime.datetime(2024, 1, 1, 0, 0), 15000050000.999998) | doris (Decimal('362159646314.95'), Decimal('-999992133.05'), Decimal('999994824.19'), 3017472, 2, datetime.datetime(2000, 1, 1, 0, 1), datetime.datetime(2024, 1, 1, 0, 0), 15000050000.999996) | per-aggregate match [True, True, True, True, True, True, True, True]",
+  "expect": "recon"
+ },
+ {
+  "id": "RECON-005",
+  "status": "PASS",
+  "detail": "rerun exit 0, rows 300004 -> 300004, skipped workers 4",
+  "expect": "recon"
+ },
+ {
+  "id": "RECON-007",
+  "status": "PASS",
+  "detail": "300000 rows hashed, mismatches 0 []",
+  "expect": "recon"
+ },
+ {
+  "id": "RECON-006",
+  "status": "PASS",
+  "detail": "exit 1, Doris rows after failure 0, error names column+ROWID: True :: worker 0: column N: 1.239 has 3 decimal places, target scale is 2 (would be rounded) at ROWID AAAS8tAAYAAAyTLABp (worker 0)",
+  "expect": "recon"
+ }
+]

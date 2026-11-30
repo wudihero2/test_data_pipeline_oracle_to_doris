@@ -1,0 +1,264 @@
+[  1/255] PASS  NUM-001       exact             '99999999999999999999999999999999999999'
+[  2/255] PASS  NUM-002       exact             '-99999999999999999999999999999999999999'
+[  3/255] PASS  NUM-003       exact             '99999999999999999999999999999999999999'
+[  4/255] PASS  NUM-004       exact             '0.99999999999999999999999999999999999999'
+[  5/255] PASS  NUM-005       exact             '-0.99999999999999999999999999999999999999'
+[  6/255] PASS  NUM-006       exact             '0.00000000000000000000000000000000000001'
+[  7/255] PASS  NUM-007       exact             '1.50'
+[  8/255] PASS  NUM-008       exact             '0.00'
+[  9/255] PASS  NUM-009       exact             '0.00'
+[ 10/255] PASS  NUM-010       exact             '-0.01'
+[ 11/255] PASS  NUM-011       exact             '-100.00'
+[ 12/255] PASS  NUM-012       exact             '99999999.99'
+[ 13/255] PASS  NUM-013       exact             '-99999999.99'
+[ 14/255] PASS  NUM-014       exact             '12300'
+[ 15/255] PASS  NUM-015       exact             '9999900'
+[ 16/255] PASS  NUM-016       exact             '0.00999'
+[ 17/255] PASS  NUM-017       exact             '99999999999999.9999'
+[ 18/255] PASS  NUM-018       exact             '0.3000000000'
+[ 19/255] PASS  NUM-019       exact             '9007199254740993'
+[ 20/255] PASS  NUM-020       exact             '9223372036854775807'
+[ 21/255] PASS  NUM-021       exact             '-9223372036854775808'
+[ 22/255] PASS  NUM-022       reject              worker 0: column C: 9223372036854775808 is outside the target integer range -9223372036854775808..9223372036
+[ 23/255] PASS  NUM-023       exact             '9999999999999999999'
+[ 24/255] PASS  NUM-024       exact             '99'
+[ 25/255] PASS  NUM-025       exact             '-99'
+[ 26/255] PASS  NUM-026       exact             '9999'
+[ 27/255] PASS  NUM-027       exact             '-9999'
+[ 28/255] PASS  NUM-028       exact             '999999999'
+[ 29/255] PASS  NUM-029       exact             '-999999999'
+[ 30/255] PASS  NUM-030       exact             '999999999999999999'
+[ 31/255] PASS  NUM-031       exact             '-999999999999999999'
+[ 32/255] PASS  NUM-032       exact             '99999999999999999999999999999999999999'
+[ 33/255] PASS  NUM-033       exact             '0.00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+[ 34/255] PASS  NUM-034       exact             '-0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+[ 35/255] PASS  NUM-035       exact             '9999999999999999999999999999999999999999000000000000000000000000000000000000000000000000000000000000000000000
+[ 36/255] PASS  NUM-036       exact             '-999999999999999999999999999999999999999900000000000000000000000000000000000000000000000000000000000000000000
+[ 37/255] PASS  NUM-037       exact             '-0.123456789012345678901234567890123456789'
+[ 38/255] PASS  NUM-038       exact             '100'
+[ 39/255] PASS  NUM-039       exact             '10'
+[ 40/255] PASS  NUM-040       exact             '1000000'
+[ 41/255] PASS  NUM-041       exact             '0.1'
+[ 42/255] PASS  NUM-042       exact             '0.01'
+[ 43/255] PASS  NUM-043       exact             '1.01'
+[ 44/255] PASS  NUM-044       exact             '-1'
+[ 45/255] PASS  NUM-045       exact             '123.456'
+[ 46/255] PASS  NUM-046       exact             '100000000000000000000'
+[ 47/255] PASS  NUM-047       exact             '0.3333333333333333333333333333333333333333'
+[ 48/255] PASS  NUM-048       reject              worker 0: column C: 0.3333333333333333333333333333333333333333 has 40 decimal places, target scale is 10 (wo
+[ 49/255] PASS  NUM-049       reject              worker 0: column C: 0.00000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+[ 50/255] PASS  NUM-050       reject              worker 0: column C: 1000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+[ 51/255] PASS  NUM-051       exact             '12345678901234567890.123456789'
+[ 52/255] PASS  NUM-052       null              NULL
+[ 53/255] PASS  FLOAT-001     exact             0.1 bits 3DCCCCCD
+[ 54/255] PASS  FLOAT-002     exact             3.4028235e+38 bits 7F7FFFFF
+[ 55/255] PASS  FLOAT-003     exact             -3.4028235e+38 bits FF7FFFFF
+[ 56/255] PASS  FLOAT-004     exact             1.1754944e-38 bits 00800000
+[ 57/255] PASS  FLOAT-005     exact             1e-45 bits 00000001
+[ 58/255] PASS  FLOAT-006     exact             16777216 bits 4B800000
+[ 59/255] PASS  FLOAT-007     exact             NaN bits NaN
+[ 60/255] PASS  FLOAT-008     exact             Infinity bits 7F800000
+[ 61/255] PASS  FLOAT-009     exact             -Infinity bits FF800000
+[ 62/255] PASS  FLOAT-010     exact             0 bits 00000000
+[ 63/255] PASS  FLOAT-011     exact             0.1 bits 3FB999999999999A
+[ 64/255] PASS  FLOAT-012     exact             0.30000000000000004 bits 3FD3333333333334
+[ 65/255] PASS  FLOAT-013     exact             1.7976931348623157e+308 bits 7FEFFFFFFFFFFFFF
+[ 66/255] PASS  FLOAT-014     exact             -1.7976931348623157e+308 bits FFEFFFFFFFFFFFFF
+[ 67/255] PASS  FLOAT-015     exact             2.2250738585072014e-308 bits 0010000000000000
+[ 68/255] PASS  FLOAT-016     exact             5e-324 bits 0000000000000001
+[ 69/255] PASS  FLOAT-017     exact             9007199254740992 bits 4340000000000000
+[ 70/255] PASS  FLOAT-018     exact             123456789.12345679 bits 419D6F34547E6B75
+[ 71/255] PASS  FLOAT-019     exact             NaN bits NaN
+[ 72/255] PASS  FLOAT-020     exact             Infinity bits 7FF0000000000000
+[ 73/255] PASS  FLOAT-021     exact             -Infinity bits FFF0000000000000
+[ 74/255] PASS  FLOAT-022     exact             0 bits 0000000000000000
+[ 75/255] PASS  FLOAT-023     null              NULL
+[ 76/255] PASS  DATE-001      exact             '0001-01-01 00:00:00'
+[ 77/255] PASS  DATE-002      exact             '9999-12-31 23:59:59'
+[ 78/255] PASS  DATE-003      exact             '2024-01-01 00:00:00'
+[ 79/255] PASS  DATE-004      exact             '2024-02-29 12:00:00'
+[ 80/255] PASS  DATE-005      exact             '2000-02-29 00:00:00'
+[ 81/255] PASS  DATE-006      exact             '1900-02-28 23:59:59'
+[ 82/255] PASS  DATE-007      exact             '1582-10-04 00:00:00'
+[ 83/255] PASS  DATE-008      exact             '1582-10-15 00:00:00'
+[ 84/255] PASS  DATE-009      exact             '1000-06-15 12:00:00'
+[ 85/255] PASS  DATE-010      exact             '1970-01-01 00:00:00'
+[ 86/255] PASS  DATE-011      exact             '1969-12-31 23:59:59'
+[ 87/255] PASS  DATE-012      exact             '2038-01-19 03:14:08'
+[ 88/255] PASS  DATE-013      exact             '1900-01-01 00:00:00'
+[ 89/255] PASS  DATE-014      exact             '2024-03-10 02:30:00'
+[ 90/255] PASS  DATE-015      exact             '1979-07-01 00:30:00'
+[ 91/255] PASS  DATE-016      reject              worker 0: column C: year -4712 is outside Doris DATETIME range 0001..9999 at ROWID AAAS2rAAYAAAwB1AAA (worke
+[ 92/255] PASS  DATE-017      reject              worker 0: column C: year -1 is outside Doris DATETIME range 0001..9999 at ROWID AAAS2tAAYAAAwCFAAA (worker 0
+[ 93/255] PASS  DATE-018      null              NULL
+[ 94/255] PASS  DATE-019      plan_error        error: plan: column C (DATE -> Doris date): Oracle DATE/TIMESTAMP carry a time of day; Doris DATE would drop i
+[ 95/255] PASS  TS-001        exact             '2024-01-01 00:00:00.000000'
+[ 96/255] PASS  TS-002        exact             '2024-01-01 00:00:00.000001'
+[ 97/255] PASS  TS-003        exact             '2024-01-01 00:00:00.100000'
+[ 98/255] PASS  TS-004        exact             '2024-01-01 23:59:59.999999'
+[ 99/255] PASS  TS-005        exact             '0001-01-01 00:00:00.000000'
+[100/255] PASS  TS-006        exact             '9999-12-31 23:59:59.999999'
+[101/255] PASS  TS-007        exact             '2024-03-10 02:30:00.000000'
+[102/255] PASS  TS-008        exact             '2024-06-15 12:34:56'
+[103/255] PASS  TS-009        exact             '2024-06-15 12:34:56.123'
+[104/255] PASS  TS-010        exact             '2024-06-15 12:34:56.123456'
+[105/255] PASS  TS-011        exact             '2024-06-15 12:34:56.000000'
+[106/255] PASS  TS-012        exact             '2024-12-31 23:59:59.999999'
+[107/255] PASS  TS-013        exact             '9999-12-31 23:59:59.999999'
+[108/255] PASS  TS-014        null              NULL
+[109/255] PASS  TS-015        plan_error        error: plan: column C (TIMESTAMP(6) -> Doris datetime): fractional seconds: source keeps 6 digits, DATETIME(0)
+[110/255] PASS  TSTZ-001      exact             '2024-01-01 00:00:00.000000'
+[111/255] PASS  TSTZ-002      exact             '2023-12-31 10:00:00.000000'
+[112/255] PASS  TSTZ-003      exact             '2024-01-01 11:00:00.000000'
+[113/255] PASS  TSTZ-004      exact             '2023-12-31 18:15:00.000000'
+[114/255] PASS  TSTZ-005      exact             '2024-07-01 16:00:00.000000'
+[115/255] PASS  TSTZ-006      exact             '2024-01-01 17:00:00.000000'
+[116/255] PASS  TSTZ-007      exact             '2024-06-15 04:34:56.789012'
+[117/255] PASS  TSTZ-008      exact             '2024-01-01 00:00:00.000000'
+[118/255] PASS  TSTZ-009      exact             '2024-11-03 05:30:00.000000'
+[119/255] PASS  TSTZ-010      exact             '2024-11-03 06:30:00.000000'
+[120/255] PASS  TSTZ-011      reject              worker 0: column C: year 10000 is outside Doris DATETIME range 0001..9999 at ROWID AAAS3lAAYAAAwJFAAA (worke
+[121/255] PASS  TSTZ-012      reject              worker 0: column C: year -1 is outside Doris DATETIME range 0001..9999 at ROWID AAAS3nAAYAAAwJVAAA (worker 0
+[122/255] PASS  TSTZ-013      null              NULL
+[123/255] PASS  TSLTZ-001     exact             '2024-01-01 00:00:00.000000'
+[124/255] PASS  TSLTZ-002     exact             '2024-07-02 00:00:00.123456'
+[125/255] PASS  TSLTZ-003     null              NULL
+[126/255] PASS  INTERVAL-001  exact             '+01-02'
+[127/255] PASS  INTERVAL-002  exact             '-99-11'
+[128/255] PASS  INTERVAL-003  exact             '+00-00'
+[129/255] PASS  INTERVAL-004  exact             '+999999999-11'
+[130/255] PASS  INTERVAL-005  exact             '+03 04:05:06.789000'
+[131/255] PASS  INTERVAL-006  exact             '-99 23:59:59.999999'
+[132/255] PASS  INTERVAL-007  exact             '+00 00:00:00.000000'
+[133/255] PASS  INTERVAL-008  exact             '+999999999 23:59:59.999999999'
+[134/255] PASS  INTERVAL-009  null              NULL
+[135/255] PASS  TEXT-001      null              NULL
+[136/255] PASS  TEXT-002      exact             hex 20
+[137/255] PASS  TEXT-003      exact             hex 2020612020
+[138/255] PASS  TEXT-004      exact             hex 4E554C4C
+[139/255] PASS  TEXT-005      exact             hex 5C4E
+[140/255] PASS  TEXT-006      exact             hex 5C
+[141/255] PASS  TEXT-007      exact             hex 615C6E62
+[142/255] PASS  TEXT-008      exact             hex 610962
+[143/255] PASS  TEXT-009      exact             hex 610A62
+[144/255] PASS  TEXT-010      exact             hex 610D0A62
+[145/255] PASS  TEXT-011      exact             hex 610D62
+[146/255] PASS  TEXT-012      exact             hex 610162
+[147/255] PASS  TEXT-013      exact             hex 612C62
+[148/255] PASS  TEXT-014      exact             hex 612262
+[149/255] PASS  TEXT-015      exact             hex 22
+[150/255] PASS  TEXT-016      exact             hex 612762
+[151/255] PASS  TEXT-017      exact             hex 610062
+[152/255] PASS  TEXT-018      exact             hex 7F
+[153/255] PASS  TEXT-019      exact             hex 61C28562
+[154/255] PASS  TEXT-020      exact             hex 61E280A862E280A963
+[155/255] PASS  TEXT-021      exact             hex EFBBBF616263
+[156/255] PASS  TEXT-022      exact             hex 61E2808B62
+[157/255] PASS  TEXT-023      exact             hex 61C2A062
+[158/255] PASS  TEXT-024      exact             hex C2A0
+[159/255] PASS  TEXT-025      exact             hex E4B8ADE69687E8A8B1E58A9FE8938B
+[160/255] PASS  TEXT-026      exact             hex F09F9880
+[161/255] PASS  TEXT-027      exact             hex F09F91A8E2808DF09F91A9E2808DF09F91A7E2808DF09F91A6
+[162/255] PASS  TEXT-028      exact             hex F09F87B9F09F87BC
+[163/255] PASS  TEXT-029      exact             hex 65CC81
+[164/255] PASS  TEXT-030      exact             hex C3A9
+[165/255] PASS  TEXT-031      exact             hex E284AB
+[166/255] PASS  TEXT-032      exact             hex F0A0AEB7
+[167/255] PASS  TEXT-033      exact             hex EFBCA1EFBCA2EFBCA3
+[168/255] PASS  TEXT-034      exact             hex EE8080
+[169/255] PASS  TEXT-035      exact             hex EFBFBD
+[170/255] PASS  TEXT-036      exact             chars 4000 bytes 4000 md5 26f660b6b2f6e012af97444eefeb0c07
+[171/255] PASS  TEXT-037      exact             chars 1333 bytes 3999 md5 66d310ee69be6878786675f4a1726015
+[172/255] PASS  TEXT-038      plan_error        error: plan: column C (VARCHAR2 -> Doris varchar(30)): values can be up to 40 UTF-8 bytes, Doris varchar(30) h
+[173/255] PASS  TEXT-039      plan_error        error: plan: column C (VARCHAR2 -> Doris varchar(10)): values can be up to 40 UTF-8 bytes, Doris varchar(10) h
+[174/255] SKIP  TEXT-040      exact             environment: cannot create VARCHAR2(32767 BYTE): ORA-00910: specified length too long for its datatype
+[175/255] PASS  TEXT-041      null              NULL
+[176/255] PASS  TEXT-042      exact             hex 61626320202020202020
+[177/255] PASS  TEXT-043      exact             hex 20
+[178/255] PASS  TEXT-044      exact             hex E4B8AD202020202020202020
+[179/255] PASS  TEXT-045      exact             hex E4B8AD20202020202020
+[180/255] PASS  TEXT-046      exact             chars 2000 bytes 2000 md5 d96617d8b29ee5c2159747aabafb6551
+[181/255] PASS  TEXT-047      null              NULL
+[182/255] PASS  TEXT-048      exact             hex E4B880E4BA8CE4B889E59B9BE4BA94E585ADE4B883E585ABE4B99DE58D81
+[183/255] PASS  TEXT-049      reject              worker 0: column C: value is 40 UTF-8 bytes, the Doris column holds 30 bytes at ROWID AAAS5hAAYAAAxk9AAA (wo
+[184/255] PASS  TEXT-050      reject              worker 0: column C: value is 30 UTF-8 bytes, the Doris column holds 10 bytes at ROWID AAAS5jAAYAAAxlNAAA (wo
+[185/255] PASS  NTEXT-001     exact             hex F09F9880
+[186/255] PASS  NTEXT-002     exact             hex E4B8ADE69687F0A0AEB7
+[187/255] PASS  NTEXT-003     exact             hex 610062
+[188/255] PASS  NTEXT-004     exact             hex 6162202020
+[189/255] PASS  NTEXT-005     exact             hex E4B8AD20202020
+[190/255] PASS  NTEXT-006     exact             chars 2000 bytes 6000 md5 2bda3bf3ad5a4f6bf96e59442a5ccfd5
+[191/255] PASS  NTEXT-007     null              NULL
+[192/255] PASS  ENC-001       exact             hex E8A8B1E58A9FE8938B
+[193/255] PASS  ENC-002       exact             hex E8A8B15C
+[194/255] PASS  ENC-003       exact             hex E4B8ADE69687
+[195/255] PASS  ENC-004       exact             hex E7A281E98AB9E8A38F
+[196/255] PASS  ENC-005       exact             hex E29590E29693
+[197/255] PASS  ENC-006       exact             hex EFBFA3
+[198/255] PASS  ENC-007       exact             hex EE8080
+[199/255] PASS  ENC-008       exact             hex F0AA9B96
+[200/255] PASS  ENC-009       exact             hex E5A083
+[201/255] PASS  ENC-010       reject              worker 0: column C: invalid cp950 bytes at offset 1: [A4] at ROWID AAAS6FAAYAAAwcVAAA (worker 0)
+[202/255] PASS  ENC-011       reject              worker 0: column C: invalid cp950 bytes at offset 1: [80, FF] at ROWID AAAS6HAAYAAAwclAAA (worker 0)
+[203/255] PASS  ENC-012       exact             hex 41EFBFBDEFBFBD42
+[204/255] PASS  ENC-013       exact             hex E4B8ADE69687
+[205/255] PASS  ENC-014       exact             hex F0A0AEB7
+[206/255] PASS  ENC-015       reject              worker 0: column C: invalid UTF-8 bytes at offset 1: ...[C3, 28]... at ROWID AAAS6PAAYAAAwdlAAA (worker 0)
+[207/255] PASS  ENC-016       reject              worker 0: column C: invalid UTF-8 bytes at offset 1: ...[ED, A0, BD, ED, B8]... at ROWID AAAS6RAAYAAAwd1AAA 
+[208/255] PASS  ENC-017       exact             hex F09F9880
+[209/255] PASS  ENC-018       exact             hex E282ACE2809CE2809D41
+[210/255] PASS  ENC-019       exact             hex C280C3A9
+[211/255] PASS  ENC-020       exact             hex E4B8ADE69687
+[212/255] PASS  ENC-021       exact             hex E4B8ADE69687
+[213/255] PASS  ENC-022       exact             hex 303046463746383035433041
+[214/255] PASS  RAW-001       exact             chars 4000 bytes 4000 md5 e05e5e6b02381870dc7b48a12954f286
+[215/255] PASS  RAW-002       exact             '00000000000000000000000000000000'
+[216/255] PASS  RAW-003       null              NULL
+[217/255] PASS  LOB-001       exact             hex 
+[218/255] PASS  LOB-002       null              NULL
+[219/255] PASS  LOB-003       exact             hex 616263
+[220/255] PASS  LOB-004       exact             hex 6C696E65310A6C696E65320D0A0901225C4E
+[221/255] PASS  LOB-005       exact             chars 4000 bytes 4000 md5 26f660b6b2f6e012af97444eefeb0c07
+[222/255] PASS  LOB-006       exact             chars 4001 bytes 4001 md5 772efb7605dc66e37a6da94c43c91bcf
+[223/255] PASS  LOB-007       exact             chars 32767 bytes 32767 md5 f92977ca3046643f0e26dbcf945ec7df
+[224/255] PASS  LOB-008       exact             chars 32768 bytes 32768 md5 7515e2ca2f78be0c2437f3fb674412c6
+[225/255] PASS  LOB-009       exact             chars 1048576 bytes 1048576 md5 7202826a7791073fe2787f0c94603278
+[226/255] PASS  LOB-010       reject              worker 0: column C: value larger than --lob-max-bytes 1048576 (raise it, or --on-lob-overflow truncate) at R
+[227/255] PASS  LOB-011       exact             chars 349525 bytes 1048575 md5 02df70065a97da0b3e44697745ed7fea
+[228/255] PASS  LOB-012       reject              worker 0: column C: value larger than --lob-max-bytes 1048576 (raise it, or --on-lob-overflow truncate) at R
+[229/255] PASS  LOB-013       exact             chars 8193 bytes 8196 md5 642e4ec834672b5d7308b15933fe7ab5
+[230/255] PASS  LOB-014       exact             chars 32769 bytes 32772 md5 0b9d0471505c174da6f510b189bc31be
+[231/255] PASS  LOB-015       exact             chars 65537 bytes 65540 md5 7e82806c3111b4cb81692ba40cc957b8
+[232/255] PASS  LOB-016       exact             chars 10923 bytes 32769 md5 c729ea928f8beef7cfde10c61916dc3f
+[233/255] FAIL  LOB-017       exact             hex E59A99E7A980E59A99E7A980 != E8A8B1E58A9F
+[234/255] PASS  LOB-018       exact             hex F09F9880E4B8AD
+[235/255] PASS  LOB-019       exact             hex 
+[236/255] PASS  LOB-020       exact             hex 
+[237/255] PASS  LOB-021       null              NULL
+[238/255] PASS  LOB-022       exact             hex 303046463041354337463830
+[239/255] PASS  LOB-023       exact             chars 1048576 bytes 1048576 md5 58b0ac0465d0c8e6c3574acb88ee4ea5
+[240/255] PASS  LOB-024       exact             chars 40000 bytes 40000 md5 ab27dea3e28b9908cff71404374bc5b8
+[241/255] PASS  LOB-025       null              NULL
+[242/255] PASS  LOB-026       exact             hex 303046463130
+[243/255] PASS  LOB-027       plan_error        error: plan: column C: type BFILE has no faithful text form; leave it out or convert it in --columns
+[244/255] PASS  OTHER-001     exact_from_oracle 'AAAS8JAAYAAAxZlAAA'
+[245/255] PASS  OTHER-002     exact_from_oracle '*BAYDFnsCwQL+'
+[246/255] PASS  OTHER-003     exact             '<a x="1">中</a>'
+[247/255] PASS  OTHER-004     exact             {"a":1,"b":[true,null,"中"]}
+[248/255] PASS  OTHER-005     exact             '1'
+[249/255] PASS  OTHER-006     exact             '0'
+[250/255] PASS  OTHER-007     plan_error        error: plan: column C: type SDO_GEOMETRY has no faithful text form; leave it out or convert it in --columns
+[251/255] PASS  OTHER-008     plan_error        error: plan: column C: user-defined type APP.TC_OBJ (object/VARRAY/nested table) is not supported; convert it 
+[252/255] PASS  OTHER-009     plan_error        error: plan: column C: user-defined type APP.TC_VARR (object/VARRAY/nested table) is not supported; convert it
+[253/255] PASS  OTHER-010     plan_error        error: plan: column C: user-defined type APP.TC_NTAB (object/VARRAY/nested table) is not supported; convert it
+[254/255] PASS  OTHER-011     plan_error        error: plan: column C: type ANYDATA has no faithful text form; leave it out or convert it in --columns
+[255/255] PASS  OTHER-012     plan_error        error: plan: column C: type VECTOR has no faithful text form; leave it out or convert it in --columns
+[recon] PASS  RECON-001     exit 0, oracle 300004, doris 300004, tool read 300004 loaded 300004
+[recon] PASS  RECON-002     all-NULL rows in Doris: 1
+[recon] PASS  RECON-003     duplicate rows in DUPLICATE KEY table: 2; UNIQUE KEY target warned: True
+[recon] PASS  RECON-004     oracle (362159646314.95, -999992133.05, 999994824.19, 3017472, 2, datetime.datetime(2000, 1, 1, 0, 1), datetime.datetime(2024, 1, 1, 0, 0), 1500005000
+[recon] PASS  RECON-005     rerun exit 0, rows 300004 -> 300004, skipped workers 4
+[recon] PASS  RECON-007     300000 rows hashed, mismatches 0 []
+[recon] PASS  RECON-006     exit 1, Doris rows after failure 0, error names column+ROWID: True :: worker 0: column N: 1.239 has 3 decimal places, target scale is 2 (would be roun
+
+summary: {'PASS': 260, 'SKIP': 1, 'FAIL': 1}

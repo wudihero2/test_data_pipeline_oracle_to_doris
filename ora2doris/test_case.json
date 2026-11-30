@@ -1,0 +1,3096 @@
+{
+  "title": "Oracle -> Doris 型別對應與資料品質測試案例",
+  "version": 1,
+  "conventions": {
+    "case_fields": {
+      "oracle_type": "Oracle 欄位宣告",
+      "oracle_value_sql": "INSERT 用的 Oracle SQL 運算式（純 ASCII，非 ASCII 字以 UNISTR / CHR / HEXTORAW 表示，與 client charset 無關）",
+      "oracle_value_gen": "值太長時的產生方式：prefix + unit * count + suffix（或 hex_repeat * count 的 bytes），需用 PL/SQL / DBMS_LOB 寫入",
+      "doris_type": "Doris 目標欄位型別",
+      "expect": "exact | null | reject | plan_error | exact_from_oracle",
+      "doris_value": "expect=exact 時，Doris `SELECT CAST(col AS STRING)` 應得到的字串（JSON 字串是精確 codepoint）",
+      "doris_value_utf8_hex": "同上的 UTF-8 bytes（短字串才有），用來比對不可見字元",
+      "doris_value_check": "長值的比對方式：CHAR_LENGTH = chars、LENGTH = utf8_bytes、MD5(col) = md5_utf8",
+      "expected_bits": "FLOAT/DOUBLE：把 Doris 輸出解析成同寬度 IEEE 值後的 big-endian bits；NaN 只要求是 NaN",
+      "accept_alternatives": "此案例可接受的其他值（只用在 -0 這類真的有歧義的地方）",
+      "expected_oracle_sql": "expect=exact_from_oracle：期望值由這個 Oracle 運算式算出",
+      "oracle_db_charset": "需要的 Oracle 資料庫字元集（沒寫 = AL32UTF8）",
+      "tool_args": "這個案例需要的 ora2doris 參數；<COL> 代換成欄位名",
+      "policy": "此期望值背後的資料品質政策（見 policies）"
+    },
+    "expect_meaning": {
+      "exact": "值完全相同；Stream Load NumberFilteredRows = 0",
+      "null": "Doris 值必須是 SQL NULL（不是 ''、0、'NULL'）",
+      "reject": "整個 job 失敗（exit code != 0），Doris 沒有任何部分資料，錯誤訊息指出欄位；絕不可變成 NULL、截斷、四捨五入或被 Doris 靜默過濾",
+      "plan_error": "在搬任何資料之前（describe/建表比對階段）就報錯",
+      "exact_from_oracle": "Doris 值 = 同一列在 Oracle 上 expected_oracle_sql 的結果"
+    },
+    "doris_stream_load": {
+      "strict_mode": "true",
+      "max_filter_ratio": "0"
+    },
+    "oracle_extract_session": {
+      "TIME_ZONE": "+00:00",
+      "client_charset": "與 DB charset 相同（文字 bytes 不經轉換）"
+    },
+    "default_tool_args": {
+      "--on-invalid": "error",
+      "--on-lob-overflow": "error",
+      "--on-delimiter": "quote",
+      "--length-check": "plan",
+      "--tz": "utc"
+    },
+    "policies": {
+      "no_silent_rounding": "目標型別裝不下（精度、scale、範圍）一律 reject，不讓 Doris 四捨五入或變 NULL；要接受捨入必須明確設定",
+      "tz_normalize_utc": "TIMESTAMP WITH (LOCAL) TIME ZONE 一律轉 UTC 存到 DATETIME(6)；若需要保留原始時區，另開 VARCHAR 欄位存 TZR",
+      "char_keep_padding": "CHAR/NCHAR 的尾端空白原樣保留（Oracle 回傳就是補過空白的值）",
+      "length_check": "預設 plan：來源型別最大可能 bytes（n CHAR × 4）> Doris VARCHAR(n) 就在搬資料前擋；--length-check value 改成逐值檢查，超過的值 reject",
+      "timestamp_truncate": "小數秒超過 6 位時截斷（不四捨五入，避免進位到隔天/隔年/10000 年）"
+    },
+    "type_mapping_rules": {
+      "NUMBER(p,0) p<=2": "TINYINT",
+      "NUMBER(p,0) p<=4": "SMALLINT",
+      "NUMBER(p,0) p<=9": "INT",
+      "NUMBER(p,0) p<=18": "BIGINT",
+      "NUMBER(p,0) 19<=p<=38": "LARGEINT 或 DECIMAL(p,0)",
+      "NUMBER(p,s) s>0": "DECIMAL(p,s)；s>p 時 DECIMAL(s,s)",
+      "NUMBER(p,s) s<0": "DECIMAL(p-s,0)",
+      "NUMBER / FLOAT(p)（未指定 precision）": "無法無損對應 DECIMAL：預設 VARCHAR 文字或 DECIMAL(76,40)（需 enable_decimal256），否則依 no_silent_rounding 擋下超出值",
+      "BINARY_FLOAT": "FLOAT",
+      "BINARY_DOUBLE": "DOUBLE",
+      "DATE": "DATETIME(0)（不可用 DATE）",
+      "TIMESTAMP(p)": "DATETIME(min(p,6))",
+      "TIMESTAMP WITH [LOCAL] TIME ZONE": "DATETIME(6)，UTC",
+      "INTERVAL": "VARCHAR（Oracle 標準文字格式）",
+      "VARCHAR2(n BYTE)/CHAR(n BYTE)": "VARCHAR(n)（同 charset 時）；非 UTF-8 DB 要乘上 UTF-8 膨脹倍數",
+      "VARCHAR2(n CHAR)/CHAR(n CHAR)/NVARCHAR2(n)/NCHAR(n)": "VARCHAR(n*4)（Doris 長度是 bytes），超過 65533 用 STRING",
+      "CLOB/NCLOB/LONG": "STRING",
+      "BLOB/LONG RAW/RAW(binary)": "STRING（大寫 hex）",
+      "ROWID/UROWID": "VARCHAR"
+    }
+  },
+  "cases": [
+    {
+      "id": "NUM-001",
+      "category": "NUM",
+      "oracle_type": "NUMBER(38,0)",
+      "oracle_value_sql": "99999999999999999999999999999999999999",
+      "doris_type": "DECIMAL(38,0)",
+      "expect": "exact",
+      "doris_value": "99999999999999999999999999999999999999",
+      "why": "最大 38 位整數，不可經過 float/double"
+    },
+    {
+      "id": "NUM-002",
+      "category": "NUM",
+      "oracle_type": "NUMBER(38,0)",
+      "oracle_value_sql": "-99999999999999999999999999999999999999",
+      "doris_type": "DECIMAL(38,0)",
+      "expect": "exact",
+      "doris_value": "-99999999999999999999999999999999999999",
+      "why": "最小 38 位負整數"
+    },
+    {
+      "id": "NUM-003",
+      "category": "NUM",
+      "oracle_type": "NUMBER(38,0)",
+      "oracle_value_sql": "99999999999999999999999999999999999999",
+      "doris_type": "LARGEINT",
+      "expect": "exact",
+      "doris_value": "99999999999999999999999999999999999999",
+      "why": "NUMBER(19..38,0) 對應 LARGEINT 時的上界"
+    },
+    {
+      "id": "NUM-004",
+      "category": "NUM",
+      "oracle_type": "NUMBER(38,38)",
+      "oracle_value_sql": "0.99999999999999999999999999999999999999",
+      "doris_type": "DECIMAL(38,38)",
+      "expect": "exact",
+      "doris_value": "0.99999999999999999999999999999999999999",
+      "why": "scale = precision，全部是小數"
+    },
+    {
+      "id": "NUM-005",
+      "category": "NUM",
+      "oracle_type": "NUMBER(38,38)",
+      "oracle_value_sql": "-0.99999999999999999999999999999999999999",
+      "doris_type": "DECIMAL(38,38)",
+      "expect": "exact",
+      "doris_value": "-0.99999999999999999999999999999999999999",
+      "why": "scale = precision 的負數"
+    },
+    {
+      "id": "NUM-006",
+      "category": "NUM",
+      "oracle_type": "NUMBER(38,38)",
+      "oracle_value_sql": "1E-38",
+      "doris_type": "DECIMAL(38,38)",
+      "expect": "exact",
+      "doris_value": "0.00000000000000000000000000000000000001",
+      "why": "最小正值 1E-38，不可輸出科學記號"
+    },
+    {
+      "id": "NUM-007",
+      "category": "NUM",
+      "oracle_type": "NUMBER(10,2)",
+      "oracle_value_sql": "1.5",
+      "doris_type": "DECIMAL(10,2)",
+      "expect": "exact",
+      "doris_value": "1.50",
+      "why": "Doris 依 scale 補零顯示"
+    },
+    {
+      "id": "NUM-008",
+      "category": "NUM",
+      "oracle_type": "NUMBER(10,2)",
+      "oracle_value_sql": "0",
+      "doris_type": "DECIMAL(10,2)",
+      "expect": "exact",
+      "doris_value": "0.00",
+      "why": "零"
+    },
+    {
+      "id": "NUM-009",
+      "category": "NUM",
+      "oracle_type": "NUMBER(10,2)",
+      "oracle_value_sql": "-0",
+      "doris_type": "DECIMAL(10,2)",
+      "expect": "exact",
+      "doris_value": "0.00",
+      "why": "Oracle 沒有 -0，存進去就是 0，不可變成 '-0.00'"
+    },
+    {
+      "id": "NUM-010",
+      "category": "NUM",
+      "oracle_type": "NUMBER(10,2)",
+      "oracle_value_sql": "-0.01",
+      "doris_type": "DECIMAL(10,2)",
+      "expect": "exact",
+      "doris_value": "-0.01",
+      "why": "小於 1 的負數（內部格式有 102 結尾 byte）"
+    },
+    {
+      "id": "NUM-011",
+      "category": "NUM",
+      "oracle_type": "NUMBER(10,2)",
+      "oracle_value_sql": "-100",
+      "doris_type": "DECIMAL(10,2)",
+      "expect": "exact",
+      "doris_value": "-100.00",
+      "why": "負的 100 次方邊界"
+    },
+    {
+      "id": "NUM-012",
+      "category": "NUM",
+      "oracle_type": "NUMBER(10,2)",
+      "oracle_value_sql": "99999999.99",
+      "doris_type": "DECIMAL(10,2)",
+      "expect": "exact",
+      "doris_value": "99999999.99",
+      "why": "最大值"
+    },
+    {
+      "id": "NUM-013",
+      "category": "NUM",
+      "oracle_type": "NUMBER(10,2)",
+      "oracle_value_sql": "-99999999.99",
+      "doris_type": "DECIMAL(10,2)",
+      "expect": "exact",
+      "doris_value": "-99999999.99",
+      "why": "最小值"
+    },
+    {
+      "id": "NUM-014",
+      "category": "NUM",
+      "oracle_type": "NUMBER(5,-2)",
+      "oracle_value_sql": "12345",
+      "doris_type": "DECIMAL(7,0)",
+      "expect": "exact",
+      "doris_value": "12300",
+      "why": "負 scale：Oracle 寫入時已四捨五入到百位"
+    },
+    {
+      "id": "NUM-015",
+      "category": "NUM",
+      "oracle_type": "NUMBER(5,-2)",
+      "oracle_value_sql": "9999949",
+      "doris_type": "DECIMAL(7,0)",
+      "expect": "exact",
+      "doris_value": "9999900",
+      "why": "負 scale 的最大值（p - s 位整數）"
+    },
+    {
+      "id": "NUM-016",
+      "category": "NUM",
+      "oracle_type": "NUMBER(3,5)",
+      "oracle_value_sql": "0.00999",
+      "doris_type": "DECIMAL(5,5)",
+      "expect": "exact",
+      "doris_value": "0.00999",
+      "why": "scale > precision：小數點後必須有 s-p 個 0"
+    },
+    {
+      "id": "NUM-017",
+      "category": "NUM",
+      "oracle_type": "NUMBER(18,4)",
+      "oracle_value_sql": "99999999999999.9999",
+      "doris_type": "DECIMAL(18,4)",
+      "expect": "exact",
+      "doris_value": "99999999999999.9999",
+      "why": "經過 double 會變成 100000000000000.0000"
+    },
+    {
+      "id": "NUM-018",
+      "category": "NUM",
+      "oracle_type": "NUMBER",
+      "oracle_value_sql": "0.1 + 0.2",
+      "doris_type": "DECIMAL(38,10)",
+      "expect": "exact",
+      "doris_value": "0.3000000000",
+      "why": "0.1+0.2 在 NUMBER 是精確的 0.3，經過 float 會變 0.30000000000000004"
+    },
+    {
+      "id": "NUM-019",
+      "category": "NUM",
+      "oracle_type": "NUMBER(19,0)",
+      "oracle_value_sql": "9007199254740993",
+      "doris_type": "BIGINT",
+      "expect": "exact",
+      "doris_value": "9007199254740993",
+      "why": "2^53+1：經過 double 會變成 9007199254740992"
+    },
+    {
+      "id": "NUM-020",
+      "category": "NUM",
+      "oracle_type": "NUMBER(19,0)",
+      "oracle_value_sql": "9223372036854775807",
+      "doris_type": "BIGINT",
+      "expect": "exact",
+      "doris_value": "9223372036854775807",
+      "why": "BIGINT 上界"
+    },
+    {
+      "id": "NUM-021",
+      "category": "NUM",
+      "oracle_type": "NUMBER(19,0)",
+      "oracle_value_sql": "-9223372036854775808",
+      "doris_type": "BIGINT",
+      "expect": "exact",
+      "doris_value": "-9223372036854775808",
+      "why": "BIGINT 下界"
+    },
+    {
+      "id": "NUM-022",
+      "category": "NUM",
+      "oracle_type": "NUMBER(19,0)",
+      "oracle_value_sql": "9223372036854775808",
+      "doris_type": "BIGINT",
+      "expect": "reject",
+      "why": "BIGINT 上界 +1：strict mode 下 Doris 會濾掉該列，非 strict 會變 NULL，兩者都不可接受"
+    },
+    {
+      "id": "NUM-023",
+      "category": "NUM",
+      "oracle_type": "NUMBER(19,0)",
+      "oracle_value_sql": "9999999999999999999",
+      "doris_type": "LARGEINT",
+      "expect": "exact",
+      "doris_value": "9999999999999999999",
+      "why": "NUMBER(19) 應對應 LARGEINT 而非 BIGINT"
+    },
+    {
+      "id": "NUM-024",
+      "category": "NUM",
+      "oracle_type": "NUMBER(2,0)",
+      "oracle_value_sql": "99",
+      "doris_type": "TINYINT",
+      "expect": "exact",
+      "doris_value": "99",
+      "why": "整數對應規則邊界：NUMBER(2) -> TINYINT"
+    },
+    {
+      "id": "NUM-025",
+      "category": "NUM",
+      "oracle_type": "NUMBER(2,0)",
+      "oracle_value_sql": "-99",
+      "doris_type": "TINYINT",
+      "expect": "exact",
+      "doris_value": "-99",
+      "why": "整數對應規則邊界：NUMBER(2) -> TINYINT"
+    },
+    {
+      "id": "NUM-026",
+      "category": "NUM",
+      "oracle_type": "NUMBER(4,0)",
+      "oracle_value_sql": "9999",
+      "doris_type": "SMALLINT",
+      "expect": "exact",
+      "doris_value": "9999",
+      "why": "整數對應規則邊界：NUMBER(4) -> SMALLINT"
+    },
+    {
+      "id": "NUM-027",
+      "category": "NUM",
+      "oracle_type": "NUMBER(4,0)",
+      "oracle_value_sql": "-9999",
+      "doris_type": "SMALLINT",
+      "expect": "exact",
+      "doris_value": "-9999",
+      "why": "整數對應規則邊界：NUMBER(4) -> SMALLINT"
+    },
+    {
+      "id": "NUM-028",
+      "category": "NUM",
+      "oracle_type": "NUMBER(9,0)",
+      "oracle_value_sql": "999999999",
+      "doris_type": "INT",
+      "expect": "exact",
+      "doris_value": "999999999",
+      "why": "整數對應規則邊界：NUMBER(9) -> INT"
+    },
+    {
+      "id": "NUM-029",
+      "category": "NUM",
+      "oracle_type": "NUMBER(9,0)",
+      "oracle_value_sql": "-999999999",
+      "doris_type": "INT",
+      "expect": "exact",
+      "doris_value": "-999999999",
+      "why": "整數對應規則邊界：NUMBER(9) -> INT"
+    },
+    {
+      "id": "NUM-030",
+      "category": "NUM",
+      "oracle_type": "NUMBER(18,0)",
+      "oracle_value_sql": "999999999999999999",
+      "doris_type": "BIGINT",
+      "expect": "exact",
+      "doris_value": "999999999999999999",
+      "why": "整數對應規則邊界：NUMBER(18) -> BIGINT"
+    },
+    {
+      "id": "NUM-031",
+      "category": "NUM",
+      "oracle_type": "NUMBER(18,0)",
+      "oracle_value_sql": "-999999999999999999",
+      "doris_type": "BIGINT",
+      "expect": "exact",
+      "doris_value": "-999999999999999999",
+      "why": "整數對應規則邊界：NUMBER(18) -> BIGINT"
+    },
+    {
+      "id": "NUM-032",
+      "category": "NUM",
+      "oracle_type": "INTEGER",
+      "oracle_value_sql": "99999999999999999999999999999999999999",
+      "doris_type": "DECIMAL(38,0)",
+      "expect": "exact",
+      "doris_value": "99999999999999999999999999999999999999",
+      "why": "INTEGER = NUMBER(*,0)，precision 38"
+    },
+    {
+      "id": "NUM-033",
+      "category": "NUM",
+      "oracle_type": "NUMBER",
+      "oracle_value_sql": "1E-130",
+      "doris_type": "VARCHAR(256)",
+      "expect": "exact",
+      "doris_value": "0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
+      "why": "最小正數 1E-130：完整展開，不可用科學記號"
+    },
+    {
+      "id": "NUM-034",
+      "category": "NUM",
+      "oracle_type": "NUMBER",
+      "oracle_value_sql": "-1E-130",
+      "doris_type": "VARCHAR(256)",
+      "expect": "exact",
+      "doris_value": "-0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
+      "why": "最小負數 -1E-130"
+    },
+    {
+      "id": "NUM-035",
+      "category": "NUM",
+      "oracle_type": "NUMBER",
+      "oracle_value_sql": "9.999999999999999999999999999999999999999E125",
+      "doris_type": "VARCHAR(256)",
+      "expect": "exact",
+      "doris_value": "999999999999999999999999999999999999999900000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+      "why": "最大值 9.99..E125（40 個 9 後面 86 個 0）"
+    },
+    {
+      "id": "NUM-036",
+      "category": "NUM",
+      "oracle_type": "NUMBER",
+      "oracle_value_sql": "-9.999999999999999999999999999999999999999E125",
+      "doris_type": "VARCHAR(256)",
+      "expect": "exact",
+      "doris_value": "-999999999999999999999999999999999999999900000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+      "why": "最小值 -9.99..E125"
+    },
+    {
+      "id": "NUM-037",
+      "category": "NUM",
+      "oracle_type": "NUMBER",
+      "oracle_value_sql": "-0.1234567890123456789012345678901234567890",
+      "doris_type": "VARCHAR(256)",
+      "expect": "exact",
+      "doris_value": "-0.123456789012345678901234567890123456789",
+      "why": "負數且 mantissa 滿 20 bytes（內部格式沒有 102 結尾 byte），尾端 0 要去掉"
+    },
+    {
+      "id": "NUM-038",
+      "category": "NUM",
+      "oracle_type": "NUMBER",
+      "oracle_value_sql": "100",
+      "doris_type": "VARCHAR(256)",
+      "expect": "exact",
+      "doris_value": "100",
+      "subcategory": "formatting",
+      "why": "NUMBER -> 文字的格式（base-100 位數、補零、去尾零）"
+    },
+    {
+      "id": "NUM-039",
+      "category": "NUM",
+      "oracle_type": "NUMBER",
+      "oracle_value_sql": "10",
+      "doris_type": "VARCHAR(256)",
+      "expect": "exact",
+      "doris_value": "10",
+      "subcategory": "formatting",
+      "why": "NUMBER -> 文字的格式（base-100 位數、補零、去尾零）"
+    },
+    {
+      "id": "NUM-040",
+      "category": "NUM",
+      "oracle_type": "NUMBER",
+      "oracle_value_sql": "1000000",
+      "doris_type": "VARCHAR(256)",
+      "expect": "exact",
+      "doris_value": "1000000",
+      "subcategory": "formatting",
+      "why": "NUMBER -> 文字的格式（base-100 位數、補零、去尾零）"
+    },
+    {
+      "id": "NUM-041",
+      "category": "NUM",
+      "oracle_type": "NUMBER",
+      "oracle_value_sql": "0.1",
+      "doris_type": "VARCHAR(256)",
+      "expect": "exact",
+      "doris_value": "0.1",
+      "subcategory": "formatting",
+      "why": "NUMBER -> 文字的格式（base-100 位數、補零、去尾零）"
+    },
+    {
+      "id": "NUM-042",
+      "category": "NUM",
+      "oracle_type": "NUMBER",
+      "oracle_value_sql": "0.01",
+      "doris_type": "VARCHAR(256)",
+      "expect": "exact",
+      "doris_value": "0.01",
+      "subcategory": "formatting",
+      "why": "NUMBER -> 文字的格式（base-100 位數、補零、去尾零）"
+    },
+    {
+      "id": "NUM-043",
+      "category": "NUM",
+      "oracle_type": "NUMBER",
+      "oracle_value_sql": "1.01",
+      "doris_type": "VARCHAR(256)",
+      "expect": "exact",
+      "doris_value": "1.01",
+      "subcategory": "formatting",
+      "why": "NUMBER -> 文字的格式（base-100 位數、補零、去尾零）"
+    },
+    {
+      "id": "NUM-044",
+      "category": "NUM",
+      "oracle_type": "NUMBER",
+      "oracle_value_sql": "-1",
+      "doris_type": "VARCHAR(256)",
+      "expect": "exact",
+      "doris_value": "-1",
+      "subcategory": "formatting",
+      "why": "NUMBER -> 文字的格式（base-100 位數、補零、去尾零）"
+    },
+    {
+      "id": "NUM-045",
+      "category": "NUM",
+      "oracle_type": "NUMBER",
+      "oracle_value_sql": "123.456",
+      "doris_type": "VARCHAR(256)",
+      "expect": "exact",
+      "doris_value": "123.456",
+      "subcategory": "formatting",
+      "why": "NUMBER -> 文字的格式（base-100 位數、補零、去尾零）"
+    },
+    {
+      "id": "NUM-046",
+      "category": "NUM",
+      "oracle_type": "NUMBER",
+      "oracle_value_sql": "1E20",
+      "doris_type": "VARCHAR(256)",
+      "expect": "exact",
+      "doris_value": "100000000000000000000",
+      "subcategory": "formatting",
+      "why": "NUMBER -> 文字的格式（base-100 位數、補零、去尾零）"
+    },
+    {
+      "id": "NUM-047",
+      "category": "NUM",
+      "oracle_type": "NUMBER",
+      "oracle_value_sql": "1/3",
+      "doris_type": "DECIMAL(76,40)",
+      "expect": "exact",
+      "doris_value": "0.3333333333333333333333333333333333333333",
+      "doris_session": {
+        "enable_decimal256": "true"
+      },
+      "why": "1/3 有 40 位有效數字；需 Doris enable_decimal256=true"
+    },
+    {
+      "id": "NUM-048",
+      "category": "NUM",
+      "oracle_type": "NUMBER",
+      "oracle_value_sql": "1/3",
+      "doris_type": "DECIMAL(38,10)",
+      "expect": "reject",
+      "policy": "no_silent_rounding",
+      "why": "1/3 放進 scale 10 會被四捨五入：不允許靜默失去精度"
+    },
+    {
+      "id": "NUM-049",
+      "category": "NUM",
+      "oracle_type": "NUMBER",
+      "oracle_value_sql": "1E-130",
+      "doris_type": "DECIMAL(38,10)",
+      "expect": "reject",
+      "policy": "no_silent_rounding",
+      "why": "1E-130 放進 DECIMAL 會變成 0：不允許靜默變 0"
+    },
+    {
+      "id": "NUM-050",
+      "category": "NUM",
+      "oracle_type": "NUMBER",
+      "oracle_value_sql": "1E125",
+      "doris_type": "DECIMAL(38,0)",
+      "expect": "reject",
+      "why": "1E125 超過 DECIMAL(38) 範圍：不可變 NULL 也不可截斷"
+    },
+    {
+      "id": "NUM-051",
+      "category": "NUM",
+      "oracle_type": "FLOAT(126)",
+      "oracle_value_sql": "12345678901234567890.123456789",
+      "doris_type": "VARCHAR(256)",
+      "expect": "exact",
+      "doris_value": "12345678901234567890.123456789",
+      "why": "Oracle FLOAT(p) 其實是十進位 NUMBER，不是 IEEE；以文字保存才無損"
+    },
+    {
+      "id": "NUM-052",
+      "category": "NUM",
+      "oracle_type": "NUMBER(10,2)",
+      "oracle_value_sql": "NULL",
+      "doris_type": "DECIMAL(10,2)",
+      "expect": "null",
+      "why": "NULL 必須是 NULL，不可變 0"
+    },
+    {
+      "id": "FLOAT-001",
+      "category": "FLOAT",
+      "oracle_type": "BINARY_FLOAT",
+      "oracle_value_sql": "0.1f",
+      "doris_type": "FLOAT",
+      "expect": "exact",
+      "doris_value": "0.1",
+      "expected_bits": "3DCCCCCD",
+      "why": "最短可還原表示；當成 double 印出會是 0.10000000149011612"
+    },
+    {
+      "id": "FLOAT-002",
+      "category": "FLOAT",
+      "oracle_type": "BINARY_FLOAT",
+      "oracle_value_sql": "3.40282347E+38f",
+      "doris_type": "FLOAT",
+      "expect": "exact",
+      "doris_value": "3.4028235e38",
+      "expected_bits": "7F7FFFFF",
+      "why": "最大有限值"
+    },
+    {
+      "id": "FLOAT-003",
+      "category": "FLOAT",
+      "oracle_type": "BINARY_FLOAT",
+      "oracle_value_sql": "-3.40282347E+38f",
+      "doris_type": "FLOAT",
+      "expect": "exact",
+      "doris_value": "-3.4028235e38",
+      "expected_bits": "FF7FFFFF",
+      "why": "最小有限值"
+    },
+    {
+      "id": "FLOAT-004",
+      "category": "FLOAT",
+      "oracle_type": "BINARY_FLOAT",
+      "oracle_value_sql": "1.17549435E-38f",
+      "doris_type": "FLOAT",
+      "expect": "exact",
+      "doris_value": "1.1754944e-38",
+      "expected_bits": "00800000",
+      "why": "最小正規數"
+    },
+    {
+      "id": "FLOAT-005",
+      "category": "FLOAT",
+      "oracle_type": "BINARY_FLOAT",
+      "oracle_value_sql": "1.40129846E-45f",
+      "doris_type": "FLOAT",
+      "expect": "exact",
+      "doris_value": "1e-45",
+      "expected_bits": "00000001",
+      "why": "最小次正規數（denormal），不可被 flush 成 0"
+    },
+    {
+      "id": "FLOAT-006",
+      "category": "FLOAT",
+      "oracle_type": "BINARY_FLOAT",
+      "oracle_value_sql": "16777217f",
+      "doris_type": "FLOAT",
+      "expect": "exact",
+      "doris_value": "16777216",
+      "expected_bits": "4B800000",
+      "why": "2^24+1 在 float 不可表示，Oracle 存成 16777216"
+    },
+    {
+      "id": "FLOAT-007",
+      "category": "FLOAT",
+      "oracle_type": "BINARY_FLOAT",
+      "oracle_value_sql": "BINARY_FLOAT_NAN",
+      "doris_type": "FLOAT",
+      "expect": "exact",
+      "doris_value": "NaN",
+      "expected_bits": "7FC00000",
+      "why": "NaN 不可變 NULL 或 0"
+    },
+    {
+      "id": "FLOAT-008",
+      "category": "FLOAT",
+      "oracle_type": "BINARY_FLOAT",
+      "oracle_value_sql": "BINARY_FLOAT_INFINITY",
+      "doris_type": "FLOAT",
+      "expect": "exact",
+      "doris_value": "Infinity",
+      "expected_bits": "7F800000",
+      "why": "+Inf 不可變 NULL 或最大值"
+    },
+    {
+      "id": "FLOAT-009",
+      "category": "FLOAT",
+      "oracle_type": "BINARY_FLOAT",
+      "oracle_value_sql": "-BINARY_FLOAT_INFINITY",
+      "doris_type": "FLOAT",
+      "expect": "exact",
+      "doris_value": "-Infinity",
+      "expected_bits": "FF800000",
+      "why": "-Inf"
+    },
+    {
+      "id": "FLOAT-010",
+      "category": "FLOAT",
+      "oracle_type": "BINARY_FLOAT",
+      "oracle_value_sql": "-0f",
+      "doris_type": "FLOAT",
+      "expect": "exact",
+      "doris_value": "0",
+      "expected_bits": "00000000",
+      "why": "-0：Oracle 寫入時就正規化成 +0（已在 Oracle 23 驗證，內部 bytes 80000000 = +0）"
+    },
+    {
+      "id": "FLOAT-011",
+      "category": "FLOAT",
+      "oracle_type": "BINARY_DOUBLE",
+      "oracle_value_sql": "0.1d",
+      "doris_type": "DOUBLE",
+      "expect": "exact",
+      "doris_value": "0.1",
+      "expected_bits": "3FB999999999999A",
+      "why": "最短可還原表示"
+    },
+    {
+      "id": "FLOAT-012",
+      "category": "FLOAT",
+      "oracle_type": "BINARY_DOUBLE",
+      "oracle_value_sql": "0.1d + 0.2d",
+      "doris_type": "DOUBLE",
+      "expect": "exact",
+      "doris_value": "0.30000000000000004",
+      "expected_bits": "3FD3333333333334",
+      "why": "IEEE 結果要原樣保留，不可被『美化』成 0.3"
+    },
+    {
+      "id": "FLOAT-013",
+      "category": "FLOAT",
+      "oracle_type": "BINARY_DOUBLE",
+      "oracle_value_sql": "1.7976931348623157E+308d",
+      "doris_type": "DOUBLE",
+      "expect": "exact",
+      "doris_value": "1.7976931348623157e308",
+      "expected_bits": "7FEFFFFFFFFFFFFF",
+      "why": "最大有限值"
+    },
+    {
+      "id": "FLOAT-014",
+      "category": "FLOAT",
+      "oracle_type": "BINARY_DOUBLE",
+      "oracle_value_sql": "-1.7976931348623157E+308d",
+      "doris_type": "DOUBLE",
+      "expect": "exact",
+      "doris_value": "-1.7976931348623157e308",
+      "expected_bits": "FFEFFFFFFFFFFFFF",
+      "why": "最小有限值"
+    },
+    {
+      "id": "FLOAT-015",
+      "category": "FLOAT",
+      "oracle_type": "BINARY_DOUBLE",
+      "oracle_value_sql": "2.2250738585072014E-308d",
+      "doris_type": "DOUBLE",
+      "expect": "exact",
+      "doris_value": "2.2250738585072014e-308",
+      "expected_bits": "0010000000000000",
+      "why": "最小正規數"
+    },
+    {
+      "id": "FLOAT-016",
+      "category": "FLOAT",
+      "oracle_type": "BINARY_DOUBLE",
+      "oracle_value_sql": "4.9406564584124654E-324d",
+      "doris_type": "DOUBLE",
+      "expect": "exact",
+      "doris_value": "5e-324",
+      "expected_bits": "0000000000000001",
+      "why": "最小次正規數"
+    },
+    {
+      "id": "FLOAT-017",
+      "category": "FLOAT",
+      "oracle_type": "BINARY_DOUBLE",
+      "oracle_value_sql": "9007199254740993d",
+      "doris_type": "DOUBLE",
+      "expect": "exact",
+      "doris_value": "9007199254740992",
+      "expected_bits": "4340000000000000",
+      "why": "2^53+1 在 double 不可表示"
+    },
+    {
+      "id": "FLOAT-018",
+      "category": "FLOAT",
+      "oracle_type": "BINARY_DOUBLE",
+      "oracle_value_sql": "123456789.123456789d",
+      "doris_type": "DOUBLE",
+      "expect": "exact",
+      "doris_value": "123456789.12345679",
+      "expected_bits": "419D6F34547E6B75",
+      "why": "大整數部分 + 小數"
+    },
+    {
+      "id": "FLOAT-019",
+      "category": "FLOAT",
+      "oracle_type": "BINARY_DOUBLE",
+      "oracle_value_sql": "BINARY_DOUBLE_NAN",
+      "doris_type": "DOUBLE",
+      "expect": "exact",
+      "doris_value": "NaN",
+      "expected_bits": "7FF8000000000000",
+      "why": "NaN"
+    },
+    {
+      "id": "FLOAT-020",
+      "category": "FLOAT",
+      "oracle_type": "BINARY_DOUBLE",
+      "oracle_value_sql": "BINARY_DOUBLE_INFINITY",
+      "doris_type": "DOUBLE",
+      "expect": "exact",
+      "doris_value": "Infinity",
+      "expected_bits": "7FF0000000000000",
+      "why": "+Inf"
+    },
+    {
+      "id": "FLOAT-021",
+      "category": "FLOAT",
+      "oracle_type": "BINARY_DOUBLE",
+      "oracle_value_sql": "-BINARY_DOUBLE_INFINITY",
+      "doris_type": "DOUBLE",
+      "expect": "exact",
+      "doris_value": "-Infinity",
+      "expected_bits": "FFF0000000000000",
+      "why": "-Inf"
+    },
+    {
+      "id": "FLOAT-022",
+      "category": "FLOAT",
+      "oracle_type": "BINARY_DOUBLE",
+      "oracle_value_sql": "-0d",
+      "doris_type": "DOUBLE",
+      "expect": "exact",
+      "doris_value": "0",
+      "expected_bits": "0000000000000000",
+      "why": "-0：Oracle 寫入時就正規化成 +0"
+    },
+    {
+      "id": "FLOAT-023",
+      "category": "FLOAT",
+      "oracle_type": "BINARY_DOUBLE",
+      "oracle_value_sql": "NULL",
+      "doris_type": "DOUBLE",
+      "expect": "null",
+      "why": "NULL 不可變 NaN 或 0"
+    },
+    {
+      "id": "DATE-001",
+      "category": "DATE",
+      "oracle_type": "DATE",
+      "oracle_value_sql": "TO_DATE('0001-01-01 00:00:00', 'SYYYY-MM-DD HH24:MI:SS')",
+      "doris_type": "DATETIME",
+      "expect": "exact",
+      "doris_value": "0001-01-01 00:00:00",
+      "why": "Oracle 公元 1 年（Doris 下限 0000-01-01 之內）"
+    },
+    {
+      "id": "DATE-002",
+      "category": "DATE",
+      "oracle_type": "DATE",
+      "oracle_value_sql": "TO_DATE('9999-12-31 23:59:59', 'SYYYY-MM-DD HH24:MI:SS')",
+      "doris_type": "DATETIME",
+      "expect": "exact",
+      "doris_value": "9999-12-31 23:59:59",
+      "why": "上界"
+    },
+    {
+      "id": "DATE-003",
+      "category": "DATE",
+      "oracle_type": "DATE",
+      "oracle_value_sql": "TO_DATE('2024-01-01 00:00:00', 'SYYYY-MM-DD HH24:MI:SS')",
+      "doris_type": "DATETIME",
+      "expect": "exact",
+      "doris_value": "2024-01-01 00:00:00",
+      "why": "午夜：時間部分不可省略成 '2024-01-01'"
+    },
+    {
+      "id": "DATE-004",
+      "category": "DATE",
+      "oracle_type": "DATE",
+      "oracle_value_sql": "TO_DATE('2024-02-29 12:00:00', 'SYYYY-MM-DD HH24:MI:SS')",
+      "doris_type": "DATETIME",
+      "expect": "exact",
+      "doris_value": "2024-02-29 12:00:00",
+      "why": "閏年 2/29"
+    },
+    {
+      "id": "DATE-005",
+      "category": "DATE",
+      "oracle_type": "DATE",
+      "oracle_value_sql": "TO_DATE('2000-02-29 00:00:00', 'SYYYY-MM-DD HH24:MI:SS')",
+      "doris_type": "DATETIME",
+      "expect": "exact",
+      "doris_value": "2000-02-29 00:00:00",
+      "why": "400 年閏年"
+    },
+    {
+      "id": "DATE-006",
+      "category": "DATE",
+      "oracle_type": "DATE",
+      "oracle_value_sql": "TO_DATE('1900-02-28 23:59:59', 'SYYYY-MM-DD HH24:MI:SS')",
+      "doris_type": "DATETIME",
+      "expect": "exact",
+      "doris_value": "1900-02-28 23:59:59",
+      "why": "1900 不是閏年"
+    },
+    {
+      "id": "DATE-007",
+      "category": "DATE",
+      "oracle_type": "DATE",
+      "oracle_value_sql": "TO_DATE('1582-10-04 00:00:00', 'SYYYY-MM-DD HH24:MI:SS')",
+      "doris_type": "DATETIME",
+      "expect": "exact",
+      "doris_value": "1582-10-04 00:00:00",
+      "why": "Julian 最後一天：標籤原樣保留，不可經過 epoch 天數換算（會差 10 天）"
+    },
+    {
+      "id": "DATE-008",
+      "category": "DATE",
+      "oracle_type": "DATE",
+      "oracle_value_sql": "TO_DATE('1582-10-15 00:00:00', 'SYYYY-MM-DD HH24:MI:SS')",
+      "doris_type": "DATETIME",
+      "expect": "exact",
+      "doris_value": "1582-10-15 00:00:00",
+      "why": "Gregorian 第一天"
+    },
+    {
+      "id": "DATE-009",
+      "category": "DATE",
+      "oracle_type": "DATE",
+      "oracle_value_sql": "TO_DATE('1000-06-15 12:00:00', 'SYYYY-MM-DD HH24:MI:SS')",
+      "doris_type": "DATETIME",
+      "expect": "exact",
+      "doris_value": "1000-06-15 12:00:00",
+      "why": "1582 以前：經過 java.sql.Date / epoch 換算會偏移"
+    },
+    {
+      "id": "DATE-010",
+      "category": "DATE",
+      "oracle_type": "DATE",
+      "oracle_value_sql": "TO_DATE('1970-01-01 00:00:00', 'SYYYY-MM-DD HH24:MI:SS')",
+      "doris_type": "DATETIME",
+      "expect": "exact",
+      "doris_value": "1970-01-01 00:00:00",
+      "why": "epoch"
+    },
+    {
+      "id": "DATE-011",
+      "category": "DATE",
+      "oracle_type": "DATE",
+      "oracle_value_sql": "TO_DATE('1969-12-31 23:59:59', 'SYYYY-MM-DD HH24:MI:SS')",
+      "doris_type": "DATETIME",
+      "expect": "exact",
+      "doris_value": "1969-12-31 23:59:59",
+      "why": "epoch 前一秒（負 epoch）"
+    },
+    {
+      "id": "DATE-012",
+      "category": "DATE",
+      "oracle_type": "DATE",
+      "oracle_value_sql": "TO_DATE('2038-01-19 03:14:08', 'SYYYY-MM-DD HH24:MI:SS')",
+      "doris_type": "DATETIME",
+      "expect": "exact",
+      "doris_value": "2038-01-19 03:14:08",
+      "why": "32-bit time_t 溢位後一秒"
+    },
+    {
+      "id": "DATE-013",
+      "category": "DATE",
+      "oracle_type": "DATE",
+      "oracle_value_sql": "TO_DATE('1900-01-01 00:00:00', 'SYYYY-MM-DD HH24:MI:SS')",
+      "doris_type": "DATETIME",
+      "expect": "exact",
+      "doris_value": "1900-01-01 00:00:00",
+      "why": "常見 sentinel 值"
+    },
+    {
+      "id": "DATE-014",
+      "category": "DATE",
+      "oracle_type": "DATE",
+      "oracle_value_sql": "TO_DATE('2024-03-10 02:30:00', 'SYYYY-MM-DD HH24:MI:SS')",
+      "doris_type": "DATETIME",
+      "expect": "exact",
+      "doris_value": "2024-03-10 02:30:00",
+      "why": "美國 DST 不存在的時刻：DATE 沒有時區，不可被任何一端當成本地時間換算"
+    },
+    {
+      "id": "DATE-015",
+      "category": "DATE",
+      "oracle_type": "DATE",
+      "oracle_value_sql": "TO_DATE('1979-07-01 00:30:00', 'SYYYY-MM-DD HH24:MI:SS')",
+      "doris_type": "DATETIME",
+      "expect": "exact",
+      "doris_value": "1979-07-01 00:30:00",
+      "why": "台灣 1979 DST 期間：同上，Asia/Taipei 的 JVM/OS 時區不可影響"
+    },
+    {
+      "id": "DATE-016",
+      "category": "DATE",
+      "oracle_type": "DATE",
+      "oracle_value_sql": "TO_DATE('-4712-01-01 00:00:00', 'SYYYY-MM-DD HH24:MI:SS')",
+      "doris_type": "DATETIME",
+      "expect": "reject",
+      "why": "公元前（Oracle 最小 -4712-01-01）：Doris 無法表示，不可變 NULL 或錯誤年份"
+    },
+    {
+      "id": "DATE-017",
+      "category": "DATE",
+      "oracle_type": "DATE",
+      "oracle_value_sql": "TO_DATE('-0001-12-31 23:59:59', 'SYYYY-MM-DD HH24:MI:SS')",
+      "doris_type": "DATETIME",
+      "expect": "reject",
+      "why": "公元前 1 年最後一秒"
+    },
+    {
+      "id": "DATE-018",
+      "category": "DATE",
+      "oracle_type": "DATE",
+      "oracle_value_sql": "NULL",
+      "doris_type": "DATETIME",
+      "expect": "null",
+      "why": "NULL"
+    },
+    {
+      "id": "DATE-019",
+      "category": "DATE",
+      "oracle_type": "DATE",
+      "oracle_value_sql": "TO_DATE('2024-01-01 13:45:00', 'SYYYY-MM-DD HH24:MI:SS')",
+      "doris_type": "DATE",
+      "expect": "plan_error",
+      "why": "Oracle DATE 含時分秒，對應到 Doris DATE 會遺失時間：建表/規劃階段就要擋"
+    },
+    {
+      "id": "TS-001",
+      "category": "TS",
+      "oracle_type": "TIMESTAMP(6)",
+      "oracle_value_sql": "TO_TIMESTAMP('2024-01-01 00:00:00.000000', 'YYYY-MM-DD HH24:MI:SS.FF6')",
+      "doris_type": "DATETIME(6)",
+      "expect": "exact",
+      "doris_value": "2024-01-01 00:00:00.000000",
+      "why": "小數為 0"
+    },
+    {
+      "id": "TS-002",
+      "category": "TS",
+      "oracle_type": "TIMESTAMP(6)",
+      "oracle_value_sql": "TO_TIMESTAMP('2024-01-01 00:00:00.000001', 'YYYY-MM-DD HH24:MI:SS.FF6')",
+      "doris_type": "DATETIME(6)",
+      "expect": "exact",
+      "doris_value": "2024-01-01 00:00:00.000001",
+      "why": "最小 1 微秒"
+    },
+    {
+      "id": "TS-003",
+      "category": "TS",
+      "oracle_type": "TIMESTAMP(6)",
+      "oracle_value_sql": "TO_TIMESTAMP('2024-01-01 00:00:00.100000', 'YYYY-MM-DD HH24:MI:SS.FF6')",
+      "doris_type": "DATETIME(6)",
+      "expect": "exact",
+      "doris_value": "2024-01-01 00:00:00.100000",
+      "why": "0.1 秒不可變 0.000001 或 0.01（補零位置）"
+    },
+    {
+      "id": "TS-004",
+      "category": "TS",
+      "oracle_type": "TIMESTAMP(6)",
+      "oracle_value_sql": "TO_TIMESTAMP('2024-01-01 23:59:59.999999', 'YYYY-MM-DD HH24:MI:SS.FF6')",
+      "doris_type": "DATETIME(6)",
+      "expect": "exact",
+      "doris_value": "2024-01-01 23:59:59.999999",
+      "why": "最大微秒"
+    },
+    {
+      "id": "TS-005",
+      "category": "TS",
+      "oracle_type": "TIMESTAMP(6)",
+      "oracle_value_sql": "TO_TIMESTAMP('0001-01-01 00:00:00.000000', 'YYYY-MM-DD HH24:MI:SS.FF6')",
+      "doris_type": "DATETIME(6)",
+      "expect": "exact",
+      "doris_value": "0001-01-01 00:00:00.000000",
+      "why": "下界"
+    },
+    {
+      "id": "TS-006",
+      "category": "TS",
+      "oracle_type": "TIMESTAMP(6)",
+      "oracle_value_sql": "TO_TIMESTAMP('9999-12-31 23:59:59.999999', 'YYYY-MM-DD HH24:MI:SS.FF6')",
+      "doris_type": "DATETIME(6)",
+      "expect": "exact",
+      "doris_value": "9999-12-31 23:59:59.999999",
+      "why": "上界"
+    },
+    {
+      "id": "TS-007",
+      "category": "TS",
+      "oracle_type": "TIMESTAMP(6)",
+      "oracle_value_sql": "TO_TIMESTAMP('2024-03-10 02:30:00.000000', 'YYYY-MM-DD HH24:MI:SS.FF6')",
+      "doris_type": "DATETIME(6)",
+      "expect": "exact",
+      "doris_value": "2024-03-10 02:30:00.000000",
+      "why": "DST 不存在時刻：無時區 TIMESTAMP 不可被換算"
+    },
+    {
+      "id": "TS-008",
+      "category": "TS",
+      "oracle_type": "TIMESTAMP(0)",
+      "oracle_value_sql": "TO_TIMESTAMP('2024-06-15 12:34:56', 'YYYY-MM-DD HH24:MI:SS')",
+      "doris_type": "DATETIME(0)",
+      "expect": "exact",
+      "doris_value": "2024-06-15 12:34:56",
+      "why": "TIMESTAMP(0) -> DATETIME(0)"
+    },
+    {
+      "id": "TS-009",
+      "category": "TS",
+      "oracle_type": "TIMESTAMP(3)",
+      "oracle_value_sql": "TO_TIMESTAMP('2024-06-15 12:34:56.123', 'YYYY-MM-DD HH24:MI:SS.FF3')",
+      "doris_type": "DATETIME(3)",
+      "expect": "exact",
+      "doris_value": "2024-06-15 12:34:56.123",
+      "why": "precision 照搬"
+    },
+    {
+      "id": "TS-010",
+      "category": "TS",
+      "oracle_type": "TIMESTAMP(9)",
+      "oracle_value_sql": "TO_TIMESTAMP('2024-06-15 12:34:56.123456789', 'YYYY-MM-DD HH24:MI:SS.FF9')",
+      "doris_type": "DATETIME(6)",
+      "expect": "exact",
+      "doris_value": "2024-06-15 12:34:56.123456",
+      "lossy_by_design": "TIMESTAMP(7..9) 小數 >6 位截斷，Doris 上限",
+      "why": "Doris 最多 6 位：截斷（不是四捨五入）"
+    },
+    {
+      "id": "TS-011",
+      "category": "TS",
+      "oracle_type": "TIMESTAMP(9)",
+      "oracle_value_sql": "TO_TIMESTAMP('2024-06-15 12:34:56.000000500', 'YYYY-MM-DD HH24:MI:SS.FF9')",
+      "doris_type": "DATETIME(6)",
+      "expect": "exact",
+      "doris_value": "2024-06-15 12:34:56.000000",
+      "lossy_by_design": "TIMESTAMP(7..9) 小數 >6 位截斷，Doris 上限",
+      "why": "500ns 截斷成 0"
+    },
+    {
+      "id": "TS-012",
+      "category": "TS",
+      "oracle_type": "TIMESTAMP(9)",
+      "oracle_value_sql": "TO_TIMESTAMP('2024-12-31 23:59:59.999999999', 'YYYY-MM-DD HH24:MI:SS.FF9')",
+      "doris_type": "DATETIME(6)",
+      "expect": "exact",
+      "doris_value": "2024-12-31 23:59:59.999999",
+      "lossy_by_design": "TIMESTAMP(7..9) 小數 >6 位截斷，Doris 上限",
+      "why": "四捨五入會進位到隔年，必須截斷"
+    },
+    {
+      "id": "TS-013",
+      "category": "TS",
+      "oracle_type": "TIMESTAMP(9)",
+      "oracle_value_sql": "TO_TIMESTAMP('9999-12-31 23:59:59.999999999', 'YYYY-MM-DD HH24:MI:SS.FF9')",
+      "doris_type": "DATETIME(6)",
+      "expect": "exact",
+      "doris_value": "9999-12-31 23:59:59.999999",
+      "lossy_by_design": "TIMESTAMP(7..9) 小數 >6 位截斷，Doris 上限",
+      "why": "四捨五入會變成 10000 年，必須截斷"
+    },
+    {
+      "id": "TS-014",
+      "category": "TS",
+      "oracle_type": "TIMESTAMP(6)",
+      "oracle_value_sql": "NULL",
+      "doris_type": "DATETIME(6)",
+      "expect": "null",
+      "why": "NULL"
+    },
+    {
+      "id": "TS-015",
+      "category": "TS",
+      "oracle_type": "TIMESTAMP(6)",
+      "oracle_value_sql": "TO_TIMESTAMP('2024-01-01 00:00:00.5', 'YYYY-MM-DD HH24:MI:SS.FF6')",
+      "doris_type": "DATETIME(0)",
+      "expect": "plan_error",
+      "why": "TIMESTAMP(6) 對應 DATETIME(0) 會丟掉微秒：規劃階段要擋"
+    },
+    {
+      "id": "TSTZ-001",
+      "category": "TSTZ",
+      "oracle_type": "TIMESTAMP(6) WITH TIME ZONE",
+      "oracle_value_sql": "TO_TIMESTAMP_TZ('2024-01-01 08:00:00.000000 +08:00', 'YYYY-MM-DD HH24:MI:SS.FF6 TZR')",
+      "doris_type": "DATETIME(6)",
+      "expect": "exact",
+      "doris_value": "2024-01-01 00:00:00.000000",
+      "policy": "tz_normalize_utc",
+      "why": "台灣時間轉 UTC；統一轉成 UTC 存"
+    },
+    {
+      "id": "TSTZ-002",
+      "category": "TSTZ",
+      "oracle_type": "TIMESTAMP(6) WITH TIME ZONE",
+      "oracle_value_sql": "TO_TIMESTAMP_TZ('2024-01-01 00:00:00.000000 +14:00', 'YYYY-MM-DD HH24:MI:SS.FF6 TZR')",
+      "doris_type": "DATETIME(6)",
+      "expect": "exact",
+      "doris_value": "2023-12-31 10:00:00.000000",
+      "policy": "tz_normalize_utc",
+      "why": "最大正 offset，跨到前一天；統一轉成 UTC 存"
+    },
+    {
+      "id": "TSTZ-003",
+      "category": "TSTZ",
+      "oracle_type": "TIMESTAMP(6) WITH TIME ZONE",
+      "oracle_value_sql": "TO_TIMESTAMP_TZ('2023-12-31 23:00:00.000000 -12:00', 'YYYY-MM-DD HH24:MI:SS.FF6 TZR')",
+      "doris_type": "DATETIME(6)",
+      "expect": "exact",
+      "doris_value": "2024-01-01 11:00:00.000000",
+      "policy": "tz_normalize_utc",
+      "why": "最大負 offset，跨到隔年；統一轉成 UTC 存"
+    },
+    {
+      "id": "TSTZ-004",
+      "category": "TSTZ",
+      "oracle_type": "TIMESTAMP(6) WITH TIME ZONE",
+      "oracle_value_sql": "TO_TIMESTAMP_TZ('2024-01-01 00:00:00.000000 +05:45', 'YYYY-MM-DD HH24:MI:SS.FF6 TZR')",
+      "doris_type": "DATETIME(6)",
+      "expect": "exact",
+      "doris_value": "2023-12-31 18:15:00.000000",
+      "policy": "tz_normalize_utc",
+      "why": "非整點 offset（Kathmandu）；統一轉成 UTC 存"
+    },
+    {
+      "id": "TSTZ-005",
+      "category": "TSTZ",
+      "oracle_type": "TIMESTAMP(6) WITH TIME ZONE",
+      "oracle_value_sql": "TO_TIMESTAMP_TZ('2024-07-01 12:00:00.000000 America/New_York', 'YYYY-MM-DD HH24:MI:SS.FF6 TZR')",
+      "doris_type": "DATETIME(6)",
+      "expect": "exact",
+      "doris_value": "2024-07-01 16:00:00.000000",
+      "policy": "tz_normalize_utc",
+      "why": "區域名稱 + 夏令時間 (EDT -4)；統一轉成 UTC 存"
+    },
+    {
+      "id": "TSTZ-006",
+      "category": "TSTZ",
+      "oracle_type": "TIMESTAMP(6) WITH TIME ZONE",
+      "oracle_value_sql": "TO_TIMESTAMP_TZ('2024-01-01 12:00:00.000000 America/New_York', 'YYYY-MM-DD HH24:MI:SS.FF6 TZR')",
+      "doris_type": "DATETIME(6)",
+      "expect": "exact",
+      "doris_value": "2024-01-01 17:00:00.000000",
+      "policy": "tz_normalize_utc",
+      "why": "區域名稱 + 標準時間 (EST -5)；統一轉成 UTC 存"
+    },
+    {
+      "id": "TSTZ-007",
+      "category": "TSTZ",
+      "oracle_type": "TIMESTAMP(6) WITH TIME ZONE",
+      "oracle_value_sql": "TO_TIMESTAMP_TZ('2024-06-15 12:34:56.789012 Asia/Taipei', 'YYYY-MM-DD HH24:MI:SS.FF6 TZR')",
+      "doris_type": "DATETIME(6)",
+      "expect": "exact",
+      "doris_value": "2024-06-15 04:34:56.789012",
+      "policy": "tz_normalize_utc",
+      "why": "區域名稱 + 微秒；統一轉成 UTC 存"
+    },
+    {
+      "id": "TSTZ-008",
+      "category": "TSTZ",
+      "oracle_type": "TIMESTAMP(6) WITH TIME ZONE",
+      "oracle_value_sql": "TO_TIMESTAMP_TZ('2024-01-01 00:00:00.000000 UTC', 'YYYY-MM-DD HH24:MI:SS.FF6 TZR')",
+      "doris_type": "DATETIME(6)",
+      "expect": "exact",
+      "doris_value": "2024-01-01 00:00:00.000000",
+      "policy": "tz_normalize_utc",
+      "why": "UTC 不變；統一轉成 UTC 存"
+    },
+    {
+      "id": "TSTZ-009",
+      "category": "TSTZ",
+      "oracle_type": "TIMESTAMP(6) WITH TIME ZONE",
+      "oracle_value_sql": "TO_TIMESTAMP_TZ('2024-11-03 01:30:00 America/New_York EDT', 'YYYY-MM-DD HH24:MI:SS TZR TZD')",
+      "doris_type": "DATETIME(6)",
+      "expect": "exact",
+      "doris_value": "2024-11-03 05:30:00.000000",
+      "policy": "tz_normalize_utc",
+      "why": "DST 重疊時段，EDT 那一次（TZD 指定）"
+    },
+    {
+      "id": "TSTZ-010",
+      "category": "TSTZ",
+      "oracle_type": "TIMESTAMP(6) WITH TIME ZONE",
+      "oracle_value_sql": "TO_TIMESTAMP_TZ('2024-11-03 01:30:00 America/New_York EST', 'YYYY-MM-DD HH24:MI:SS TZR TZD')",
+      "doris_type": "DATETIME(6)",
+      "expect": "exact",
+      "doris_value": "2024-11-03 06:30:00.000000",
+      "policy": "tz_normalize_utc",
+      "why": "DST 重疊時段，EST 那一次：和上一筆不可相同"
+    },
+    {
+      "id": "TSTZ-011",
+      "category": "TSTZ",
+      "oracle_type": "TIMESTAMP(6) WITH TIME ZONE",
+      "oracle_value_sql": "TO_TIMESTAMP_TZ('9999-12-31 23:00:00.000000 -05:00', 'YYYY-MM-DD HH24:MI:SS.FF6 TZR')",
+      "doris_type": "DATETIME(6)",
+      "expect": "reject",
+      "policy": "tz_normalize_utc",
+      "why": "轉 UTC 後變成 10000 年：超出 Doris 範圍"
+    },
+    {
+      "id": "TSTZ-012",
+      "category": "TSTZ",
+      "oracle_type": "TIMESTAMP(6) WITH TIME ZONE",
+      "oracle_value_sql": "TO_TIMESTAMP_TZ('0001-01-01 00:30:00.000000 +01:00', 'YYYY-MM-DD HH24:MI:SS.FF6 TZR')",
+      "doris_type": "DATETIME(6)",
+      "expect": "reject",
+      "policy": "tz_normalize_utc",
+      "why": "轉 UTC 後變成公元前（0000 年 = 1 BC）"
+    },
+    {
+      "id": "TSTZ-013",
+      "category": "TSTZ",
+      "oracle_type": "TIMESTAMP(6) WITH TIME ZONE",
+      "oracle_value_sql": "NULL",
+      "doris_type": "DATETIME(6)",
+      "expect": "null",
+      "why": "NULL"
+    },
+    {
+      "id": "TSLTZ-001",
+      "category": "TSLTZ",
+      "oracle_type": "TIMESTAMP(6) WITH LOCAL TIME ZONE",
+      "oracle_value_sql": "TO_TIMESTAMP('2024-01-01 08:00:00', 'YYYY-MM-DD HH24:MI:SS')",
+      "doris_type": "DATETIME(6)",
+      "expect": "exact",
+      "doris_value": "2024-01-01 00:00:00.000000",
+      "oracle_insert_session": {
+        "TIME_ZONE": "Asia/Taipei"
+      },
+      "policy": "tz_normalize_utc",
+      "why": "以 session TZ=Asia/Taipei 寫入 08:00；抽取時 session 必須設成 UTC，不可受 client/OS 時區影響"
+    },
+    {
+      "id": "TSLTZ-002",
+      "category": "TSLTZ",
+      "oracle_type": "TIMESTAMP(6) WITH LOCAL TIME ZONE",
+      "oracle_value_sql": "TO_TIMESTAMP('2024-07-01 20:00:00.123456', 'YYYY-MM-DD HH24:MI:SS.FF6')",
+      "doris_type": "DATETIME(6)",
+      "expect": "exact",
+      "doris_value": "2024-07-02 00:00:00.123456",
+      "oracle_insert_session": {
+        "TIME_ZONE": "America/New_York"
+      },
+      "policy": "tz_normalize_utc",
+      "why": "以 session TZ=America/New_York 寫入夏令時間"
+    },
+    {
+      "id": "TSLTZ-003",
+      "category": "TSLTZ",
+      "oracle_type": "TIMESTAMP(6) WITH LOCAL TIME ZONE",
+      "oracle_value_sql": "NULL",
+      "doris_type": "DATETIME(6)",
+      "expect": "null",
+      "why": "NULL"
+    },
+    {
+      "id": "INTERVAL-001",
+      "category": "INTERVAL",
+      "oracle_type": "INTERVAL YEAR(2) TO MONTH",
+      "oracle_value_sql": "INTERVAL '1-2' YEAR TO MONTH",
+      "doris_type": "VARCHAR(64)",
+      "expect": "exact",
+      "doris_value": "+01-02",
+      "why": "一般值，帶正號、依 precision 補零"
+    },
+    {
+      "id": "INTERVAL-002",
+      "category": "INTERVAL",
+      "oracle_type": "INTERVAL YEAR(2) TO MONTH",
+      "oracle_value_sql": "INTERVAL '-99-11' YEAR(2) TO MONTH",
+      "doris_type": "VARCHAR(64)",
+      "expect": "exact",
+      "doris_value": "-99-11",
+      "why": "最小值"
+    },
+    {
+      "id": "INTERVAL-003",
+      "category": "INTERVAL",
+      "oracle_type": "INTERVAL YEAR(2) TO MONTH",
+      "oracle_value_sql": "INTERVAL '0-0' YEAR TO MONTH",
+      "doris_type": "VARCHAR(64)",
+      "expect": "exact",
+      "doris_value": "+00-00",
+      "why": "零"
+    },
+    {
+      "id": "INTERVAL-004",
+      "category": "INTERVAL",
+      "oracle_type": "INTERVAL YEAR(9) TO MONTH",
+      "oracle_value_sql": "INTERVAL '999999999-11' YEAR(9) TO MONTH",
+      "doris_type": "VARCHAR(64)",
+      "expect": "exact",
+      "doris_value": "+999999999-11",
+      "why": "最大 precision"
+    },
+    {
+      "id": "INTERVAL-005",
+      "category": "INTERVAL",
+      "oracle_type": "INTERVAL DAY(2) TO SECOND(6)",
+      "oracle_value_sql": "INTERVAL '3 04:05:06.789' DAY TO SECOND",
+      "doris_type": "VARCHAR(64)",
+      "expect": "exact",
+      "doris_value": "+03 04:05:06.789000",
+      "why": "一般值"
+    },
+    {
+      "id": "INTERVAL-006",
+      "category": "INTERVAL",
+      "oracle_type": "INTERVAL DAY(2) TO SECOND(6)",
+      "oracle_value_sql": "INTERVAL '-99 23:59:59.999999' DAY(2) TO SECOND(6)",
+      "doris_type": "VARCHAR(64)",
+      "expect": "exact",
+      "doris_value": "-99 23:59:59.999999",
+      "why": "最小值"
+    },
+    {
+      "id": "INTERVAL-007",
+      "category": "INTERVAL",
+      "oracle_type": "INTERVAL DAY(2) TO SECOND(6)",
+      "oracle_value_sql": "INTERVAL '0 0:0:0' DAY TO SECOND",
+      "doris_type": "VARCHAR(64)",
+      "expect": "exact",
+      "doris_value": "+00 00:00:00.000000",
+      "why": "零"
+    },
+    {
+      "id": "INTERVAL-008",
+      "category": "INTERVAL",
+      "oracle_type": "INTERVAL DAY(9) TO SECOND(9)",
+      "oracle_value_sql": "INTERVAL '999999999 23:59:59.999999999' DAY(9) TO SECOND(9)",
+      "doris_type": "VARCHAR(64)",
+      "expect": "exact",
+      "doris_value": "+999999999 23:59:59.999999999",
+      "why": "最大 precision：文字保存不可截斷奈秒"
+    },
+    {
+      "id": "INTERVAL-009",
+      "category": "INTERVAL",
+      "oracle_type": "INTERVAL DAY(2) TO SECOND(6)",
+      "oracle_value_sql": "NULL",
+      "doris_type": "VARCHAR(64)",
+      "expect": "null",
+      "why": "NULL"
+    },
+    {
+      "id": "TEXT-001",
+      "category": "TEXT",
+      "oracle_type": "VARCHAR2(100 CHAR)",
+      "oracle_value_sql": "''",
+      "doris_type": "VARCHAR(400)",
+      "expect": "null",
+      "why": "空字串在 Oracle 就是 NULL，Doris 必須是 NULL（不是 ''）"
+    },
+    {
+      "id": "TEXT-002",
+      "category": "TEXT",
+      "oracle_type": "VARCHAR2(100 CHAR)",
+      "oracle_value_sql": "' '",
+      "doris_type": "VARCHAR(400)",
+      "expect": "exact",
+      "doris_value": " ",
+      "doris_value_utf8_hex": "20",
+      "why": "單一空白不可被 trim 成空字串/NULL"
+    },
+    {
+      "id": "TEXT-003",
+      "category": "TEXT",
+      "oracle_type": "VARCHAR2(100 CHAR)",
+      "oracle_value_sql": "'  a  '",
+      "doris_type": "VARCHAR(400)",
+      "expect": "exact",
+      "doris_value": "  a  ",
+      "doris_value_utf8_hex": "2020612020",
+      "why": "前後空白保留"
+    },
+    {
+      "id": "TEXT-004",
+      "category": "TEXT",
+      "oracle_type": "VARCHAR2(100 CHAR)",
+      "oracle_value_sql": "'NULL'",
+      "doris_type": "VARCHAR(400)",
+      "expect": "exact",
+      "doris_value": "NULL",
+      "doris_value_utf8_hex": "4E554C4C",
+      "why": "字串 'NULL' 不可變成 NULL"
+    },
+    {
+      "id": "TEXT-005",
+      "category": "TEXT",
+      "oracle_type": "VARCHAR2(100 CHAR)",
+      "oracle_value_sql": "'\\N'",
+      "doris_type": "VARCHAR(400)",
+      "expect": "exact",
+      "doris_value": "\\N",
+      "doris_value_utf8_hex": "5C4E",
+      "why": "字串 \\N 是 Doris CSV 的 NULL 標記，必須跳脫，不可變成 NULL"
+    },
+    {
+      "id": "TEXT-006",
+      "category": "TEXT",
+      "oracle_type": "VARCHAR2(100 CHAR)",
+      "oracle_value_sql": "'\\'",
+      "doris_type": "VARCHAR(400)",
+      "expect": "exact",
+      "doris_value": "\\",
+      "doris_value_utf8_hex": "5C",
+      "why": "單一反斜線"
+    },
+    {
+      "id": "TEXT-007",
+      "category": "TEXT",
+      "oracle_type": "VARCHAR2(100 CHAR)",
+      "oracle_value_sql": "'a\\nb'",
+      "doris_type": "VARCHAR(400)",
+      "expect": "exact",
+      "doris_value": "a\\nb",
+      "doris_value_utf8_hex": "615C6E62",
+      "why": "字面上的反斜線+n，不可被解讀成換行"
+    },
+    {
+      "id": "TEXT-008",
+      "category": "TEXT",
+      "oracle_type": "VARCHAR2(100 CHAR)",
+      "oracle_value_sql": "'a' || CHR(9) || 'b'",
+      "doris_type": "VARCHAR(400)",
+      "expect": "exact",
+      "doris_value": "a\tb",
+      "doris_value_utf8_hex": "610962",
+      "why": "Tab"
+    },
+    {
+      "id": "TEXT-009",
+      "category": "TEXT",
+      "oracle_type": "VARCHAR2(100 CHAR)",
+      "oracle_value_sql": "'a' || CHR(10) || 'b'",
+      "doris_type": "VARCHAR(400)",
+      "expect": "exact",
+      "doris_value": "a\nb",
+      "doris_value_utf8_hex": "610A62",
+      "why": "LF：不可把一列切成兩列"
+    },
+    {
+      "id": "TEXT-010",
+      "category": "TEXT",
+      "oracle_type": "VARCHAR2(100 CHAR)",
+      "oracle_value_sql": "'a' || CHR(13) || CHR(10) || 'b'",
+      "doris_type": "VARCHAR(400)",
+      "expect": "exact",
+      "doris_value": "a\r\nb",
+      "doris_value_utf8_hex": "610D0A62",
+      "why": "CRLF：CR 不可被吃掉"
+    },
+    {
+      "id": "TEXT-011",
+      "category": "TEXT",
+      "oracle_type": "VARCHAR2(100 CHAR)",
+      "oracle_value_sql": "'a' || CHR(13) || 'b'",
+      "doris_type": "VARCHAR(400)",
+      "expect": "exact",
+      "doris_value": "a\rb",
+      "doris_value_utf8_hex": "610D62",
+      "why": "單獨 CR"
+    },
+    {
+      "id": "TEXT-012",
+      "category": "TEXT",
+      "oracle_type": "VARCHAR2(100 CHAR)",
+      "oracle_value_sql": "'a' || CHR(1) || 'b'",
+      "doris_type": "VARCHAR(400)",
+      "expect": "exact",
+      "doris_value": "a\u0001b",
+      "doris_value_utf8_hex": "610162",
+      "why": "預設欄位分隔字元 \\x01 出現在資料裡"
+    },
+    {
+      "id": "TEXT-013",
+      "category": "TEXT",
+      "oracle_type": "VARCHAR2(100 CHAR)",
+      "oracle_value_sql": "'a,b'",
+      "doris_type": "VARCHAR(400)",
+      "expect": "exact",
+      "doris_value": "a,b",
+      "doris_value_utf8_hex": "612C62",
+      "why": "逗號"
+    },
+    {
+      "id": "TEXT-014",
+      "category": "TEXT",
+      "oracle_type": "VARCHAR2(100 CHAR)",
+      "oracle_value_sql": "'a\"b'",
+      "doris_type": "VARCHAR(400)",
+      "expect": "exact",
+      "doris_value": "a\"b",
+      "doris_value_utf8_hex": "612262",
+      "why": "雙引號（--on-delimiter quote 時的 enclose 字元）"
+    },
+    {
+      "id": "TEXT-015",
+      "category": "TEXT",
+      "oracle_type": "VARCHAR2(100 CHAR)",
+      "oracle_value_sql": "'\"'",
+      "doris_type": "VARCHAR(400)",
+      "expect": "exact",
+      "doris_value": "\"",
+      "doris_value_utf8_hex": "22",
+      "why": "只有一個雙引號"
+    },
+    {
+      "id": "TEXT-016",
+      "category": "TEXT",
+      "oracle_type": "VARCHAR2(100 CHAR)",
+      "oracle_value_sql": "'a''b'",
+      "doris_type": "VARCHAR(400)",
+      "expect": "exact",
+      "doris_value": "a'b",
+      "doris_value_utf8_hex": "612762",
+      "why": "單引號"
+    },
+    {
+      "id": "TEXT-017",
+      "category": "TEXT",
+      "oracle_type": "VARCHAR2(100 CHAR)",
+      "oracle_value_sql": "'a' || CHR(0) || 'b'",
+      "doris_type": "VARCHAR(400)",
+      "expect": "exact",
+      "doris_value": "a\u0000b",
+      "doris_value_utf8_hex": "610062",
+      "why": "NUL byte：不可截斷成 'a'"
+    },
+    {
+      "id": "TEXT-018",
+      "category": "TEXT",
+      "oracle_type": "VARCHAR2(100 CHAR)",
+      "oracle_value_sql": "CHR(127)",
+      "doris_type": "VARCHAR(400)",
+      "expect": "exact",
+      "doris_value": "",
+      "doris_value_utf8_hex": "7F",
+      "why": "DEL"
+    },
+    {
+      "id": "TEXT-019",
+      "category": "TEXT",
+      "oracle_type": "VARCHAR2(100 CHAR)",
+      "oracle_value_sql": "'a' || UNISTR('\\0085') || 'b'",
+      "doris_type": "VARCHAR(400)",
+      "expect": "exact",
+      "doris_value": "ab",
+      "doris_value_utf8_hex": "61C28562",
+      "why": "NEL (U+0085)：某些 parser 當換行"
+    },
+    {
+      "id": "TEXT-020",
+      "category": "TEXT",
+      "oracle_type": "VARCHAR2(100 CHAR)",
+      "oracle_value_sql": "'a' || UNISTR('\\2028') || 'b' || UNISTR('\\2029') || 'c'",
+      "doris_type": "VARCHAR(400)",
+      "expect": "exact",
+      "doris_value": "a b c",
+      "doris_value_utf8_hex": "61E280A862E280A963",
+      "why": "Unicode 行/段落分隔符"
+    },
+    {
+      "id": "TEXT-021",
+      "category": "TEXT",
+      "oracle_type": "VARCHAR2(100 CHAR)",
+      "oracle_value_sql": "UNISTR('\\FEFF') || 'abc'",
+      "doris_type": "VARCHAR(400)",
+      "expect": "exact",
+      "doris_value": "﻿abc",
+      "doris_value_utf8_hex": "EFBBBF616263",
+      "why": "開頭 BOM 不可被移除"
+    },
+    {
+      "id": "TEXT-022",
+      "category": "TEXT",
+      "oracle_type": "VARCHAR2(100 CHAR)",
+      "oracle_value_sql": "'a' || UNISTR('\\200B') || 'b'",
+      "doris_type": "VARCHAR(400)",
+      "expect": "exact",
+      "doris_value": "a​b",
+      "doris_value_utf8_hex": "61E2808B62",
+      "why": "零寬空白"
+    },
+    {
+      "id": "TEXT-023",
+      "category": "TEXT",
+      "oracle_type": "VARCHAR2(100 CHAR)",
+      "oracle_value_sql": "'a' || UNISTR('\\00A0') || 'b'",
+      "doris_type": "VARCHAR(400)",
+      "expect": "exact",
+      "doris_value": "a b",
+      "doris_value_utf8_hex": "61C2A062",
+      "why": "不換行空白，不可被當一般空白 trim/轉換"
+    },
+    {
+      "id": "TEXT-024",
+      "category": "TEXT",
+      "oracle_type": "VARCHAR2(100 CHAR)",
+      "oracle_value_sql": "UNISTR('\\00A0')",
+      "doris_type": "VARCHAR(400)",
+      "expect": "exact",
+      "doris_value": " ",
+      "doris_value_utf8_hex": "C2A0",
+      "why": "只有 NBSP"
+    },
+    {
+      "id": "TEXT-025",
+      "category": "TEXT",
+      "oracle_type": "VARCHAR2(100 CHAR)",
+      "oracle_value_sql": "UNISTR('\\4E2D\\6587\\8A31\\529F\\84CB')",
+      "doris_type": "VARCHAR(400)",
+      "expect": "exact",
+      "doris_value": "中文許功蓋",
+      "doris_value_utf8_hex": "E4B8ADE69687E8A8B1E58A9FE8938B",
+      "why": "繁中（含 Big5 第二 byte 為 0x5C 的字）"
+    },
+    {
+      "id": "TEXT-026",
+      "category": "TEXT",
+      "oracle_type": "VARCHAR2(100 CHAR)",
+      "oracle_value_sql": "UNISTR('\\D83D\\DE00')",
+      "doris_type": "VARCHAR(400)",
+      "expect": "exact",
+      "doris_value": "😀",
+      "doris_value_utf8_hex": "F09F9880",
+      "why": "emoji（4-byte UTF-8 / UTF-16 surrogate pair）不可變兩個 U+FFFD"
+    },
+    {
+      "id": "TEXT-027",
+      "category": "TEXT",
+      "oracle_type": "VARCHAR2(100 CHAR)",
+      "oracle_value_sql": "UNISTR('\\D83D\\DC68\\200D\\D83D\\DC69\\200D\\D83D\\DC67\\200D\\D83D\\DC66')",
+      "doris_type": "VARCHAR(400)",
+      "expect": "exact",
+      "doris_value": "👨‍👩‍👧‍👦",
+      "doris_value_utf8_hex": "F09F91A8E2808DF09F91A9E2808DF09F91A7E2808DF09F91A6",
+      "why": "ZWJ 組合 emoji，codepoint 序列原樣"
+    },
+    {
+      "id": "TEXT-028",
+      "category": "TEXT",
+      "oracle_type": "VARCHAR2(100 CHAR)",
+      "oracle_value_sql": "UNISTR('\\D83C\\DDF9\\D83C\\DDFC')",
+      "doris_type": "VARCHAR(400)",
+      "expect": "exact",
+      "doris_value": "🇹🇼",
+      "doris_value_utf8_hex": "F09F87B9F09F87BC",
+      "why": "國旗（regional indicator pair）"
+    },
+    {
+      "id": "TEXT-029",
+      "category": "TEXT",
+      "oracle_type": "VARCHAR2(100 CHAR)",
+      "oracle_value_sql": "'e' || UNISTR('\\0301')",
+      "doris_type": "VARCHAR(400)",
+      "expect": "exact",
+      "doris_value": "é",
+      "doris_value_utf8_hex": "65CC81",
+      "why": "組合字元：不可做 NFC 正規化成 U+00E9"
+    },
+    {
+      "id": "TEXT-030",
+      "category": "TEXT",
+      "oracle_type": "VARCHAR2(100 CHAR)",
+      "oracle_value_sql": "UNISTR('\\00E9')",
+      "doris_type": "VARCHAR(400)",
+      "expect": "exact",
+      "doris_value": "é",
+      "doris_value_utf8_hex": "C3A9",
+      "why": "預先組合的 é：和上一筆必須不同"
+    },
+    {
+      "id": "TEXT-031",
+      "category": "TEXT",
+      "oracle_type": "VARCHAR2(100 CHAR)",
+      "oracle_value_sql": "UNISTR('\\212B')",
+      "doris_type": "VARCHAR(400)",
+      "expect": "exact",
+      "doris_value": "Å",
+      "doris_value_utf8_hex": "E284AB",
+      "why": "Angstrom 符號 U+212B 不可正規化成 U+00C5"
+    },
+    {
+      "id": "TEXT-032",
+      "category": "TEXT",
+      "oracle_type": "VARCHAR2(100 CHAR)",
+      "oracle_value_sql": "UNISTR('\\D842\\DFB7')",
+      "doris_type": "VARCHAR(400)",
+      "expect": "exact",
+      "doris_value": "𠮷",
+      "doris_value_utf8_hex": "F0A0AEB7",
+      "why": "CJK Ext-B（𠮷），supplementary plane"
+    },
+    {
+      "id": "TEXT-033",
+      "category": "TEXT",
+      "oracle_type": "VARCHAR2(100 CHAR)",
+      "oracle_value_sql": "UNISTR('\\FF21\\FF22\\FF23')",
+      "doris_type": "VARCHAR(400)",
+      "expect": "exact",
+      "doris_value": "ＡＢＣ",
+      "doris_value_utf8_hex": "EFBCA1EFBCA2EFBCA3",
+      "why": "全形英數不可轉半形"
+    },
+    {
+      "id": "TEXT-034",
+      "category": "TEXT",
+      "oracle_type": "VARCHAR2(100 CHAR)",
+      "oracle_value_sql": "UNISTR('\\E000')",
+      "doris_type": "VARCHAR(400)",
+      "expect": "exact",
+      "doris_value": "",
+      "doris_value_utf8_hex": "EE8080",
+      "why": "Private Use Area 字元原樣保留"
+    },
+    {
+      "id": "TEXT-035",
+      "category": "TEXT",
+      "oracle_type": "VARCHAR2(100 CHAR)",
+      "oracle_value_sql": "UNISTR('\\FFFD')",
+      "doris_type": "VARCHAR(400)",
+      "expect": "exact",
+      "doris_value": "�",
+      "doris_value_utf8_hex": "EFBFBD",
+      "why": "資料本身就是 U+FFFD（和解碼失敗要能分辨：此筆不算 invalid）"
+    },
+    {
+      "id": "TEXT-036",
+      "category": "TEXT",
+      "oracle_type": "VARCHAR2(4000 BYTE)",
+      "doris_type": "VARCHAR(4000)",
+      "expect": "exact",
+      "doris_value": null,
+      "oracle_value_gen": {
+        "prefix": "",
+        "unit": "a",
+        "count": 4000,
+        "suffix": ""
+      },
+      "doris_value_check": {
+        "chars": 4000,
+        "utf8_bytes": 4000,
+        "md5_utf8": "26f660b6b2f6e012af97444eefeb0c07"
+      },
+      "why": "VARCHAR2 標準模式最大長度"
+    },
+    {
+      "id": "TEXT-037",
+      "category": "TEXT",
+      "oracle_type": "VARCHAR2(4000 CHAR)",
+      "doris_type": "VARCHAR(4000)",
+      "expect": "exact",
+      "doris_value": null,
+      "oracle_value_gen": {
+        "prefix": "",
+        "unit": "中",
+        "count": 1333,
+        "suffix": ""
+      },
+      "doris_value_check": {
+        "chars": 1333,
+        "utf8_bytes": 3999,
+        "md5_utf8": "66d310ee69be6878786675f4a1726015"
+      },
+      "why": "1333 個中文 = 3999 bytes，CHAR 語意下仍受 4000 bytes 限制"
+    },
+    {
+      "id": "TEXT-038",
+      "category": "TEXT",
+      "oracle_type": "VARCHAR2(10 CHAR)",
+      "oracle_value_sql": "UNISTR('\\4E00\\4E8C\\4E09\\56DB\\4E94\\516D\\4E03\\516B\\4E5D\\5341')",
+      "doris_type": "VARCHAR(30)",
+      "expect": "plan_error",
+      "tool_args": {
+        "--length-check": "plan"
+      },
+      "why": "預設 --length-check plan：10 CHAR 最多 40 bytes（emoji），VARCHAR(30) 無法保證放得下，即使這筆值只有 30 bytes 也要在搬資料前擋下"
+    },
+    {
+      "id": "TEXT-039",
+      "category": "TEXT",
+      "oracle_type": "VARCHAR2(10 CHAR)",
+      "oracle_value_sql": "UNISTR('\\4E00\\4E8C\\4E09\\56DB\\4E94\\516D\\4E03\\516B\\4E5D\\5341')",
+      "doris_type": "VARCHAR(10)",
+      "expect": "plan_error",
+      "why": "Doris VARCHAR(10) 放不下 10 個中文（30 bytes）：長度換算錯會被 strict mode 濾掉或截斷，規劃階段要擋（CHAR 語意要 x4 或用 STRING）"
+    },
+    {
+      "id": "TEXT-040",
+      "category": "TEXT",
+      "oracle_type": "VARCHAR2(32767 BYTE)",
+      "doris_type": "VARCHAR(65533)",
+      "expect": "exact",
+      "doris_value": null,
+      "oracle_value_gen": {
+        "prefix": "",
+        "unit": "x",
+        "count": 32767,
+        "suffix": ""
+      },
+      "doris_value_check": {
+        "chars": 32767,
+        "utf8_bytes": 32767,
+        "md5_utf8": "d405e9db29a0aa4a6b5aacba6b88bab0"
+      },
+      "oracle_requires": "MAX_STRING_SIZE=EXTENDED",
+      "why": "MAX_STRING_SIZE=EXTENDED 的最大長度"
+    },
+    {
+      "id": "TEXT-041",
+      "category": "TEXT",
+      "oracle_type": "VARCHAR2(100 CHAR)",
+      "oracle_value_sql": "NULL",
+      "doris_type": "VARCHAR(400)",
+      "expect": "null",
+      "why": "NULL"
+    },
+    {
+      "id": "TEXT-042",
+      "category": "TEXT",
+      "oracle_type": "CHAR(10)",
+      "oracle_value_sql": "'abc'",
+      "doris_type": "VARCHAR(40)",
+      "expect": "exact",
+      "doris_value": "abc       ",
+      "policy": "char_keep_padding",
+      "doris_value_utf8_hex": "61626320202020202020",
+      "why": "CHAR 尾端補空白要保留（10 bytes）"
+    },
+    {
+      "id": "TEXT-043",
+      "category": "TEXT",
+      "oracle_type": "CHAR(1)",
+      "oracle_value_sql": "' '",
+      "doris_type": "VARCHAR(40)",
+      "expect": "exact",
+      "doris_value": " ",
+      "policy": "char_keep_padding",
+      "doris_value_utf8_hex": "20",
+      "why": "CHAR(1) 單一空白不是 NULL"
+    },
+    {
+      "id": "TEXT-044",
+      "category": "TEXT",
+      "oracle_type": "CHAR(10 CHAR)",
+      "oracle_value_sql": "UNISTR('\\4E2D')",
+      "doris_type": "VARCHAR(40)",
+      "expect": "exact",
+      "doris_value": "中         ",
+      "policy": "char_keep_padding",
+      "doris_value_utf8_hex": "E4B8AD202020202020202020",
+      "why": "CHAR 語意：補到 10 個字元（1 中文 + 9 空白 = 12 bytes）"
+    },
+    {
+      "id": "TEXT-045",
+      "category": "TEXT",
+      "oracle_type": "CHAR(10 BYTE)",
+      "oracle_value_sql": "UNISTR('\\4E2D')",
+      "doris_type": "VARCHAR(40)",
+      "expect": "exact",
+      "doris_value": "中       ",
+      "policy": "char_keep_padding",
+      "doris_value_utf8_hex": "E4B8AD20202020202020",
+      "why": "BYTE 語意：補到 10 bytes（1 中文 3 bytes + 7 空白）"
+    },
+    {
+      "id": "TEXT-046",
+      "category": "TEXT",
+      "oracle_type": "CHAR(2000)",
+      "oracle_value_sql": "'a'",
+      "doris_type": "VARCHAR(2000)",
+      "expect": "exact",
+      "doris_value": null,
+      "doris_value_check": {
+        "chars": 2000,
+        "utf8_bytes": 2000,
+        "md5_utf8": "d96617d8b29ee5c2159747aabafb6551"
+      },
+      "policy": "char_keep_padding",
+      "why": "CHAR 最大長度，補 1999 個空白"
+    },
+    {
+      "id": "TEXT-047",
+      "category": "TEXT",
+      "oracle_type": "CHAR(10)",
+      "oracle_value_sql": "''",
+      "doris_type": "VARCHAR(40)",
+      "expect": "null",
+      "why": "CHAR 寫入 '' 也是 NULL，不是 10 個空白"
+    },
+    {
+      "id": "TEXT-048",
+      "category": "TEXT",
+      "oracle_type": "VARCHAR2(10 CHAR)",
+      "oracle_value_sql": "UNISTR('\\4E00\\4E8C\\4E09\\56DB\\4E94\\516D\\4E03\\516B\\4E5D\\5341')",
+      "doris_type": "VARCHAR(30)",
+      "expect": "exact",
+      "doris_value": "一二三四五六七八九十",
+      "tool_args": {
+        "--length-check": "value"
+      },
+      "doris_value_utf8_hex": "E4B880E4BA8CE4B889E59B9BE4BA94E585ADE4B883E585ABE4B99DE58D81",
+      "why": "--length-check value：逐值檢查，10 個中文 = 30 bytes 放得下 VARCHAR(30)（Doris VARCHAR(n) 的 n 是 bytes）"
+    },
+    {
+      "id": "TEXT-049",
+      "category": "TEXT",
+      "oracle_type": "VARCHAR2(10 CHAR)",
+      "oracle_value_sql": "UNISTR('\\D83D\\DE00\\D83D\\DE00\\D83D\\DE00\\D83D\\DE00\\D83D\\DE00\\D83D\\DE00\\D83D\\DE00\\D83D\\DE00\\D83D\\DE00\\D83D\\DE00')",
+      "doris_type": "VARCHAR(30)",
+      "expect": "reject",
+      "tool_args": {
+        "--length-check": "value"
+      },
+      "why": "--length-check value：10 個 emoji = 40 bytes 超過 VARCHAR(30)，整個 job 失敗，不可截斷或被 strict mode 濾掉"
+    },
+    {
+      "id": "TEXT-050",
+      "category": "TEXT",
+      "oracle_type": "VARCHAR2(10 CHAR)",
+      "oracle_value_sql": "UNISTR('\\4E00\\4E8C\\4E09\\56DB\\4E94\\516D\\4E03\\516B\\4E5D\\5341')",
+      "doris_type": "VARCHAR(10)",
+      "expect": "reject",
+      "tool_args": {
+        "--length-check": "value"
+      },
+      "why": "--length-check value：30 bytes 放不進 VARCHAR(10)，逐值模式也要擋"
+    },
+    {
+      "id": "NTEXT-001",
+      "category": "NTEXT",
+      "oracle_type": "NVARCHAR2(100)",
+      "oracle_value_sql": "UNISTR('\\D83D\\DE00')",
+      "doris_type": "VARCHAR(400)",
+      "expect": "exact",
+      "doris_value": "😀",
+      "doris_value_utf8_hex": "F09F9880",
+      "why": "AL16UTF16 surrogate pair -> 一個 U+1F600"
+    },
+    {
+      "id": "NTEXT-002",
+      "category": "NTEXT",
+      "oracle_type": "NVARCHAR2(100)",
+      "oracle_value_sql": "UNISTR('\\4E2D\\6587\\D842\\DFB7')",
+      "doris_type": "VARCHAR(400)",
+      "expect": "exact",
+      "doris_value": "中文𠮷",
+      "doris_value_utf8_hex": "E4B8ADE69687F0A0AEB7",
+      "why": "BMP + supplementary 混合"
+    },
+    {
+      "id": "NTEXT-003",
+      "category": "NTEXT",
+      "oracle_type": "NVARCHAR2(100)",
+      "oracle_value_sql": "'a' || CHR(0) || 'b'",
+      "doris_type": "VARCHAR(400)",
+      "expect": "exact",
+      "doris_value": "a\u0000b",
+      "doris_value_utf8_hex": "610062",
+      "why": "NUL"
+    },
+    {
+      "id": "NTEXT-004",
+      "category": "NTEXT",
+      "oracle_type": "NCHAR(5)",
+      "oracle_value_sql": "'ab'",
+      "doris_type": "VARCHAR(400)",
+      "expect": "exact",
+      "doris_value": "ab   ",
+      "doris_value_utf8_hex": "6162202020",
+      "why": "NCHAR 補空白到 5 個字元"
+    },
+    {
+      "id": "NTEXT-005",
+      "category": "NTEXT",
+      "oracle_type": "NCHAR(5)",
+      "oracle_value_sql": "UNISTR('\\4E2D')",
+      "doris_type": "VARCHAR(400)",
+      "expect": "exact",
+      "doris_value": "中    ",
+      "doris_value_utf8_hex": "E4B8AD20202020",
+      "why": "NCHAR 中文補空白"
+    },
+    {
+      "id": "NTEXT-006",
+      "category": "NTEXT",
+      "oracle_type": "NVARCHAR2(2000)",
+      "doris_type": "VARCHAR(8000)",
+      "expect": "exact",
+      "doris_value": null,
+      "oracle_value_gen": {
+        "prefix": "",
+        "unit": "中",
+        "count": 2000,
+        "suffix": ""
+      },
+      "doris_value_check": {
+        "chars": 2000,
+        "utf8_bytes": 6000,
+        "md5_utf8": "2bda3bf3ad5a4f6bf96e59442a5ccfd5"
+      },
+      "why": "NVARCHAR2 最大 2000 字 = 4000 bytes UTF-16 = 6000 bytes UTF-8"
+    },
+    {
+      "id": "NTEXT-007",
+      "category": "NTEXT",
+      "oracle_type": "NVARCHAR2(100)",
+      "oracle_value_sql": "''",
+      "doris_type": "VARCHAR(400)",
+      "expect": "null",
+      "why": "''"
+    },
+    {
+      "id": "ENC-001",
+      "category": "ENC",
+      "oracle_type": "VARCHAR2(100 BYTE)",
+      "oracle_value_sql": "UTL_RAW.CAST_TO_VARCHAR2(HEXTORAW('B35CA55CBB5C'))",
+      "doris_type": "VARCHAR(400)",
+      "expect": "exact",
+      "doris_value": "許功蓋",
+      "oracle_db_charset": "ZHT16MSWIN950",
+      "tool_args": {
+        "--encoding": "big5"
+      },
+      "source_bytes_hex": "B35CA55CBB5C",
+      "doris_value_utf8_hex": "E8A8B1E58A9FE8938B",
+      "why": "許功蓋：第二 byte 0x5C (反斜線) 不可被當 escape 吃掉"
+    },
+    {
+      "id": "ENC-002",
+      "category": "ENC",
+      "oracle_type": "VARCHAR2(100 BYTE)",
+      "oracle_value_sql": "UTL_RAW.CAST_TO_VARCHAR2(HEXTORAW('B35C5C'))",
+      "doris_type": "VARCHAR(400)",
+      "expect": "exact",
+      "doris_value": "許\\",
+      "oracle_db_charset": "ZHT16MSWIN950",
+      "tool_args": {
+        "--encoding": "big5"
+      },
+      "source_bytes_hex": "B35C5C",
+      "doris_value_utf8_hex": "E8A8B15C",
+      "why": "許 + 真正的反斜線"
+    },
+    {
+      "id": "ENC-003",
+      "category": "ENC",
+      "oracle_type": "VARCHAR2(100 BYTE)",
+      "oracle_value_sql": "UTL_RAW.CAST_TO_VARCHAR2(HEXTORAW('A4A4A4E5'))",
+      "doris_type": "VARCHAR(400)",
+      "expect": "exact",
+      "doris_value": "中文",
+      "oracle_db_charset": "ZHT16MSWIN950",
+      "tool_args": {
+        "--encoding": "big5"
+      },
+      "source_bytes_hex": "A4A4A4E5",
+      "doris_value_utf8_hex": "E4B8ADE69687",
+      "why": "中文"
+    },
+    {
+      "id": "ENC-004",
+      "category": "ENC",
+      "oracle_type": "VARCHAR2(100 BYTE)",
+      "oracle_value_sql": "UTL_RAW.CAST_TO_VARCHAR2(HEXTORAW('F9D6F9D7F9D8'))",
+      "doris_type": "VARCHAR(400)",
+      "expect": "exact",
+      "doris_value": "碁銹裏",
+      "oracle_db_charset": "ZHT16MSWIN950",
+      "tool_args": {
+        "--encoding": "big5"
+      },
+      "source_bytes_hex": "F9D6F9D7F9D8",
+      "doris_value_utf8_hex": "E7A281E98AB9E8A38F",
+      "why": "cp950 擴充字 碁銹裏（標準 Big5 沒有）"
+    },
+    {
+      "id": "ENC-005",
+      "category": "ENC",
+      "oracle_type": "VARCHAR2(100 BYTE)",
+      "oracle_value_sql": "UTL_RAW.CAST_TO_VARCHAR2(HEXTORAW('F9F9F9FE'))",
+      "doris_type": "VARCHAR(400)",
+      "expect": "exact",
+      "doris_value": "═▓",
+      "oracle_db_charset": "ZHT16MSWIN950",
+      "tool_args": {
+        "--encoding": "big5"
+      },
+      "source_bytes_hex": "F9F9F9FE",
+      "doris_value_utf8_hex": "E29590E29693",
+      "why": "cp950 製表符號 ═▓"
+    },
+    {
+      "id": "ENC-006",
+      "category": "ENC",
+      "oracle_type": "VARCHAR2(100 BYTE)",
+      "oracle_value_sql": "UTL_RAW.CAST_TO_VARCHAR2(HEXTORAW('A1C3'))",
+      "doris_type": "VARCHAR(400)",
+      "expect": "exact",
+      "doris_value": "￣",
+      "oracle_db_charset": "ZHT16MSWIN950",
+      "tool_args": {
+        "--encoding": "big5"
+      },
+      "source_bytes_hex": "A1C3",
+      "doris_value_utf8_hex": "EFBFA3",
+      "why": "￣（Big5 / cp950 對應差異字）"
+    },
+    {
+      "id": "ENC-007",
+      "category": "ENC",
+      "oracle_type": "VARCHAR2(100 BYTE)",
+      "oracle_value_sql": "UTL_RAW.CAST_TO_VARCHAR2(HEXTORAW('FA40'))",
+      "doris_type": "VARCHAR(400)",
+      "expect": "exact",
+      "doris_value": "",
+      "oracle_db_charset": "ZHT16MSWIN950",
+      "tool_args": {
+        "--encoding": "big5"
+      },
+      "source_bytes_hex": "FA40",
+      "doris_value_utf8_hex": "EE8080",
+      "why": "造字區、沒有對照表：cp950 -> PUA U+E000"
+    },
+    {
+      "id": "ENC-008",
+      "category": "ENC",
+      "oracle_type": "VARCHAR2(100 BYTE)",
+      "oracle_value_sql": "UTL_RAW.CAST_TO_VARCHAR2(HEXTORAW('FA40'))",
+      "doris_type": "VARCHAR(400)",
+      "expect": "exact",
+      "doris_value": "𪛖",
+      "oracle_db_charset": "ZHT16MSWIN950",
+      "tool_args": {
+        "--encoding": "big5",
+        "--eudc-map": "scripts/eudc_example.txt"
+      },
+      "source_bytes_hex": "FA40",
+      "doris_value_utf8_hex": "F0AA9B96",
+      "why": "造字區、有對照表：FA40 -> 𪛖 (U+2A6D6)"
+    },
+    {
+      "id": "ENC-009",
+      "category": "ENC",
+      "oracle_type": "VARCHAR2(100 BYTE)",
+      "oracle_value_sql": "UTL_RAW.CAST_TO_VARCHAR2(HEXTORAW('8E40'))",
+      "doris_type": "VARCHAR(400)",
+      "expect": "exact",
+      "doris_value": "堃",
+      "oracle_db_charset": "ZHT16MSWIN950",
+      "tool_args": {
+        "--encoding": "big5",
+        "--eudc-map": "scripts/eudc_example.txt"
+      },
+      "source_bytes_hex": "8E40",
+      "doris_value_utf8_hex": "E5A083",
+      "why": "造字區 8E40 對照表給的是字面『堃』"
+    },
+    {
+      "id": "ENC-010",
+      "category": "ENC",
+      "oracle_type": "VARCHAR2(100 BYTE)",
+      "oracle_value_sql": "UTL_RAW.CAST_TO_VARCHAR2(HEXTORAW('41A4'))",
+      "doris_type": "VARCHAR(400)",
+      "expect": "reject",
+      "oracle_db_charset": "ZHT16MSWIN950",
+      "tool_args": {
+        "--encoding": "big5",
+        "--on-invalid": "error"
+      },
+      "source_bytes_hex": "41A4",
+      "why": "結尾只剩半個雙 byte 字"
+    },
+    {
+      "id": "ENC-011",
+      "category": "ENC",
+      "oracle_type": "VARCHAR2(100 BYTE)",
+      "oracle_value_sql": "UTL_RAW.CAST_TO_VARCHAR2(HEXTORAW('4180FF42'))",
+      "doris_type": "VARCHAR(400)",
+      "expect": "reject",
+      "oracle_db_charset": "ZHT16MSWIN950",
+      "tool_args": {
+        "--encoding": "big5",
+        "--on-invalid": "error"
+      },
+      "source_bytes_hex": "4180FF42",
+      "why": "非法 byte 0x80/0xFF"
+    },
+    {
+      "id": "ENC-012",
+      "category": "ENC",
+      "oracle_type": "VARCHAR2(100 BYTE)",
+      "oracle_value_sql": "UTL_RAW.CAST_TO_VARCHAR2(HEXTORAW('4180FF42'))",
+      "doris_type": "VARCHAR(400)",
+      "expect": "exact",
+      "doris_value": "A��B",
+      "oracle_db_charset": "ZHT16MSWIN950",
+      "tool_args": {
+        "--encoding": "big5",
+        "--on-invalid": "replace"
+      },
+      "source_bytes_hex": "4180FF42",
+      "expected_invalid_count": 2,
+      "doris_value_utf8_hex": "41EFBFBDEFBFBD42",
+      "why": "replace 模式：每個壞 byte 變 U+FFFD，且要回報壞掉的數量（不可靜默）"
+    },
+    {
+      "id": "ENC-013",
+      "category": "ENC",
+      "oracle_type": "VARCHAR2(100 BYTE)",
+      "oracle_value_sql": "UTL_RAW.CAST_TO_VARCHAR2(HEXTORAW('D6D0CEC4'))",
+      "doris_type": "VARCHAR(400)",
+      "expect": "exact",
+      "doris_value": "中文",
+      "oracle_db_charset": "ZHS16GBK",
+      "tool_args": {
+        "--encoding": "gbk"
+      },
+      "source_bytes_hex": "D6D0CEC4",
+      "doris_value_utf8_hex": "E4B8ADE69687",
+      "why": "GBK 中文"
+    },
+    {
+      "id": "ENC-014",
+      "category": "ENC",
+      "oracle_type": "VARCHAR2(100 BYTE)",
+      "oracle_value_sql": "UTL_RAW.CAST_TO_VARCHAR2(HEXTORAW('9534B235'))",
+      "doris_type": "VARCHAR(400)",
+      "expect": "exact",
+      "doris_value": "𠮷",
+      "oracle_db_charset": "ZHS32GB18030",
+      "tool_args": {
+        "--encoding": "gb18030"
+      },
+      "source_bytes_hex": "9534B235",
+      "doris_value_utf8_hex": "F0A0AEB7",
+      "why": "GB18030 4-byte 序列 -> 𠮷 (U+20BB7)"
+    },
+    {
+      "id": "ENC-015",
+      "category": "ENC",
+      "oracle_type": "VARCHAR2(100 BYTE)",
+      "oracle_value_sql": "UTL_RAW.CAST_TO_VARCHAR2(HEXTORAW('C328'))",
+      "doris_type": "VARCHAR(400)",
+      "expect": "reject",
+      "oracle_db_charset": "AL32UTF8",
+      "tool_args": {
+        "--encoding": "utf-8",
+        "--on-invalid": "error"
+      },
+      "source_bytes_hex": "C328",
+      "why": "DB 是 AL32UTF8 但裡面有非法 UTF-8"
+    },
+    {
+      "id": "ENC-016",
+      "category": "ENC",
+      "oracle_type": "VARCHAR2(100 BYTE)",
+      "oracle_value_sql": "UTL_RAW.CAST_TO_VARCHAR2(HEXTORAW('EDA0BDEDB880'))",
+      "doris_type": "VARCHAR(400)",
+      "expect": "reject",
+      "oracle_db_charset": "AL32UTF8",
+      "tool_args": {
+        "--encoding": "utf-8",
+        "--on-invalid": "error"
+      },
+      "source_bytes_hex": "EDA0BDEDB880",
+      "why": "AL32UTF8 欄位裡出現 CESU-8 surrogate（舊系統寫入）：不是合法 UTF-8"
+    },
+    {
+      "id": "ENC-017",
+      "category": "ENC",
+      "oracle_type": "VARCHAR2(100 BYTE)",
+      "oracle_value_sql": "UTL_RAW.CAST_TO_VARCHAR2(HEXTORAW('EDA0BDEDB880'))",
+      "doris_type": "VARCHAR(400)",
+      "expect": "exact",
+      "doris_value": "😀",
+      "oracle_db_charset": "UTF8",
+      "tool_args": {
+        "--encoding": "cesu-8"
+      },
+      "source_bytes_hex": "EDA0BDEDB880",
+      "doris_value_utf8_hex": "F09F9880",
+      "why": "Oracle UTF8 (CESU-8) 的 emoji -> U+1F600"
+    },
+    {
+      "id": "ENC-018",
+      "category": "ENC",
+      "oracle_type": "VARCHAR2(100 BYTE)",
+      "oracle_value_sql": "UTL_RAW.CAST_TO_VARCHAR2(HEXTORAW('80939441'))",
+      "doris_type": "VARCHAR(400)",
+      "expect": "exact",
+      "doris_value": "€“”A",
+      "oracle_db_charset": "WE8MSWIN1252",
+      "tool_args": {
+        "--encoding": "windows-1252"
+      },
+      "source_bytes_hex": "80939441",
+      "doris_value_utf8_hex": "E282ACE2809CE2809D41",
+      "why": "€“”A"
+    },
+    {
+      "id": "ENC-019",
+      "category": "ENC",
+      "oracle_type": "VARCHAR2(100 BYTE)",
+      "oracle_value_sql": "UTL_RAW.CAST_TO_VARCHAR2(HEXTORAW('80E9'))",
+      "doris_type": "VARCHAR(400)",
+      "expect": "exact",
+      "doris_value": "é",
+      "oracle_db_charset": "WE8ISO8859P1",
+      "tool_args": {
+        "--encoding": "iso-8859-1"
+      },
+      "source_bytes_hex": "80E9",
+      "doris_value_utf8_hex": "C280C3A9",
+      "why": "ISO-8859-1 的 0x80 是 U+0080 控制字元（不是 €）"
+    },
+    {
+      "id": "ENC-020",
+      "category": "ENC",
+      "oracle_type": "VARCHAR2(100 BYTE)",
+      "oracle_value_sql": "UTL_RAW.CAST_TO_VARCHAR2(HEXTORAW('A4A4A4E5'))",
+      "doris_type": "VARCHAR(400)",
+      "expect": "exact",
+      "doris_value": "中文",
+      "oracle_db_charset": "US7ASCII",
+      "tool_args": {
+        "--encoding": "big5"
+      },
+      "source_bytes_hex": "A4A4A4E5",
+      "doris_value_utf8_hex": "E4B8ADE69687",
+      "why": "US7ASCII 資料庫裡偷存 Big5 bytes（client charset 必須等於 DB，不可被轉成 ?）"
+    },
+    {
+      "id": "ENC-021",
+      "category": "ENC",
+      "oracle_type": "RAW(100)",
+      "oracle_value_sql": "HEXTORAW('A4A4A4E5')",
+      "doris_type": "VARCHAR(400)",
+      "expect": "exact",
+      "doris_value": "中文",
+      "oracle_db_charset": "ZHT16MSWIN950",
+      "tool_args": {
+        "--encoding": "big5"
+      },
+      "doris_value_utf8_hex": "E4B8ADE69687",
+      "why": "UTL_RAW.CAST_TO_RAW 存的 Big5 -> 預設以 --encoding 解碼成文字"
+    },
+    {
+      "id": "ENC-022",
+      "category": "ENC",
+      "oracle_type": "RAW(100)",
+      "oracle_value_sql": "HEXTORAW('00FF7F805C0A')",
+      "doris_type": "VARCHAR(400)",
+      "expect": "exact",
+      "doris_value": "00FF7F805C0A",
+      "tool_args": {
+        "--col-encoding": "<COL>=hex"
+      },
+      "doris_value_utf8_hex": "303046463746383035433041",
+      "why": "真正的二進位 RAW：--col-encoding COL=hex，大寫 hex"
+    },
+    {
+      "id": "RAW-001",
+      "category": "RAW",
+      "oracle_type": "RAW(2000)",
+      "doris_type": "VARCHAR(4000)",
+      "expect": "exact",
+      "doris_value": null,
+      "tool_args": {
+        "--col-encoding": "<COL>=hex"
+      },
+      "oracle_value_gen": {
+        "hex_repeat": "AB",
+        "count": 2000
+      },
+      "doris_value_check": {
+        "chars": 4000,
+        "utf8_bytes": 4000,
+        "md5_utf8": "e05e5e6b02381870dc7b48a12954f286"
+      },
+      "why": "RAW 最大長度，hex"
+    },
+    {
+      "id": "RAW-002",
+      "category": "RAW",
+      "oracle_type": "RAW(16)",
+      "oracle_value_sql": "HEXTORAW('00000000000000000000000000000000')",
+      "doris_type": "VARCHAR(32)",
+      "expect": "exact",
+      "doris_value": "00000000000000000000000000000000",
+      "tool_args": {
+        "--col-encoding": "<COL>=hex"
+      },
+      "why": "SYS_GUID 類型（全 0）"
+    },
+    {
+      "id": "RAW-003",
+      "category": "RAW",
+      "oracle_type": "RAW(16)",
+      "oracle_value_sql": "NULL",
+      "doris_type": "VARCHAR(32)",
+      "expect": "null",
+      "tool_args": {
+        "--col-encoding": "<COL>=hex"
+      },
+      "why": "NULL"
+    },
+    {
+      "id": "LOB-001",
+      "category": "LOB",
+      "oracle_type": "CLOB",
+      "oracle_value_sql": "EMPTY_CLOB()",
+      "doris_type": "STRING",
+      "expect": "exact",
+      "doris_value": "",
+      "doris_value_utf8_hex": "",
+      "why": "EMPTY_CLOB() 不是 NULL：Doris 要是 ''（長度 0）"
+    },
+    {
+      "id": "LOB-002",
+      "category": "LOB",
+      "oracle_type": "CLOB",
+      "oracle_value_sql": "NULL",
+      "doris_type": "STRING",
+      "expect": "null",
+      "why": "NULL CLOB：Doris 要是 NULL，和 EMPTY_CLOB 必須能分辨"
+    },
+    {
+      "id": "LOB-003",
+      "category": "LOB",
+      "oracle_type": "CLOB",
+      "oracle_value_sql": "TO_CLOB('abc')",
+      "doris_type": "STRING",
+      "expect": "exact",
+      "doris_value": "abc",
+      "doris_value_utf8_hex": "616263",
+      "why": "短 CLOB"
+    },
+    {
+      "id": "LOB-004",
+      "category": "LOB",
+      "oracle_type": "CLOB",
+      "oracle_value_sql": "TO_CLOB('line1' || CHR(10) || 'line2' || CHR(13) || CHR(10) || CHR(9) || CHR(1) || '\"\\N')",
+      "doris_type": "STRING",
+      "expect": "exact",
+      "doris_value": "line1\nline2\r\n\t\u0001\"\\N",
+      "doris_value_utf8_hex": "6C696E65310A6C696E65320D0A0901225C4E",
+      "why": "CLOB 內有換行/Tab/\\x01/\\N/引號"
+    },
+    {
+      "id": "LOB-005",
+      "category": "LOB",
+      "oracle_type": "CLOB",
+      "doris_type": "STRING",
+      "expect": "exact",
+      "doris_value": null,
+      "oracle_value_gen": {
+        "prefix": "",
+        "unit": "a",
+        "count": 4000,
+        "suffix": ""
+      },
+      "doris_value_check": {
+        "chars": 4000,
+        "utf8_bytes": 4000,
+        "md5_utf8": "26f660b6b2f6e012af97444eefeb0c07"
+      },
+      "why": "4000：SQL VARCHAR2 邊界"
+    },
+    {
+      "id": "LOB-006",
+      "category": "LOB",
+      "oracle_type": "CLOB",
+      "doris_type": "STRING",
+      "expect": "exact",
+      "doris_value": null,
+      "oracle_value_gen": {
+        "prefix": "",
+        "unit": "a",
+        "count": 4001,
+        "suffix": ""
+      },
+      "doris_value_check": {
+        "chars": 4001,
+        "utf8_bytes": 4001,
+        "md5_utf8": "772efb7605dc66e37a6da94c43c91bcf"
+      },
+      "why": "4001：超過 VARCHAR2，必須真的用 LOB 讀"
+    },
+    {
+      "id": "LOB-007",
+      "category": "LOB",
+      "oracle_type": "CLOB",
+      "doris_type": "STRING",
+      "expect": "exact",
+      "doris_value": null,
+      "oracle_value_gen": {
+        "prefix": "",
+        "unit": "a",
+        "count": 32767,
+        "suffix": ""
+      },
+      "doris_value_check": {
+        "chars": 32767,
+        "utf8_bytes": 32767,
+        "md5_utf8": "f92977ca3046643f0e26dbcf945ec7df"
+      },
+      "why": "32767：PL/SQL 邊界"
+    },
+    {
+      "id": "LOB-008",
+      "category": "LOB",
+      "oracle_type": "CLOB",
+      "doris_type": "STRING",
+      "expect": "exact",
+      "doris_value": null,
+      "oracle_value_gen": {
+        "prefix": "",
+        "unit": "a",
+        "count": 32768,
+        "suffix": ""
+      },
+      "doris_value_check": {
+        "chars": 32768,
+        "utf8_bytes": 32768,
+        "md5_utf8": "7515e2ca2f78be0c2437f3fb674412c6"
+      },
+      "why": "32768"
+    },
+    {
+      "id": "LOB-009",
+      "category": "LOB",
+      "oracle_type": "CLOB",
+      "doris_type": "STRING",
+      "expect": "exact",
+      "doris_value": null,
+      "oracle_value_gen": {
+        "prefix": "",
+        "unit": "a",
+        "count": 1048576,
+        "suffix": ""
+      },
+      "doris_value_check": {
+        "chars": 1048576,
+        "utf8_bytes": 1048576,
+        "md5_utf8": "7202826a7791073fe2787f0c94603278"
+      },
+      "why": "剛好 --lob-max-bytes 預設值 1 MiB"
+    },
+    {
+      "id": "LOB-010",
+      "category": "LOB",
+      "oracle_type": "CLOB",
+      "doris_type": "STRING",
+      "expect": "reject",
+      "oracle_value_gen": {
+        "prefix": "",
+        "unit": "a",
+        "count": 1048577,
+        "suffix": ""
+      },
+      "tool_args": {
+        "--on-lob-overflow": "error"
+      },
+      "why": "1 MiB + 1 byte：超過 --lob-max-bytes，預設 error，不可靜默截斷"
+    },
+    {
+      "id": "LOB-011",
+      "category": "LOB",
+      "oracle_type": "CLOB",
+      "doris_type": "STRING",
+      "expect": "exact",
+      "doris_value": null,
+      "oracle_value_gen": {
+        "prefix": "",
+        "unit": "中",
+        "count": 349525,
+        "suffix": ""
+      },
+      "doris_value_check": {
+        "chars": 349525,
+        "utf8_bytes": 1048575,
+        "md5_utf8": "02df70065a97da0b3e44697745ed7fea"
+      },
+      "why": "349525 個中文 = 1048575 bytes（字數 vs bytes 邊界，未超過）"
+    },
+    {
+      "id": "LOB-012",
+      "category": "LOB",
+      "oracle_type": "CLOB",
+      "doris_type": "STRING",
+      "expect": "reject",
+      "oracle_value_gen": {
+        "prefix": "",
+        "unit": "中",
+        "count": 349526,
+        "suffix": ""
+      },
+      "tool_args": {
+        "--on-lob-overflow": "error"
+      },
+      "why": "349526 個中文 = 1048578 bytes：字數看起來沒超過，但 bytes 超過"
+    },
+    {
+      "id": "LOB-013",
+      "category": "LOB",
+      "oracle_type": "CLOB",
+      "doris_type": "STRING",
+      "expect": "exact",
+      "doris_value": null,
+      "oracle_value_gen": {
+        "prefix": "",
+        "unit": "a",
+        "count": 8191,
+        "suffix": "😀b"
+      },
+      "doris_value_check": {
+        "chars": 8193,
+        "utf8_bytes": 8196,
+        "md5_utf8": "642e4ec834672b5d7308b15933fe7ab5"
+      },
+      "why": "emoji（UTF-16 surrogate pair）跨在第 8191/8192 個 UTF-16 code unit 的讀取 chunk 邊界，不可被切成兩半"
+    },
+    {
+      "id": "LOB-014",
+      "category": "LOB",
+      "oracle_type": "CLOB",
+      "doris_type": "STRING",
+      "expect": "exact",
+      "doris_value": null,
+      "oracle_value_gen": {
+        "prefix": "",
+        "unit": "a",
+        "count": 32767,
+        "suffix": "😀b"
+      },
+      "doris_value_check": {
+        "chars": 32769,
+        "utf8_bytes": 32772,
+        "md5_utf8": "0b9d0471505c174da6f510b189bc31be"
+      },
+      "why": "emoji（UTF-16 surrogate pair）跨在第 32767/32768 個 UTF-16 code unit 的讀取 chunk 邊界，不可被切成兩半"
+    },
+    {
+      "id": "LOB-015",
+      "category": "LOB",
+      "oracle_type": "CLOB",
+      "doris_type": "STRING",
+      "expect": "exact",
+      "doris_value": null,
+      "oracle_value_gen": {
+        "prefix": "",
+        "unit": "a",
+        "count": 65535,
+        "suffix": "😀b"
+      },
+      "doris_value_check": {
+        "chars": 65537,
+        "utf8_bytes": 65540,
+        "md5_utf8": "7e82806c3111b4cb81692ba40cc957b8"
+      },
+      "why": "emoji（UTF-16 surrogate pair）跨在第 65535/65536 個 UTF-16 code unit 的讀取 chunk 邊界，不可被切成兩半"
+    },
+    {
+      "id": "LOB-016",
+      "category": "LOB",
+      "oracle_type": "CLOB",
+      "doris_type": "STRING",
+      "expect": "exact",
+      "doris_value": null,
+      "oracle_value_gen": {
+        "prefix": "",
+        "unit": "中",
+        "count": 10922,
+        "suffix": "文"
+      },
+      "doris_value_check": {
+        "chars": 10923,
+        "utf8_bytes": 32769,
+        "md5_utf8": "c729ea928f8beef7cfde10c61916dc3f"
+      },
+      "why": "多 byte 字元跨 32KB byte 邊界（10922*3 = 32766）"
+    },
+    {
+      "id": "LOB-017",
+      "category": "LOB",
+      "oracle_type": "CLOB",
+      "oracle_value_sql": "TO_CLOB(UTL_RAW.CAST_TO_VARCHAR2(HEXTORAW('B35CA55C')))",
+      "doris_type": "STRING",
+      "expect": "exact",
+      "doris_value": "許功",
+      "oracle_db_charset": "ZHT16MSWIN950",
+      "tool_args": {
+        "--encoding": "big5"
+      },
+      "doris_value_utf8_hex": "E8A8B1E58A9F",
+      "why": "Big5 DB 的 CLOB：內容以 --encoding big5 解碼"
+    },
+    {
+      "id": "LOB-018",
+      "category": "LOB",
+      "oracle_type": "NCLOB",
+      "oracle_value_sql": "TO_NCLOB(UNISTR('\\D83D\\DE00\\4E2D'))",
+      "doris_type": "STRING",
+      "expect": "exact",
+      "doris_value": "😀中",
+      "doris_value_utf8_hex": "F09F9880E4B8AD",
+      "why": "NCLOB emoji + 中文"
+    },
+    {
+      "id": "LOB-019",
+      "category": "LOB",
+      "oracle_type": "NCLOB",
+      "oracle_value_sql": "EMPTY_CLOB()",
+      "doris_type": "STRING",
+      "expect": "exact",
+      "doris_value": "",
+      "doris_value_utf8_hex": "",
+      "why": "EMPTY_CLOB 進 NCLOB"
+    },
+    {
+      "id": "LOB-020",
+      "category": "LOB",
+      "oracle_type": "BLOB",
+      "oracle_value_sql": "EMPTY_BLOB()",
+      "doris_type": "STRING",
+      "expect": "exact",
+      "doris_value": "",
+      "tool_args": {
+        "--col-encoding": "<COL>=hex"
+      },
+      "doris_value_utf8_hex": "",
+      "why": "EMPTY_BLOB() -> ''（不是 NULL）"
+    },
+    {
+      "id": "LOB-021",
+      "category": "LOB",
+      "oracle_type": "BLOB",
+      "oracle_value_sql": "NULL",
+      "doris_type": "STRING",
+      "expect": "null",
+      "tool_args": {
+        "--col-encoding": "<COL>=hex"
+      },
+      "why": "NULL BLOB"
+    },
+    {
+      "id": "LOB-022",
+      "category": "LOB",
+      "oracle_type": "BLOB",
+      "oracle_value_sql": "TO_BLOB(HEXTORAW('00FF0A5C7F80'))",
+      "doris_type": "STRING",
+      "expect": "exact",
+      "doris_value": "00FF0A5C7F80",
+      "tool_args": {
+        "--col-encoding": "<COL>=hex"
+      },
+      "doris_value_utf8_hex": "303046463041354337463830",
+      "why": "二進位含 00/FF/0A/5C，大寫 hex"
+    },
+    {
+      "id": "LOB-023",
+      "category": "LOB",
+      "oracle_type": "BLOB",
+      "doris_type": "STRING",
+      "expect": "exact",
+      "doris_value": null,
+      "tool_args": {
+        "--col-encoding": "<COL>=hex"
+      },
+      "oracle_value_gen": {
+        "hex_repeat": "AB",
+        "count": 524288
+      },
+      "doris_value_check": {
+        "chars": 1048576,
+        "utf8_bytes": 1048576,
+        "md5_utf8": "58b0ac0465d0c8e6c3574acb88ee4ea5"
+      },
+      "why": "512 KiB BLOB -> 1 MiB hex 字串（剛好 Doris STRING 預設上限）"
+    },
+    {
+      "id": "LOB-024",
+      "category": "LOB",
+      "oracle_type": "LONG",
+      "doris_type": "STRING",
+      "expect": "exact",
+      "doris_value": null,
+      "oracle_value_gen": {
+        "prefix": "",
+        "unit": "L",
+        "count": 40000,
+        "suffix": ""
+      },
+      "doris_value_check": {
+        "chars": 40000,
+        "utf8_bytes": 40000,
+        "md5_utf8": "ab27dea3e28b9908cff71404374bc5b8"
+      },
+      "why": "LONG 超過 32K"
+    },
+    {
+      "id": "LOB-025",
+      "category": "LOB",
+      "oracle_type": "LONG",
+      "oracle_value_sql": "NULL",
+      "doris_type": "STRING",
+      "expect": "null",
+      "why": "LONG NULL"
+    },
+    {
+      "id": "LOB-026",
+      "category": "LOB",
+      "oracle_type": "LONG RAW",
+      "oracle_value_sql": "HEXTORAW('00FF10')",
+      "doris_type": "STRING",
+      "expect": "exact",
+      "doris_value": "00FF10",
+      "tool_args": {
+        "--col-encoding": "<COL>=hex"
+      },
+      "doris_value_utf8_hex": "303046463130",
+      "why": "LONG RAW 二進位"
+    },
+    {
+      "id": "LOB-027",
+      "category": "LOB",
+      "oracle_type": "BFILE",
+      "oracle_value_sql": "NULL",
+      "doris_type": "STRING",
+      "expect": "plan_error",
+      "why": "BFILE 是外部檔案指標，不支援：必須在規劃階段報錯，不可略過欄位"
+    },
+    {
+      "id": "OTHER-001",
+      "category": "OTHER",
+      "oracle_type": "ROWID",
+      "doris_type": "VARCHAR(18)",
+      "expect": "exact_from_oracle",
+      "expected_oracle_sql": "ROWIDTOCHAR(ROWID)",
+      "why": "ROWID 18 字元 base64，大小寫敏感"
+    },
+    {
+      "id": "OTHER-002",
+      "category": "OTHER",
+      "oracle_type": "UROWID",
+      "doris_type": "VARCHAR(4000)",
+      "expect": "exact_from_oracle",
+      "expected_oracle_sql": "CAST(ROWID AS VARCHAR2(4000))",
+      "oracle_requires": "index-organized table",
+      "why": "UROWID（IOT 的邏輯 rowid，'*' 開頭）"
+    },
+    {
+      "id": "OTHER-003",
+      "category": "OTHER",
+      "oracle_type": "XMLTYPE",
+      "oracle_value_sql": "XMLTYPE('<a x=\"1\">' || UNISTR('\\4E2D') || '</a>')",
+      "doris_type": "STRING",
+      "expect": "exact",
+      "doris_value": "<a x=\"1\">中</a>",
+      "extract_sql": "XMLSERIALIZE(CONTENT c AS CLOB NO INDENT)",
+      "note": "已驗證：存在表裡的 XMLTYPE 用 XMLSERIALIZE(CONTENT c AS CLOB) 或 getClobVal() 尾端會多一個 \\n，必須加 NO INDENT",
+      "why": "XMLTYPE 序列化成文字，屬性/中文保留"
+    },
+    {
+      "id": "OTHER-004",
+      "category": "OTHER",
+      "oracle_type": "JSON",
+      "oracle_value_sql": "JSON('{\"a\":1,\"b\":[true,null,\"\\u4e2d\"]}')",
+      "doris_type": "JSON",
+      "expect": "exact",
+      "doris_value": "{\"a\":1,\"b\":[true,null,\"中\"]}",
+      "oracle_requires": "21c",
+      "why": "Oracle 21c+ 原生 JSON -> Doris JSON（比對時以 JSON 語意比較）"
+    },
+    {
+      "id": "OTHER-005",
+      "category": "OTHER",
+      "oracle_type": "BOOLEAN",
+      "oracle_value_sql": "TRUE",
+      "doris_type": "BOOLEAN",
+      "expect": "exact",
+      "doris_value": "1",
+      "oracle_requires": "23ai",
+      "why": "Oracle 23ai BOOLEAN TRUE"
+    },
+    {
+      "id": "OTHER-006",
+      "category": "OTHER",
+      "oracle_type": "BOOLEAN",
+      "oracle_value_sql": "FALSE",
+      "doris_type": "BOOLEAN",
+      "expect": "exact",
+      "doris_value": "0",
+      "oracle_requires": "23ai",
+      "why": "Oracle 23ai BOOLEAN FALSE"
+    },
+    {
+      "id": "OTHER-007",
+      "category": "OTHER",
+      "oracle_type": "SDO_GEOMETRY",
+      "doris_type": "-",
+      "expect": "plan_error",
+      "why": "SDO_GEOMETRY 不支援：規劃階段要明確報錯（列出欄位名），不可略過或輸出空字串"
+    },
+    {
+      "id": "OTHER-008",
+      "category": "OTHER",
+      "oracle_type": "user-defined OBJECT TYPE",
+      "doris_type": "-",
+      "expect": "plan_error",
+      "why": "user-defined OBJECT TYPE 不支援：規劃階段要明確報錯（列出欄位名），不可略過或輸出空字串"
+    },
+    {
+      "id": "OTHER-009",
+      "category": "OTHER",
+      "oracle_type": "VARRAY",
+      "doris_type": "-",
+      "expect": "plan_error",
+      "why": "VARRAY 不支援：規劃階段要明確報錯（列出欄位名），不可略過或輸出空字串"
+    },
+    {
+      "id": "OTHER-010",
+      "category": "OTHER",
+      "oracle_type": "NESTED TABLE",
+      "doris_type": "-",
+      "expect": "plan_error",
+      "why": "NESTED TABLE 不支援：規劃階段要明確報錯（列出欄位名），不可略過或輸出空字串"
+    },
+    {
+      "id": "OTHER-011",
+      "category": "OTHER",
+      "oracle_type": "ANYDATA",
+      "doris_type": "-",
+      "expect": "plan_error",
+      "why": "ANYDATA 不支援：規劃階段要明確報錯（列出欄位名），不可略過或輸出空字串"
+    },
+    {
+      "id": "OTHER-012",
+      "category": "OTHER",
+      "oracle_type": "VECTOR",
+      "doris_type": "-",
+      "expect": "plan_error",
+      "why": "VECTOR 不支援：規劃階段要明確報錯（列出欄位名），不可略過或輸出空字串"
+    }
+  ],
+  "reconciliation_checks": [
+    {
+      "id": "RECON-001",
+      "check": "row_count",
+      "why": "Oracle COUNT(*) = Doris COUNT(*)，且 = 工具 stdout JSON 的 rows 與 Stream Load NumberLoadedRows；NumberFilteredRows 必須 = 0"
+    },
+    {
+      "id": "RECON-002",
+      "check": "all_null_row",
+      "why": "一列所有欄位都是 NULL 必須存在於 Doris（不可被當空行丟掉）"
+    },
+    {
+      "id": "RECON-003",
+      "check": "duplicate_rows",
+      "why": "Oracle 有兩筆完全相同的列，Doris DUPLICATE KEY 表必須有兩筆；若目標是 UNIQUE/AGGREGATE KEY 表，規劃階段要警告會被合併"
+    },
+    {
+      "id": "RECON-004",
+      "check": "per_column_aggregate",
+      "why": "每個數值欄位 SUM/MIN/MAX、每個文字欄位 SUM(LENGTHB)/COUNT(NULL) 兩邊一致（Oracle LENGTHB 是 DB charset bytes，文字比較改用 CHAR 長度：Oracle LENGTH vs Doris CHAR_LENGTH）"
+    },
+    {
+      "id": "RECON-005",
+      "check": "idempotent_rerun",
+      "why": "同一個 --label 重跑，Doris 列數不變（不可重複寫入）"
+    },
+    {
+      "id": "RECON-006",
+      "check": "partial_failure_atomicity",
+      "why": "任一列 reject 時整個 load 失敗、exit code != 0，Doris 不可留下部分資料；錯誤訊息要包含欄位名稱與 ROWID 或列號"
+    },
+    {
+      "id": "RECON-007",
+      "check": "row_hash",
+      "why": "逐列比對：以主鍵 join，每欄依本檔 doris_value 規則轉成文字後做 MD5，兩邊相同"
+    }
+  ]
+}

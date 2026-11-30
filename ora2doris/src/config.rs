@@ -52,6 +52,18 @@ Target (Doris):
   --on-lob-overflow error|truncate   value larger than --lob-max-bytes (default error)
   --fetch-buffer-mb N       memory per fetch buffer set, 3 sets per worker (default 64); lowers
                             the rows per fetch for wide/LOB rows
+  --doris-fe URL            http://FE:8030: read the target schema before loading. Columns
+                            are matched by name and every column is checked for lossless
+                            conversion (plan errors stop the job before any data moves)
+                            [env DORIS_FE; default: --doris-url when it points at the FE]
+  --length-check plan|value text length vs Doris VARCHAR(n): refuse at plan time when the
+                            source type could exceed n bytes (default), or check each value
+  --tz utc|keep             TIMESTAMP WITH [LOCAL] TIME ZONE: convert to UTC (default) or
+                            write the value's own local time
+  --no-schema-check         load without --doris-fe: no plan/value checks, columns by
+                            position (not recommended; --doris-fe is required otherwise)
+  --no-atomic               let each worker commit on its own (default: two-phase commit,
+                            all workers commit together or nothing is visible)
   --output doris|null|csv:PREFIX   null = read Oracle only; csv = write PREFIX.<worker>.csv
   --block-size BYTES        HTTP chunk size (default 1048576)
 ";
@@ -89,6 +101,11 @@ pub struct Config {
     pub fetch_buffer_mb: usize,
     pub output: Output,
     pub block_size: usize,
+    pub doris_fe: Option<String>,
+    pub length_check_plan: bool,
+    pub tz_utc: bool,
+    pub atomic: bool,
+    pub no_schema_check: bool,
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -183,6 +200,11 @@ impl Config {
             fetch_buffer_mb: 64,
             output: Output::Doris,
             block_size: 1 << 20,
+            doris_fe: env("DORIS_FE"),
+            length_check_plan: true,
+            tz_utc: true,
+            atomic: true,
+            no_schema_check: false,
         };
         let mut p = lexopt::Parser::from_env();
         let e = |x: lexopt::Error| x.to_string();
@@ -265,6 +287,23 @@ impl Config {
                     }
                 }
                 "block-size" => c.block_size = num(val()?.into())?.max(4096),
+                "doris-fe" => c.doris_fe = Some(val()?.trim_end_matches('/').to_string()),
+                "length-check" => {
+                    c.length_check_plan = match val()?.as_str() {
+                        "plan" => true,
+                        "value" => false,
+                        v => return Err(format!("--length-check: {v}")),
+                    }
+                }
+                "tz" => {
+                    c.tz_utc = match val()?.as_str() {
+                        "utc" => true,
+                        "keep" => false,
+                        v => return Err(format!("--tz: {v}")),
+                    }
+                }
+                "no-atomic" => c.atomic = false,
+                "no-schema-check" => c.no_schema_check = true,
                 "help" | "h" => {
                     print!("{USAGE}");
                     std::process::exit(0);
@@ -285,6 +324,11 @@ impl Config {
             return Err("--doris-url is required (or --output null|csv:PREFIX)".into());
         }
         crate::convert::init_cp950(c.eudc_map.as_deref())?;
+        if c.doris_fe.is_none() && c.doris_url.contains(":8030/") {
+            if let Ok((base, _, _)) = crate::doris::split_load_url(&c.doris_url) {
+                c.doris_fe = Some(base);
+            }
+        }
         if c.label.is_empty() {
             let t = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap();
             c.label = format!("ora2doris_{}_{}", t.as_millis(), std::process::id());
@@ -323,13 +367,29 @@ impl Config {
     }
 
     pub fn base_sql(&self) -> String {
+        self.build_sql(&self.columns, true, false)
+    }
+
+    /// The extract query. `split`: ROWID range binds :1/:2; `rid`: also select the ROWID as a
+    /// hidden last column (only used to point at bad values in error messages).
+    pub fn build_sql(&self, select: &str, split: bool, rid: bool) -> String {
         if let Some(s) = &self.sql {
             return s.clone();
         }
-        let mut q = format!("SELECT /*+ NO_PARALLEL */ {} FROM {} t", self.columns, self.table.as_ref().unwrap());
-        q.push_str(" WHERE t.ROWID BETWEEN CHARTOROWID(:1) AND CHARTOROWID(:2)");
+        let mut q = format!("SELECT /*+ NO_PARALLEL */ {select}");
+        if rid {
+            q.push_str(&format!(", ROWIDTOCHAR(t.ROWID) {}", crate::engine::HIDDEN_RID));
+        }
+        q.push_str(&format!(" FROM {} t", self.table.as_ref().unwrap()));
+        let mut conds = Vec::new();
+        if split {
+            conds.push("t.ROWID BETWEEN CHARTOROWID(:1) AND CHARTOROWID(:2)".to_string());
+        }
         if let Some(f) = &self.filter {
-            q.push_str(&format!(" AND ({f})"));
+            conds.push(format!("({f})"));
+        }
+        if !conds.is_empty() {
+            q.push_str(&format!(" WHERE {}", conds.join(" AND ")));
         }
         q
     }

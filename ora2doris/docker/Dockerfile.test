@@ -1,0 +1,4 @@
+# Test runner: python-oracledb + Instant Client (from doris-bench) + pymysql for Doris.
+FROM doris-bench
+RUN pip install --no-cache-dir pymysql
+WORKDIR /src

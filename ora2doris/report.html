@@ -323,6 +323,47 @@ if (is_chunk) { ctx-&gt;label = ""; }   // label 被清掉</pre>
  </div>
 </section>
 
+<section class="band panel">
+ <div class="wrap">
+  <h2>資料品質：test_case.json 255 個案例 + 7 項對帳</h2>
+  <p>每個案例都各自建一張 Oracle 表和一張 Doris 表，寫入規格指定的值，跑工具，再依 exact / null / reject / plan_error / exact_from_oracle 驗證。Instant Client 23.26 和 19.19 各跑一次，結果完全相同。</p>
+  <div class="top" style="grid-template-columns:minmax(0,3fr) minmax(0,7fr);margin-top:14px">
+   <div class="readout">
+    <div class="big">260 / 262</div>
+    <div class="unit">通過（255 個案例 + 7 項對帳）</div>
+    <dl>
+     <dt>未通過</dt><dd>1（LOB-017：要 Big5 資料庫）</dd>
+     <dt>略過</dt><dd>1（TEXT-040：要 MAX_STRING_SIZE=EXTENDED）</dd>
+    </dl>
+   </div>
+   <div id="dqCats"></div>
+  </div>
+  <div class="two" style="margin-top:24px">
+   <div>
+    <h3>和規格作者對答案的結論</h3>
+    <ul>
+     <li><b>TEXT-038 改成 plan_error：</b>原本和規格自己的 n CHAR → VARCHAR(n×4) 規則矛盾。改成在搬資料前就擋，因為逐值檢查時，哪天出現一個 4-byte 字元，job 就會在半夜失敗。這也正是工具的預設。新增的 TEXT-048～050 涵蓋 <code>--length-check value</code> 模式，全部通過。</li>
+     <li><b>default_tool_args</b> 新增了 <code>--length-check plan</code>、<code>--tz utc</code>，和工具的預設一致。</li>
+     <li><b>LOB-017、TEXT-040 是測試環境的限制：</b>前者需要 Big5 資料庫（AL32UTF8 資料庫的 CLOB 存成 UTF-16），後者需要 MAX_STRING_SIZE=EXTENDED。雙方都同意答案不用改。</li>
+     <li><b>規格作者驗證時修掉的答案：</b>FLOAT-010/022（Oracle 寫入時 -0 會變成 +0）、OTHER-003（讀 XMLTYPE 要加 NO INDENT）。</li>
+     <li><b>真的資料庫也證實：</b>即使開了 strict mode，Doris 仍會把 1/3 存成 0.3333333333、把 1E-130 存成 0，不會報錯，必須由工具擋。</li>
+     <li><b>28 個非 AL32UTF8 的案例是模擬的：</b>沒有測到 Oracle 端的轉碼，建議在公司真正的資料庫上再跑一次。</li>
+    </ul>
+   </div>
+   <div>
+    <h3>測試抓出並已修好的問題</h3>
+    <div class="scroll"><table>
+     <thead><tr><th>問題</th><th>嚴重度</th></tr></thead>
+     <tbody id="dqBugs"></tbody>
+    </table></div>
+   </div>
+  </div>
+  <h3 style="margin-top:22px">預設的資料品質行為</h3>
+  <div class="cards" id="dqDefaults"></div>
+  <p class="note" style="margin-top:12px">成本：全部開啟後端到端 1.14 秒、關掉 2PC 是 1.09 秒，差距在雜訊範圍內（交錯 5 輪，checksum 全部一致）；只讀 Oracle 從 0.339 秒變 0.348 秒（隱藏 ROWID 欄位）。</p>
+ </div>
+</section>
+
 <section class="band">
  <div class="wrap">
   <h2>限制：適合抓哪些表</h2>
@@ -428,21 +469,47 @@ const principles=[
 document.getElementById("principles").innerHTML=principles.map(p=>`<div class="card"><h3>${p[0]}</h3><p>${p[1]}</p><p class="num">${p[2]}</p></div>`).join("");
 const limits=[
  ["一般表、分區表（含子分區）","✅ 直接可用","依 ROWID 範圍平行讀，需要 sys.dba_extents / dba_objects 的 SELECT 權限"],
- ["IOT、view、外部表、DB link 遠端表","⚠️ 只能單一 worker","沒有可以切的實體 ROWID 或 extent，改用 --sql \"SELECT ...\""],
+ ["IOT、空表","✅ 自動單一 worker","找不到 table extent 時自動改成不切分"],
+ ["view、外部表、DB link 遠端表","⚠️ 只能單一 worker","改用 --sql \"SELECT ...\""],
  ["沒有 dba_extents 權限","⚠️ 只能單一 worker","請 DBA 給 SELECT 權限（sql/oracle_grants.sql）或 SELECT_CATALOG_ROLE，或改用 --sql"],
  ["NUMBER、FLOAT、BINARY_FLOAT/DOUBLE、DATE、TIMESTAMP（含 TZ/LTZ）、CHAR、VARCHAR2、NCHAR、NVARCHAR2、RAW、ROWID、INTERVAL","✅ 直接可用","—"],
  ["CLOB、NCLOB、BLOB、LONG、LONG RAW","✅ 直接可用","每個值上限由 --lob-max-bytes 控制（預設 1 MB，最大 2 GB），超過預設報錯，也可以設成截斷；有換行的文字請加 --on-delimiter quote"],
- ["XMLTYPE、物件型別、VARRAY、巢狀表、SDO_GEOMETRY","⚠️ 先轉換","在 --columns 裡轉成文字，例如 XMLSERIALIZE(CONTENT c AS CLOB)、JSON 函式、SDO_UTIL.TO_WKTGEOMETRY"],
+ ["JSON、BOOLEAN、XMLTYPE","✅ --columns * 時自動轉換","JSON_SERIALIZE、1/0、XMLSERIALIZE NO INDENT；自訂 --columns 時要自己轉換"],
+ ["物件型別、VARRAY、巢狀表、SDO_GEOMETRY、ANYDATA、VECTOR","❌ 規劃階段報錯","列出欄位名稱；要搬的話在 --columns 裡轉成文字，例如 SDO_UTIL.TO_WKTGEOMETRY"],
  ["BFILE","❌ 不支援","檔案在資料庫外部，不屬於表資料"],
- ["西元前的日期","⚠️ Doris 不收","輸出會帶負號，Doris DATETIME 不接受"],
- ["TIMESTAMP WITH TIME ZONE","⚠️ 注意語意","輸出該值本身時區的當地時間，不會換成 UTC；需要 UTC 請在 --columns 裡用 SYS_EXTRACT_UTC(c)"],
+ ["西元前的日期、轉 UTC 後超出 1..9999 年","❌ reject","Doris DATETIME 存不了，整個 job 失敗，錯誤訊息指出欄位和 ROWID"],
+ ["TIMESTAMP WITH [LOCAL] TIME ZONE","✅ 轉 UTC","預設在 server 端用 SYS_EXTRACT_UTC 轉換；--tz keep 保留原值時區"],
+ ["EMPTY_CLOB() / EMPTY_BLOB()","✅ --columns * 時","輸出空字串，不是 NULL；自訂 --columns 時會變成 NULL"],
  ["抓取期間表還在被寫入","⚠️ 不是同一個快照","各 worker 的查詢時間點不同；有 row movement 的分區表可能重複或漏抓。之後可以加 AS OF SCN，讓所有 worker 看同一個快照（需要 FLASHBACK 權限，undo 也要保留得夠久）"],
  ["EUC-TW、EBCDIC 編碼","⚠️ 讓 Oracle 轉","沒有內建解碼器，改用 --client-charset AL32UTF8，由 Oracle 轉碼"],
- ["文字剛好是 \\N","⚠️ error / replace 模式","Doris 會當成 NULL；quote 模式沒有這個問題"],
+ ["文字剛好是 \\N","✅","quote 模式（建議）正確輸出成字串；其他模式下會直接報錯，不會變成 NULL"],
  ["Oracle 連線數","⚠️ 要預算","每次執行開「worker 數 + 1」條 session，非 AL32UTF8 時是 + 2；超過上限會出現 ORA-12516"],
  ["Doris 單一 load","✅ 夠大","每個 worker 一個 load；Doris 4.1.5 上限 100 GB（streaming_load_max_mb）、逾時 3 天，一般大表碰不到"],
  ["Doris 版本","✅ 2.1 以上最好","memtable_on_sink_node 和 enclose/escape 需要 2.1 以上，舊版會忽略前者"]];
 document.getElementById("limits").innerHTML=limits.map(r=>`<tr><td>${r[0]}</td><td class="ok">${r[1]}</td><td>${r[2]}</td></tr>`).join("");
+
+const dqCats=[["NUM",52,52],["TEXT",49,50],["LOB",26,27],["FLOAT",23,23],["ENC",22,22],["DATE",19,19],["TS",15,15],["TSTZ",13,13],["OTHER",12,12],["INTERVAL",9,9],["NTEXT",7,7],["RECON",7,7],["TSLTZ",3,3],["RAW",3,3]];
+document.getElementById("dqCats").innerHTML=dqCats.map(c=>`<div class="bar ${c[1]===c[2]?"me":""}" style="grid-template-columns:6.5em minmax(0,1fr) 4.6em"><span>${c[0]}</span><i style="width:${c[1]/52*100}%"></i><b>${c[1]}/${c[2]}</b></div>`).join("");
+const dqBugs=[
+ ["format thread 出錯時，HTTP thread 會把已經送出的部分 commit，Doris 留下部分資料","高"],
+ ["多個 worker 時，一個失敗、其他已經 commit 的資料留在 Doris → 改用 Doris two-phase commit，全部成功才一起 commit（RECON-006）","高"],
+ ["1/3 存進 DECIMAL(38,10) 被四捨五入、1E-130 變成 0、1E125 變成 NULL → 讀 Doris schema，逐值檢查","高"],
+ ["IC19 讀 23ai 的 JSON 欄位，輸出的是 OSON 二進位 hex → 自動包 JSON_SERIALIZE","高"],
+ ["多 byte CLOB 剛好超過上限時，OCI 沒回報截斷 → 改看實際長度","高"],
+ ["TSTZ 用的是值本身時區的當地時間；named region 出現 ORA-01805 → 在 server 端用 SYS_EXTRACT_UTC 轉 UTC","中"],
+ ["EMPTY_CLOB() 變成 NULL → 多抓一個隱藏的 NOT NULL 旗標","中"],
+ ["2PC commit 後工具立刻結束，下游還讀不到 → 等到 label 變成 VISIBLE","中"],
+ ["iso-8859-1 被當成 windows-1252（0x80 變 €）→ 加入真正的 Latin-1","中"],
+ ["IOT、空表找不到 extent 就直接失敗 → 自動改成單一 worker","低"]];
+document.getElementById("dqBugs").innerHTML=dqBugs.map(b=>`<tr><td>${b[0]}</td><td class="ok" style="color:${b[1]==="高"?"var(--red)":"inherit"}">${b[1]}</td></tr>`).join("");
+const dqDefaults=[
+ ["Doris strict mode","strict_mode: true、max_filter_ratio: 0。Doris 只要過濾掉任何一列，整個 job 就失敗。"],
+ ["Two-phase commit","所有 worker 都 precommit 成功才一起 commit，否則全部 abort；commit 後等到資料可見才結束。"],
+ ["規劃階段檢查","--doris-fe 必填。欄位依名稱對應；DATE → DATE、TIMESTAMP(6) → DATETIME(0)、VARCHAR 長度不夠、NUMBER → DOUBLE 這類會遺失資料的對應，在搬任何資料之前就擋下（exit 3）。"],
+ ["逐值檢查","DECIMAL 的 scale 和整數位數、整數範圍、文字的 UTF-8 bytes、年份 1..9999、LOB 上限、無法解碼的 bytes。任何一項不符就整個失敗（exit 1），錯誤訊息指出欄位和 ROWID。"],
+ ["時區","TIMESTAMP WITH [LOCAL] TIME ZONE 一律轉 UTC（--tz keep 可以關掉）。"],
+ ["UNIQUE / AGGREGATE 表","規劃階段會警告：相同 key 的列會被 Doris 合併。"]];
+document.getElementById("dqDefaults").innerHTML=dqDefaults.map(d=>`<div class="card"><h3>${d[0]}</h3><p>${d[1]}</p></div>`).join("");
 
 const verify=[
  "bench_wide 100 萬列：和開源 thick 版逐 byte 比對 CSV，完全相同；Doris checksum 也一致。",

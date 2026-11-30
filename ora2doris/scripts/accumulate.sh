@@ -10,7 +10,7 @@ for r in 1 2 3; do
   for b in 1048576 8388608 33554432 134217728; do
     doris "TRUNCATE TABLE bench.bench_wide FORCE"; cooldown
     docker run --rm -v "$PWD":/src --network test_doris_pipeline_pipeline ora2doris-dev bash -c \
-      "/usr/bin/time -f 'rss %M' /src/target/release/ora2doris --dsn oracle:1521/FREEPDB1 --user app --password app --table bench_wide --workers 8 --block-size $b --doris-url $URL 2>&1 | grep -E '^\{|^rss'" \
+      "/usr/bin/time -f 'rss %M' /src/target/release/ora2doris --dsn oracle:1521/FREEPDB1 --user app --password app --table bench_wide --workers 8 --block-size $b --doris-url $URL --no-schema-check 2>&1 | grep -E '^\{|^rss'" \
       | python3 -c "
 import sys, json
 d = {}; rss = 0

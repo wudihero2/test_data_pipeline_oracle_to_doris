@@ -176,6 +176,53 @@ BashOperator(
 - Oracle `UTF8`（CESU-8）的 emoji 解不出來；
 - quote 模式下含 `\` 的值沒有加引號。
 
+## 5.5 資料品質（`test_case.json`：255 個案例 + 7 項對帳）
+
+**執行方式：** `docker build -t ora2doris-test -f docker/Dockerfile.test docker`，然後執行 `docker run --rm --network test_doris_pipeline_pipeline -v "$PWD":/src ora2doris-test python /src/scripts/run_test_cases.py`。原始結果在 `results/test_case_results_ic23.json`、`results/test_case_results_ic19.json` 和 `results/test_case_run_*.log`。
+
+### 結果（Instant Client 23.26 和 19.19 完全相同）
+
+| 類別 | 通過 | 未通過 / 略過 |
+|---|---|---|
+| NUM 52、FLOAT 23、DATE 19、TS 15、TSTZ 13、TSLTZ 3、INTERVAL 9、NTEXT 7、ENC 22、RAW 3、OTHER 12 | 全部 | — |
+| TEXT 50 | 49 | TEXT-040（略過：測試資料庫沒有 MAX_STRING_SIZE=EXTENDED） |
+| LOB 27 | 26 | LOB-017（要真的 ZHT16MSWIN950 資料庫才能測） |
+| RECON 7 項對帳 | 全部 | — |
+| **合計** | **260 / 262** | 剩下兩項是測試環境的限制，雙方都同意答案不用改 |
+
+### 和規格作者對答案的結論
+
+- **TEXT-038：** 規格原本和自己訂的 `n CHAR → VARCHAR(n×4)` 規則矛盾，已改成 plan_error。理由是逐值檢查時，今天的資料放得下，哪天出現一個 4-byte 字元，job 就會在半夜失敗。這也正是工具的預設（`--length-check plan`）。
+  - 另外新增 TEXT-048～050，涵蓋 `--length-check value` 模式：10 個中文放進 VARCHAR(30) 成功；10 個 emoji（40 bytes）和 30 bytes 放進 VARCHAR(10) 都 reject。全部通過。
+- **default_tool_args** 新增了 `--length-check plan`、`--tz utc`，和工具的預設一致。
+- **LOB-017、TEXT-040：** 測試環境做不出來。前者需要 Big5 字元集的資料庫（AL32UTF8 資料庫的 CLOB 存成 UTF-16，寫入時 Big5 bytes 就轉壞了），後者需要 MAX_STRING_SIZE=EXTENDED。
+- **規格作者驗證時修掉的答案：** FLOAT-010/022（Oracle 寫入時把 -0 正規化成 +0）、OTHER-003（XMLSERIALIZE 讀表裡的 XMLTYPE 時要加 NO INDENT，否則尾端會多一個換行）。
+- **規格作者在真的資料庫上也證實：** 即使開了 strict mode，Doris 仍會把 1/3 存成 0.3333333333、把 1E-130 存成 0，不會報錯，所以這類情況必須由工具自己擋。
+- **仍要注意：** 28 個非 AL32UTF8 的案例是把原始 bytes 原樣存進 AL32UTF8 資料庫來模擬的。對工具「拿 bytes → 解碼」這條路徑是等價的，但沒有測到 Oracle 端的轉碼，建議在公司真正的資料庫上再跑一次。
+
+### 測試抓出、並已修好的工具問題
+
+| 問題 | 嚴重度 | 修法 |
+|---|---|---|
+| format thread 出錯時，HTTP thread 會把已經送出的部分 commit | **高：會留下部分資料** | 管線最後加一個結束訊號，沒收到就直接斷線，Doris 會 abort 這筆交易 |
+| 多個 worker 時，一個失敗、其他已經 commit 的資料會留在 Doris（RECON-006） | **高** | 改用 Doris two-phase commit：全部 worker 都 precommit 成功才一起 commit，否則全部 abort |
+| 1/3 存進 DECIMAL(38,10) 被四捨五入、1E-130 變成 0、1E125 變成 NULL | **高：靜默改值** | 讀 Doris schema，逐值檢查 scale 和整數位數，裝不下就 reject |
+| 2PC commit 後工具立刻結束，下游 task 可能還讀不到資料 | 中 | 等到 label 變成 VISIBLE 才結束 |
+| 舊版 client（IC19）讀 23ai 的 JSON 欄位，會被當成 BLOB 輸出 OSON 二進位 hex | **高：靜默錯誤** | `--columns *` 時查 ALL_TAB_COLUMNS，JSON 自動包 JSON_SERIALIZE；BOOLEAN 和 XMLTYPE 也自動轉換 |
+| TSTZ 用的是值本身時區的當地時間；named region 因為 client/server 時區檔版本不同，出現 ORA-01805 | 中 | 改在 server 端轉 UTC（SYS_EXTRACT_UTC），用 server 自己的時區檔；轉換後年份超出 1..9999 就 reject |
+| EMPTY_CLOB() / EMPTY_BLOB() 變成 NULL（OCI 的 LOB data interface 把空 LOB 回報成 NULL） | 中 | 每個 LOB 欄位多抓一個隱藏的 NOT NULL 旗標 |
+| 多 byte 的 CLOB 剛好超過 `--lob-max-bytes` 時，OCI 沒有回報截斷，被切斷的值變成 UTF-8 錯誤；用 replace 模式的話就會被靜默截斷 | **高** | buffer 多留餘量，改看實際長度，超過上限一律報溢位 |
+| `iso-8859-1` 被 encoding_rs 當成 windows-1252，0x80 變成 € | 中 | 加入真正的 Latin-1 解碼器；WE8ISO8859P1 也改用它 |
+| IOT、空表找不到 extent 就直接失敗 | 低 | 自動改成單一 worker |
+
+### 預設的資料品質行為
+
+- **寫進 Doris 時：** `strict_mode: true`、`max_filter_ratio: 0`、two-phase commit 一律開啟；Doris 只要過濾掉任何一列，整個 job 就失敗。
+- **`--doris-fe` 必填：** 依欄位名稱對應、在規劃階段比對型別、逐值檢查都靠它；不要的話必須明確加上 `--no-schema-check`。
+- **plan error 的 exit code 是 3，reject 是 1：** 錯誤訊息都會指出欄位名稱和 ROWID（或列號加 ROWID 範圍）。
+- **目標是 UNIQUE / AGGREGATE KEY 表時會發出警告**：Doris 會合併相同 key 的列。
+- **成本：** 全部開啟後端到端 1.14 秒、關掉 2PC 是 1.09 秒，差距在雜訊範圍內；只讀 Oracle 從 0.339 秒變 0.348 秒（隱藏 ROWID 欄位）。
+
 ## 6. 效能
 
 測試環境：同一台 8 核 colima VM 上跑 Oracle 23ai Free、Doris 4.1.5 和程式本身（CPU 共用），8 個 worker。
@@ -343,14 +390,17 @@ scripts/bench.sh 3 8                                                # 4 種實�
 | 情況 | 狀態 | 說明 / 做法 |
 |---|---|---|
 | 一般表、分區表（含子分區） | ✅ | 依 ROWID 範圍平行讀，需要 dba_extents / dba_objects 的 SELECT 權限 |
-| IOT、view、外部表、DB link 遠端表 | ⚠️ 只能單一 worker | 沒有可以切的實體 ROWID / extent，改用 `--sql` |
+| IOT、空表 | ✅ 自動單一 worker | 找不到 table extent 時自動改成不切分 |
+| view、外部表、DB link 遠端表 | ⚠️ 只能單一 worker | 改用 `--sql` |
 | 沒有 dba_extents 權限 | ⚠️ 只能單一 worker | 請 DBA 給權限（`../sql/oracle_grants.sql`）或改用 `--sql` |
 | NUMBER、FLOAT、BINARY_*、DATE、TIMESTAMP（含 TZ/LTZ）、CHAR/VARCHAR2、NCHAR/NVARCHAR2、RAW、ROWID、INTERVAL | ✅ | — |
 | CLOB、NCLOB、BLOB、LONG、LONG RAW | ✅ | 每個值上限由 `--lob-max-bytes` 控制（預設 1 MB，最大 2 GB）；有換行的文字請加 `--on-delimiter quote` |
 | XMLTYPE、物件型別、VARRAY、巢狀表、SDO_GEOMETRY | ⚠️ 先轉換 | 在 `--columns` 裡轉成文字（XMLSERIALIZE、JSON 函式、SDO_UTIL.TO_WKTGEOMETRY） |
 | BFILE | ❌ | 不支援 |
-| 西元前的日期 | ⚠️ | Doris DATETIME 不接受 |
-| TIMESTAMP WITH TIME ZONE | ⚠️ | 輸出該值本身時區的當地時間；需要 UTC 請用 `SYS_EXTRACT_UTC(c)` |
+| 西元前的日期、轉 UTC 後超出 1..9999 年 | ❌ reject | Doris DATETIME 存不了，整個 job 失敗，錯誤訊息指出欄位和 ROWID |
+| TIMESTAMP WITH [LOCAL] TIME ZONE | ✅ | 預設轉 UTC（`--columns *` 時在 server 端用 SYS_EXTRACT_UTC）；`--tz keep` 則保留原值時區的當地時間 |
+| JSON、BOOLEAN、XMLTYPE | ✅（`--columns *` 時） | 自動轉換成 JSON_SERIALIZE、1/0、XMLSERIALIZE NO INDENT；自訂 `--columns` 時要自己轉換 |
+| EMPTY_CLOB() / EMPTY_BLOB() | ✅（`--columns *` 時） | 輸出空字串，不是 NULL；自訂 `--columns` 時會變成 NULL |
 | **抓取期間表還在被寫入** | ⚠️ | 各 worker 的查詢時間點不同，不是同一個快照；有 row movement 的分區表可能重複或漏抓。之後可以加 `AS OF SCN`（需要 FLASHBACK 權限和足夠的 undo） |
 | EUC-TW、EBCDIC 編碼 | ⚠️ | 用 `--client-charset AL32UTF8` 讓 Oracle 轉碼 |
 | 文字剛好是 `\N` | ⚠️ | error / replace 模式下 Doris 會當成 NULL；quote 模式沒問題 |

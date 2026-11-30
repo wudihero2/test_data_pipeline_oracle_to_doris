@@ -26,11 +26,79 @@ pub enum Begin {
     Ready(Session),
     /// This label was already committed (e.g. an Airflow retry): nothing to do.
     AlreadyLoaded(Value),
+    /// A previous run precommitted this label (2PC) but never committed/aborted it.
+    Precommitted(Value),
 }
 
 pub struct Session {
     sock: TcpStream,
     pub url: String,
+}
+
+/// Small HTTP/1.1 request with a Content-Length body (FE query API, 2PC commit/abort).
+pub fn request(method: &str, url: &str, user: &str, password: &str, headers: &[(&str, String)], body: &[u8]) -> Result<(u16, Vec<u8>), BoxError> {
+    let mut url = url.to_string();
+    for _ in 0..4 {
+        let rest = url.strip_prefix("http://").ok_or("Doris URL must start with http://")?;
+        let (hostport, path) = rest.split_at(rest.find('/').unwrap_or(rest.len()));
+        let hostport = hostport.rsplit_once('@').map_or(hostport, |(_, h)| h);
+        let sock = TcpStream::connect(hostport)?;
+        sock.set_read_timeout(Some(Duration::from_secs(300)))?;
+        let mut head = format!(
+            "{method} {path} HTTP/1.1\r\nHost: {hostport}\r\nAuthorization: Basic {}\r\nContent-Length: {}\r\nConnection: close\r\n",
+            base64(format!("{user}:{password}").as_bytes()),
+            body.len()
+        );
+        for (k, v) in headers {
+            head.push_str(&format!("{k}: {v}\r\n"));
+        }
+        head.push_str("\r\n");
+        (&sock).write_all(head.as_bytes())?;
+        (&sock).write_all(body)?;
+        let r = read_response(&sock)?;
+        if matches!(r.status, 301 | 302 | 307 | 308) {
+            if let Some(loc) = r.location {
+                url = loc;
+                continue;
+            }
+        }
+        return Ok((r.status, r.body));
+    }
+    Err("too many redirects".into())
+}
+
+/// `{scheme}://{host}/api/{db}/{table}/_stream_load` -> (base, db, table)
+pub fn split_load_url(url: &str) -> Result<(String, String, String), BoxError> {
+    let rest = url.strip_prefix("http://").ok_or("Doris URL must start with http://")?;
+    let (hostport, path) = rest.split_at(rest.find('/').unwrap_or(rest.len()));
+    let hostport = hostport.rsplit_once('@').map_or(hostport, |(_, h)| h);
+    let parts: Vec<&str> = path.trim_matches('/').split('/').collect();
+    match parts.as_slice() {
+        ["api", db, table, "_stream_load"] => Ok((format!("http://{hostport}"), db.to_string(), table.to_string())),
+        _ => Err(format!("cannot parse db/table from Doris URL {url} (expected /api/DB/TABLE/_stream_load)").into()),
+    }
+}
+
+/// Two-phase commit: commit or abort a precommitted transaction (by txn id or by label).
+pub fn txn_2pc(t: &Target, base: &str, db: &str, id: Txn, op: &str) -> Result<(), BoxError> {
+    let key = match &id {
+        Txn::Id(i) => ("txn_id", i.to_string()),
+        Txn::Label(l) => ("label", l.clone()),
+    };
+    let (status, body) = request("PUT", &format!("{base}/api/{db}/_stream_load_2pc"), &t.user, &t.password, &[key, ("txn_operation", op.to_string())], b"")?;
+    let v: Value = serde_json::from_slice(&body).unwrap_or(Value::Null);
+    let st = v["status"].as_str().or(v["Status"].as_str()).unwrap_or("");
+    if status == 200 && st.eq_ignore_ascii_case("success") {
+        Ok(())
+    } else {
+        Err(format!("2PC {op} {id:?} failed: HTTP {status} {}", String::from_utf8_lossy(&body)).into())
+    }
+}
+
+#[derive(Debug, Clone)]
+pub enum Txn {
+    Id(i64),
+    Label(String),
 }
 
 fn base64(s: &[u8]) -> String {
@@ -130,6 +198,12 @@ pub fn begin(t: &Target) -> Result<Begin, BoxError> {
         if !t.headers.iter().any(|(k, _)| k.eq_ignore_ascii_case("group_commit")) {
             head.push_str("group_commit: off_mode\r\n");
         }
+        // Data quality: a value Doris cannot convert fails the load instead of becoming NULL.
+        for (k, v) in [("strict_mode", "true"), ("max_filter_ratio", "0")] {
+            if !t.headers.iter().any(|(h, _)| h.eq_ignore_ascii_case(k)) {
+                head.push_str(&format!("{k}: {v}\r\n"));
+            }
+        }
         // Build memtables on the receiving BE instead of shipping rows to the tablet BEs:
         // -26% load time, -30% BE CPU in our tests (Doris 2.1+, ignored by older versions).
         if !t.headers.iter().any(|(k, _)| k.eq_ignore_ascii_case("memtable_on_sink_node")) {
@@ -158,8 +232,11 @@ pub fn begin(t: &Target) -> Result<Begin, BoxError> {
             Ok((status, _, clen, chunked)) => {
                 let body = read_body(&mut r, clen, chunked)?;
                 let v: Value = serde_json::from_slice(&body).map_err(|_| format!("HTTP {status}: {}", String::from_utf8_lossy(&body)))?;
-                if v["Status"] == "Label Already Exists" && v["ExistingJobStatus"] == "FINISHED" {
+                if v["Status"] == "Label Already Exists" && matches!(v["ExistingJobStatus"].as_str(), Some("FINISHED" | "VISIBLE")) {
                     return Ok(Begin::AlreadyLoaded(v));
+                }
+                if v["Status"] == "Label Already Exists" && v["ExistingJobStatus"] == "PRECOMMITTED" {
+                    return Ok(Begin::Precommitted(v));
                 }
                 return Err(format!("stream load rejected: {v}").into());
             }
@@ -204,6 +281,30 @@ impl Session {
         if v["Status"] != "Success" && v["Status"] != "Publish Timeout" {
             return Err(format!("stream load failed: {v}").into());
         }
+        if v["NumberFilteredRows"].as_u64().unwrap_or(0) > 0 {
+            return Err(format!("Doris filtered {} row(s): {v}", v["NumberFilteredRows"]).into());
+        }
         Ok(v)
     }
+}
+
+/// After a 2PC commit the data becomes visible only once Doris has published the version.
+/// Wait for that, so whatever runs after this tool (the next Airflow task) sees the rows.
+pub fn wait_visible(fe: &str, user: &str, password: &str, db: &str, labels: &[String], timeout: Duration) -> Result<(), BoxError> {
+    let start = std::time::Instant::now();
+    for label in labels {
+        loop {
+            let (_, body) = request("GET", &format!("{fe}/api/{db}/get_load_state?label={label}"), user, password, &[], b"")?;
+            let v: Value = serde_json::from_slice(&body).unwrap_or(Value::Null);
+            match v["data"].as_str() {
+                Some("VISIBLE") => break,
+                Some("ABORTED") => return Err(format!("load {label} was aborted by Doris after commit").into()),
+                _ if start.elapsed() > timeout => {
+                    return Err(format!("load {label} committed but not visible after {}s (state {})", timeout.as_secs(), v["data"]).into())
+                }
+                _ => std::thread::sleep(Duration::from_millis(50)),
+            }
+        }
+    }
+    Ok(())
 }
