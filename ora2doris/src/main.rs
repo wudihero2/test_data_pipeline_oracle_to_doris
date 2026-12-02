@@ -220,7 +220,7 @@ fn run(cfg: &Config) -> Result<(), BoxError> {
     let mut committed = None;
     let txns: Vec<i64> = ok.iter().filter_map(|s| s.txn).collect();
     if cfg.atomic && cfg.output == Output::Doris && !txns.is_empty() {
-        let t = engine::doris_target(cfg, Vec::new());
+        let t = engine::doris_target(cfg, 0, Vec::new());
         let (_, db, _) = doris::split_load_url(&cfg.doris_url)?;
         let base = doris::split_load_url(&cfg.doris_url)?.0;
         if failed.is_empty() {

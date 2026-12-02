@@ -36,7 +36,8 @@ Text / encodings:
                             PUA U+E000.. so the original code stays recoverable)
 
 Target (Doris):
-  --doris-url URL           http://BE:8040/api/DB/TABLE/_stream_load (FE:8030 is followed)
+  --doris-url URL[,URL..]   http://BE:8040/api/DB/TABLE/_stream_load (FE:8030 is followed);
+                            several BEs: comma list or repeat the flag, worker w uses URL w % n
                             [env DORIS_URL]
   --doris-user U            (default root)  [env DORIS_USER]
   --doris-password P        [env DORIS_PASSWORD]
@@ -66,6 +67,8 @@ Target (Doris):
                             all workers commit together or nothing is visible)
   --output doris|null|csv:PREFIX   null = read Oracle only; csv = write PREFIX.<worker>.csv
   --block-size BYTES        HTTP chunk size (default 1048576)
+  --compress none|lz4|zstd  compress the stream-load body (compress_type header); for slow
+                            links between this host and Doris (default none)
 ";
 
 #[derive(Clone)]
@@ -87,7 +90,10 @@ pub struct Config {
     pub col_encoding: Vec<(String, String)>,
     pub on_invalid: OnInvalid,
     pub eudc_map: Option<String>,
+    /// first of `doris_urls` (db/table, FE detection, 2PC)
     pub doris_url: String,
+    /// every stream-load URL; worker w loads through doris_urls[w % n] (several BEs)
+    pub doris_urls: Vec<String>,
     pub doris_user: String,
     pub doris_password: String,
     pub label: String,
@@ -101,11 +107,21 @@ pub struct Config {
     pub fetch_buffer_mb: usize,
     pub output: Output,
     pub block_size: usize,
+    pub compress: Compress,
     pub doris_fe: Option<String>,
     pub length_check_plan: bool,
     pub tz_utc: bool,
     pub atomic: bool,
     pub no_schema_check: bool,
+}
+
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Compress {
+    None,
+    /// LZ4 frame format (Doris compress_type LZ4FRAME)
+    Lz4,
+    /// zstd level 1 (Doris compress_type zstd)
+    Zstd,
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -187,6 +203,7 @@ impl Config {
             on_invalid: OnInvalid::Replace,
             eudc_map: None,
             doris_url: env("DORIS_URL").unwrap_or_default(),
+            doris_urls: Vec::new(),
             doris_user: env("DORIS_USER").unwrap_or_else(|| "root".into()),
             doris_password: env("DORIS_PASSWORD").unwrap_or_default(),
             label: String::new(),
@@ -200,6 +217,7 @@ impl Config {
             fetch_buffer_mb: 64,
             output: Output::Doris,
             block_size: 1 << 20,
+            compress: Compress::None,
             doris_fe: env("DORIS_FE"),
             length_check_plan: true,
             tz_utc: true,
@@ -247,7 +265,7 @@ impl Config {
                     }
                 }
                 "eudc-map" => c.eudc_map = Some(val()?),
-                "doris-url" => c.doris_url = val()?,
+                "doris-url" => c.doris_urls.extend(val()?.split(',').map(|u| u.trim().to_string()).filter(|u| !u.is_empty())),
                 "doris-user" => c.doris_user = val()?,
                 "doris-password" => c.doris_password = val()?,
                 "label" => c.label = val()?,
@@ -287,6 +305,14 @@ impl Config {
                     }
                 }
                 "block-size" => c.block_size = num(val()?.into())?.max(4096),
+                "compress" => {
+                    c.compress = match val()?.as_str() {
+                        "none" => Compress::None,
+                        "lz4" => Compress::Lz4,
+                        "zstd" => Compress::Zstd,
+                        x => return Err(format!("--compress {x}: expected none, lz4 or zstd").into()),
+                    }
+                }
                 "doris-fe" => c.doris_fe = Some(val()?.trim_end_matches('/').to_string()),
                 "length-check" => {
                     c.length_check_plan = match val()?.as_str() {
@@ -319,6 +345,20 @@ impl Config {
         }
         if c.sql.is_some() {
             c.workers = 1;
+        }
+        if c.doris_urls.is_empty() && !c.doris_url.is_empty() {
+            c.doris_urls = c.doris_url.split(',').map(|u| u.trim().to_string()).filter(|u| !u.is_empty()).collect();
+        }
+        c.doris_url = c.doris_urls.first().cloned().unwrap_or_default();
+        // every URL must name the same database and table
+        if c.doris_urls.len() > 1 {
+            let first = crate::doris::split_load_url(&c.doris_url).map_err(|e| e.to_string())?;
+            for u in &c.doris_urls[1..] {
+                let o = crate::doris::split_load_url(u).map_err(|e| e.to_string())?;
+                if (&o.1, &o.2) != (&first.1, &first.2) {
+                    return Err(format!("--doris-url {u}: every URL must load {}.{}", first.1, first.2).into());
+                }
+            }
         }
         if c.output == Output::Doris && c.doris_url.is_empty() {
             return Err("--doris-url is required (or --output null|csv:PREFIX)".into());
@@ -396,10 +436,16 @@ impl Config {
 
     /// Extra CSV headers implied by our own options.
     pub fn doris_csv_headers(&self) -> Vec<(String, String)> {
-        match self.on_delimiter {
+        let mut h: Vec<(String, String)> = match self.on_delimiter {
             OnDelimiter::Quote => vec![("enclose".into(), "\"".into()), ("escape".into(), "\\".into())],
             _ => Vec::new(),
+        };
+        match self.compress {
+            Compress::None => {}
+            Compress::Lz4 => h.push(("compress_type".into(), "LZ4FRAME".into())),
+            Compress::Zstd => h.push(("compress_type".into(), "zstd".into())),
         }
+        h
     }
 
     /// Decoder for bytes in an Oracle client charset (e.g. --nchar-charset).

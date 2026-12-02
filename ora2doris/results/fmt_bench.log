@@ -1,0 +1,8 @@
+# examples/fmt_bench.rs on target/cmp/wide8.0.csv (133,195 rows of bench_wide), aarch64 (colima VM, Apple silicon), best of 9
+# Three NUMBER variants were tried; none beat the scalar LUT code, so the scalar one stays.
+NUMBER scalar LUT (kept)              7.34 ns/value  0.93 GB/s
+NUMBER 20-lane vectorized             12.72 ns/value  0.54 GB/s   (+70%: fixed 20 lanes vs 3-5 real pairs)
+NUMBER 8-lane + 16B copies            7.78 ns/value  0.88 GB/s   (+6%)
+NUMBER 8-lane + fixed 48B append      7.17 ns/value  0.95 GB/s   (-1%, noise; not worth the unsafe code)
+text is_ascii+memchr2 (before)         7.23 ns/value  4.20 GB/s
+text one SIMD pass (after, SSE2/NEON)  3.74 ns/value  8.10 GB/s   (-48%)

@@ -1,0 +1,40 @@
+# Two more Doris BEs for the multi-BE test (ora2doris report2):
+#   docker compose -f docker-compose.yml -f docker-compose.multi-be.yml up -d pipe-be2 pipe-be3
+# They run in the same VM as everything else; the test limits every BE to 2 CPUs
+# (docker update --cpus 2) so that each one stands in for a separate 2-core machine.
+services:
+  pipe-be2:
+    image: apache/doris:be-4.1.5
+    container_name: pipe-be2
+    hostname: pipe-be2
+    environment:
+      FE_SERVERS: fe1:172.30.80.2:9010
+      BE_ADDR: 172.30.80.4:9050
+    ulimits:
+      nofile: { soft: 655350, hard: 655350 }
+    volumes:
+      - pipe-be2-storage:/opt/apache-doris/be/storage
+      - ./doris-conf/be-small.conf:/opt/apache-doris/be/conf/be.conf   # mem_limit = 4G, no JVM
+    depends_on: [doris-fe]
+    networks:
+      pipeline:
+        ipv4_address: 172.30.80.4
+  pipe-be3:
+    image: apache/doris:be-4.1.5
+    container_name: pipe-be3
+    hostname: pipe-be3
+    environment:
+      FE_SERVERS: fe1:172.30.80.2:9010
+      BE_ADDR: 172.30.80.5:9050
+    ulimits:
+      nofile: { soft: 655350, hard: 655350 }
+    volumes:
+      - pipe-be3-storage:/opt/apache-doris/be/storage
+      - ./doris-conf/be-small.conf:/opt/apache-doris/be/conf/be.conf
+    depends_on: [doris-fe]
+    networks:
+      pipeline:
+        ipv4_address: 172.30.80.5
+volumes:
+  pipe-be2-storage:
+  pipe-be3-storage:

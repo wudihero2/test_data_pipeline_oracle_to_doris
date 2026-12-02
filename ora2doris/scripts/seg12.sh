@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Segments 1+2 (Oracle -> OCI -> CSV, no Doris): interleaved rounds, median wall + CPU.
-# usage: scripts/seg12.sh ROUNDS 'name|extra args' ...
+# usage: scripts/seg12.sh ROUNDS 'name|extra args' ...   (args starting with '@old ' run target/ora2doris-old)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 R=$1; shift
@@ -10,7 +10,9 @@ O='--dsn oracle:1521/FREEPDB1 --user app --password app --table bench_wide --wor
 : > /tmp/r.txt
 for r in \$(seq 1 $R); do
   while IFS='|' read -r name args; do
-    out=\$( { /usr/bin/time -f 'cpu %U %S' /src/target/release/ora2doris \$O \$args 2>&1; } | grep -E '^\{|^cpu|error|ORA-')
+    bin=/src/target/release/ora2doris
+    case \$args in @old*) bin=/src/target/ora2doris-old; args=\${args#@old };; esac
+    out=\$( { /usr/bin/time -f 'cpu %U %S' \$bin \$O \$args 2>&1; } | grep -E '^\{|^cpu|error|ORA-')
     echo \"\$name|\$out\" | tr '\n' ' ' >> /tmp/r.txt; echo >> /tmp/r.txt
     sleep 2   # let Oracle reap the previous run's server processes (ORA-12516 otherwise)
   done < /src/target/cmp/seg12.variants

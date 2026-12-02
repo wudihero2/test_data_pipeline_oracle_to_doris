@@ -48,6 +48,8 @@ ora2doris \
 - `--table`：用 ROWID 範圍切成多段並行讀取，需要讀 `sys.dba_extents` / `dba_objects` 的權限（見 `../sql/oracle_grants.sql`），分區表也支援。
 - `--sql "SELECT ..."`：任意查詢，但只用一個 worker。
 - `--columns "a, b, TO_CHAR(c) c"` / `--where "..."`：限定欄位和條件。
+- `--doris-url URL1,URL2,...`：Doris 有多台 BE 時填多個（逗號分隔或重複指定），第 w 個 worker 送到第 `w % N` 台；所有 URL 必須是同一個 db.table。worker 數最好是 BE 台數的倍數。
+- `--compress lz4|zstd`：壓縮送給 Doris 的資料（Stream Load 的 `compress_type`）。只有在這台機器到 Doris 之間的網路比較慢時才開（例如 1 GbE、跨機房）；網路夠快時反而更慢，見 `report2.html`。
 - `--output null`：只讀 Oracle、不寫 Doris，用來量 Oracle 端的上限。`--output csv:/tmp/x` 會寫成檔案。
 - 結束時 stdout 會印出一行 JSON 統計，診斷訊息走 stderr。結束碼：0 成功、1 有 worker 失敗、2 參數錯誤。
 - 完整參數請看 `ora2doris --help`，可用的編碼請看 `ora2doris --list-encodings`。
@@ -147,6 +149,7 @@ BashOperator(
 | Buffer 重複使用 + 雙緩衝 | 每個 worker 有 3 組 buffer set 輪流用，每次 fetch 前用 `OCIDefineByPos` 換成另一組 | 穩定運作時完全不配置記憶體；OCI 填 B 組的同時，format thread 在處理 A 組 |
 | Schema 預先編譯 | 開始前 describe 一次，就決定好每欄的取法、寫法和解碼器 | 迴圈裡每個值只剩一個小 enum 的 match |
 | 用 Oracle 內部格式取值 | NUMBER 用 `SQLT_NUM`（base-100 bytes），DATE 用 `SQLT_DAT`（7 bytes），由我們自己轉成文字 | 精確、不經過 float、不受 NLS 影響 |
+| 文字一次 SIMD 掃描 | 每個文字值用 16-byte SIMD（x86_64 SSE2、aarch64 NEON，都是基本指令集）一次檢查「是不是全 ASCII」和「有沒有分隔符號／換行／引號」，乾淨的值直接一次 memcpy | 文字轉換時間 −48%（microbenchmark），真實 pipeline 文字欄的轉換 CPU −32% |
 | 文字不轉碼、不配置記憶體 | 拿原始 bytes：ASCII 直接 memcpy；非 ASCII 查表（cp950）或用 encoding_rs，**直接解碼寫進 CSV buffer** | 中間沒有 String 和暫存的 Vec |
 | LOB 一起 array fetch | `SQLT_LVC` / `SQLT_LVB` | 沒有 locator 也沒有額外的 round trip |
 | ROWID 範圍切分 | 從 `dba_extents` 算出 ROWID 區間，依 block 數平均分給 worker | 每個 session 只掃自己的 extent。用 `id BETWEEN` 切的話，每個 worker 都要掃一次全表 |
@@ -249,6 +252,18 @@ BashOperator(
 | ④ Doris 寫入 | 不經過 Oracle，直接灌現成檔案，同時量 BE CPU，`scripts/seg4_doris*.sh` | memtable_on_sink_node、表壓縮 LZ4/ZSTD、bucket 4/8/16、BE flush 並行度、**Arrow 格式** | **`memtable_on_sink_node: true`：Doris 時間 −26%（1.00 → 0.74 s）、BE CPU −30%**。表改 LZ4 −12%，但和 sink node 疊加沒有再變快。Arrow 反而更慢（1.1–1.4 s），因為 Doris 讀 Arrow 花的 CPU 比讀 CSV 還多 | header 預設帶 `memtable_on_sink_node: true` |
 | 整體 | 優化前和優化後交錯跑 5 輪，每輪都驗 checksum，`scripts/e2e_before_after.sh` | — | **1.35 s → 1.09 s（−19%）**，74 萬 → 91 萬列/s | — |
 
+### 第二輪：SIMD 與 Doris 表設計（詳見 `report2.html`）
+
+| 項目 | 結果 | 採用 |
+|---|---|---|
+| 文字 SIMD 一次掃描（`src/simd.rs`） | microbenchmark 7.2 → 3.7 ns/值（−48%）；真實 pipeline 文字欄轉換 CPU 0.22 → 0.15 core·s、全部欄位 0.60 → 0.51 | 採用 |
+| NUMBER 向量化（試了 3 種） | 20 lane +70%、8 lane +6%、8 lane + 固定長度寫入 −1%（雜訊）。原本的查表版已經在 7 ns/值 | 不採用，保留純量版 |
+| Doris 表：不設排序鍵 + LZ4 | 只灌 Doris：BE CPU −40%；端到端牆鐘 −1%、BE CPU −9% | 建議（建表時決定） |
+| Doris 表：RANDOM 分桶 + 不設排序鍵 + `load_to_single_tablet` | 只灌 Doris：−33%；端到端 BE CPU −14% | 建議（沒有點查需求的表） |
+| 多台 BE 輪流送（`--doris-url` 填多個） | 每台 BE 限 2 核模擬獨立機器：1 台 4.20 s → 3 台輪流送 2.30 s（−45%），也比 1 台 6 核（2.95 s）快；只加 BE 但全送 BE1 只快 20%，因為接收端的 BE 做最多事 | 新增參數 |
+| `--compress lz4/zstd` | 本機網路下端到端反而 +19% / +12%；壓縮率 3–6 倍，只在網路是瓶頸時划算 | 新增參數，預設關閉 |
+| 端到端舊版 vs 新版 | 0.997 → 0.969 s（−3%，在雜訊範圍內）；瓶頸仍是 Doris 和同台機器的 CPU 共用 | — |
+
 ### 各段和開源版的差異（同樣設定，`scripts/seg_vs_ref.sh`、`results/seg_vs_ref.log`、`results/oracle_server_cpu*.raw`）
 
 | 段 | 指標 | ora2doris | 開源 thick | 倍數 | 差異來源 |
@@ -349,7 +364,7 @@ BashOperator(
   - **帶 `off_mode`：** 直接 return，label 保留，也不會走 group commit。
   - 你們其他用 chunked 方式做 Stream Load 的程式，也請加上這個 header。
 - **`memtable_on_sink_node: true`（預設帶上）**：讓接收資料的 BE 直接組 memtable，省掉一次內部資料搬移。實測 Doris 時間少 26%、BE CPU 少 30%。Doris 2.1 以上才支援，舊版會忽略這個 header；要關掉可以用 `--header memtable_on_sink_node:false`。
-- **建表建議**：`"compression" = "LZ4"` 比預設值少 12% 寫入時間，代價是儲存空間稍大，看你們的取捨。也試過 Arrow 格式，比 CSV 慢，所以不採用。
+- **建表建議**：`"compression" = "LZ4"` 比預設值少 12% 寫入時間，代價是儲存空間稍大，看你們的取捨。只當資料落地用、沒有依 key 範圍查詢需求的 ODS 表，可以再加 `"enable_duplicate_without_keys_by_default" = "true"`（不排序），或 `DISTRIBUTED BY RANDOM` 加 header `load_to_single_tablet:true`，BE CPU 可再少 9–14%（見 `report2.html`）。也試過 Arrow 格式，比 CSV 慢，所以不採用。
 - **Oracle 連線數**：每次執行會開「worker 數 + 1」條 session，非 AL32UTF8 的情況是「+ 2」。DBA 設的 sessions/processes 上限要算進去。如果超過上限，或連續快速執行，會出現 `ORA-12516`。
 - **`--doris-url` 可以填 FE（8030）：** 程式會跟著 307 跳到 BE。但直接填 BE 的 8040 少一次轉跳。
 - **超過 Doris 型別範圍的值：** 在非 strict mode 下 Doris 會存成 NULL。需要的話加 `--header strict_mode:true`，讓載入直接失敗。

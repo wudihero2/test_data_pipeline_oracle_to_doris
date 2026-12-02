@@ -18,10 +18,11 @@
 use std::sync::mpsc::{Receiver, SyncSender, sync_channel};
 use std::time::Instant;
 
-use crate::config::{Config, OnDelimiter, Output, escape_for_doris};
+use crate::config::{Compress, Config, OnDelimiter, Output, escape_for_doris};
 use crate::convert::{self, TextCodec};
 use crate::doris::{self, BoxError};
 use crate::oci::{self, ColumnDesc, Conn, DateTimes, Env, Ptr};
+use crate::simd;
 use crate::target::Check;
 
 /// Name of the hidden ROWID column appended for error messages.
@@ -29,7 +30,7 @@ pub const HIDDEN_RID: &str = "ORA2DORIS_RID";
 /// Prefix of hidden "LOB column i is not NULL" flags (empty LOB vs NULL).
 pub const HIDDEN_NN: &str = "ORA2DORIS_NN";
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Kind {
     Num,
     BFloat,
@@ -234,7 +235,7 @@ impl BufSet {
         for p in plan {
             let dts = if p.dt_desc != 0 { Some(DateTimes::new(env, p.dt_desc, n)?) } else { None };
             cols.push(ColBuf {
-                data: if dts.is_some() { Vec::new() } else { vec![0u8; p.width * n] },
+                data: if dts.is_some() { Vec::new() } else { vec![0u8; p.width * n + crate::simd::PAD] },
                 ind: vec![0; n],
                 len: vec![0; n],
                 dts,
@@ -304,8 +305,9 @@ fn stream_headers(job: &Job, w: usize) -> Vec<(String, String)> {
     headers
 }
 
-pub fn doris_target(cfg: &Config, headers: Vec<(String, String)>) -> doris::Target {
-    doris::Target { url: cfg.doris_url.clone(), user: cfg.doris_user.clone(), password: cfg.doris_password.clone(), headers }
+/// Worker w's stream-load target: the --doris-url list is used round-robin (one BE per worker).
+pub fn doris_target(cfg: &Config, w: usize, headers: Vec<(String, String)>) -> doris::Target {
+    doris::Target { url: cfg.doris_urls[w % cfg.doris_urls.len()].clone(), user: cfg.doris_user.clone(), password: cfg.doris_password.clone(), headers }
 }
 
 /// One worker: its ROWID ranges -> one stream load labelled `{label}_{w}`.
@@ -317,11 +319,11 @@ pub fn run_worker(job: &Job, w: usize, ranges: &[(String, String)]) -> Result<Wo
     // Doris first: if this label is already loaded (a retry), skip without reading Oracle.
     let session = match &cfg.output {
         Output::Doris => {
-            let target = doris_target(cfg, stream_headers(job, w));
+            let target = doris_target(cfg, w, stream_headers(job, w));
             let mut begin = doris::begin(&target)?;
             if let doris::Begin::Precommitted(_) = begin {
                 // an earlier run died between precommit and commit: abort it and load again
-                let (base, db, _) = doris::split_load_url(&cfg.doris_url)?;
+                let (base, db, _) = doris::split_load_url(&target.url)?;
                 let label = format!("{}_{w}", cfg.label);
                 eprintln!("worker {w}: label {label} was left precommitted by an earlier run; aborting it and reloading");
                 doris::txn_2pc(&target, &base, &db, doris::Txn::Label(label), "abort")?;
@@ -357,7 +359,7 @@ pub fn run_worker(job: &Job, w: usize, ranges: &[(String, String)]) -> Result<Wo
 
     std::thread::scope(|sc| -> Result<(), BoxError> {
         let output = cfg.output.clone();
-        let http = sc.spawn(move || sink_loop(output, session, w, blk_rx, rec_tx));
+        let http = sc.spawn(move || sink_loop(output, cfg.compress, session, w, blk_rx, rec_tx));
         // only the format thread returns sets, so if it dies the fetch thread's recv fails
         let fmt = sc.spawn(move || format_loop(job, w, ranges, full_rx, free_tx, blk_tx, rec_rx));
         let fetched = fetch_loop(job, &conn, ranges, free_rx, full_tx);
@@ -496,6 +498,9 @@ fn format_loop(
         .map(|c| job.plan.iter().position(|p| p.name == format!("{HIDDEN_NN}{c}")))
         .collect();
 
+    // one SIMD pass per text value finds non-ASCII bytes and every byte that needs handling
+    let needles: simd::Needles = if cfg.on_delimiter == OnDelimiter::Quote { [s0, n0, b'"', b'\\'] } else { [s0, n0, s0, s0] };
+    let fast: Vec<bool> = job.plan.iter().map(|p| p.kind == Kind::Text && !p.lvc && p.codec.ascii_transparent()).collect();
     let fetch_only = cfg.output == Output::FetchOnly;
     for (set, n, ri) in full_rx {
         if fetch_only {
@@ -543,6 +548,16 @@ fn format_loop(
                     }
                     Kind::Text => {
                         let off = r * p.width;
+                        let len = cb.len[r] as usize;
+                        if fast[c] && simd::clean(&cb.data[off..], len, needles) {
+                            // pure ASCII without separator/delimiter/quote bytes: one copy
+                            out.extend_from_slice(&cb.data[off..off + len]);
+                            apply_check(p.check, &out[start..]).map_err(bad)?;
+                            if len == 2 && &out[start..] == b"\\N" {
+                                return Err(bad("the text \\N would load as NULL; use --on-delimiter quote".into()));
+                            }
+                            continue;
+                        }
                         let val = if p.lvc {
                             let l = (i32::from_ne_bytes(cb.data[off..off + 4].try_into().unwrap()).max(0) as usize).min(p.width - 4);
                             let mut v = &cb.data[off + 4..off + 4 + l];
@@ -660,7 +675,23 @@ fn format_loop(
 
 type SinkResult = Result<(u64, Instant, Option<i64>), BoxError>;
 
-fn sink_loop(output: Output, session: Option<doris::Session>, w: usize, blk_rx: Receiver<Msg>, rec_tx: SyncSender<Vec<u8>>) -> SinkResult {
+enum Encoder {
+    None,
+    Lz4(lz4_flex::frame::FrameEncoder<Vec<u8>>),
+    Zstd(zstd::stream::write::Encoder<'static, Vec<u8>>),
+}
+
+impl Encoder {
+    fn new(c: Compress) -> std::io::Result<Encoder> {
+        Ok(match c {
+            Compress::None => Encoder::None,
+            Compress::Lz4 => Encoder::Lz4(lz4_flex::frame::FrameEncoder::new(Vec::with_capacity(1 << 20))),
+            Compress::Zstd => Encoder::Zstd(zstd::stream::write::Encoder::new(Vec::with_capacity(1 << 20), 1)?),
+        })
+    }
+}
+
+fn sink_loop(output: Output, compress: Compress, session: Option<doris::Session>, w: usize, blk_rx: Receiver<Msg>, rec_tx: SyncSender<Vec<u8>>) -> SinkResult {
     let mut ended = false;
     let recycle = |mut b: Vec<u8>| {
         b.clear();
@@ -702,11 +733,26 @@ fn sink_loop(output: Output, session: Option<doris::Session>, w: usize, blk_rx: 
             Ok((0, Instant::now(), None))
         }
         Output::Doris => {
+            use std::io::Write;
             let mut s = session.expect("doris session");
+            // optional body compression: one stream per load, compressed bytes go out as they come
+            let mut enc = Encoder::new(compress)?;
             for m in blk_rx {
                 match m {
                     Msg::Data(b) => {
-                        s.send(&b)?;
+                        match &mut enc {
+                            Encoder::None => s.send(&b)?,
+                            Encoder::Lz4(e) => {
+                                e.write_all(&b)?;
+                                s.send(e.get_ref())?;
+                                e.get_mut().clear();
+                            }
+                            Encoder::Zstd(e) => {
+                                e.write_all(&b)?;
+                                s.send(e.get_ref())?;
+                                e.get_mut().clear();
+                            }
+                        }
                         recycle(b);
                     }
                     Msg::End => ended = true,
@@ -716,6 +762,11 @@ fn sink_loop(output: Output, session: Option<doris::Session>, w: usize, blk_rx: 
                 // drop the connection without the final chunk: Doris aborts the transaction
                 drop(s);
                 return Err(aborted());
+            }
+            match enc {
+                Encoder::None => {}
+                Encoder::Lz4(e) => s.send(&e.finish().map_err(|e| format!("lz4: {e}"))?)?,
+                Encoder::Zstd(e) => s.send(&e.finish()?)?,
             }
             let v = s.finish()?;
             let at = Instant::now();

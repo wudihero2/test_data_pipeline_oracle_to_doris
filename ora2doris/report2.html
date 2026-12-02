@@ -1,0 +1,333 @@
+<title>ora2doris 第二輪優化</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: engineering follow-up report for colleagues (same panel look as report.html)
+   IDEA a control-room panel: one readout of the change, then measured strips per segment
+   PICTURE the 16-lane SIMD scan drawn as real lanes, plus measured bars per experiment
+   COLOUR steel panel, black ink, white, alarm red for what we adopted; night #16191c
+   TYPE Inter Tight 700 display + Inter / Noto Sans TC text
+   LAYOUT first screen: readout left, three measured strips right; phone: stacked */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#16191c);--panel:light-dark(#d5dbe0,#22272c);--ink:light-dark(#0b0c0d,#eef1f3);--mute:light-dark(#4a5560,#a3adb6);--line:light-dark(#b3bcc4,#3a424a);--red:#e8251a;--grey:light-dark(#7d8892,#6f7a84);--code:light-dark(#eef1f3,#1d2125)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.6 Inter,"Noto Sans TC",system-ui,sans-serif;margin:0;overflow-x:clip}
+h1,h2,h3{font-family:"Inter Tight","Noto Sans TC",sans-serif;font-weight:700;letter-spacing:-.02em;line-height:1.12;margin:0}
+h1{font-size:clamp(32px,4.6vw,50px)}h2{font-size:clamp(22px,2.6vw,30px);margin-bottom:14px}h3{font-size:17px;margin-bottom:6px}
+p{margin:0 0 12px;max-width:72ch}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+.panel{background:var(--panel)}
+.lede{font-size:18px;color:var(--mute);margin-top:12px;max-width:66ch}
+.top{display:grid;gap:clamp(20px,3vw,44px);grid-template-columns:minmax(0,4fr) minmax(0,6fr);margin-top:28px;align-items:start}
+.readout{background:var(--ink);color:var(--bg);padding:24px 26px;border-radius:6px}
+.readout .big{font:700 clamp(48px,7vw,84px)/1 "Inter Tight",sans-serif;letter-spacing:-.03em;color:var(--red);white-space:nowrap}
+.readout .unit{font-size:16px;margin-top:6px;opacity:.85}
+.readout dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 18px;margin:22px 0 0}
+.readout dt{font-size:13px;opacity:.75}.readout dd{margin:0;font:600 22px/1.2 "Inter Tight",sans-serif;white-space:nowrap}
+.strips{display:grid;gap:18px}
+.strip h3{display:flex;justify-content:space-between;gap:12px;font-size:15px;flex-wrap:wrap}
+.strip h3 span{color:var(--mute);font:500 14px Inter,sans-serif}
+.bar{display:grid;grid-template-columns:11em minmax(0,1fr) 5.4em;gap:10px;align-items:center;font-size:14px;margin-top:5px}
+.bar i{display:block;height:16px;border-radius:2px;background:var(--grey)}
+.bar.me i{background:var(--red)}
+.bar.bad i{background:transparent;border:2px solid var(--grey)}
+.bar b{font-weight:600;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(20px,3vw,40px)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600;font-size:14px;color:var(--mute)}
+td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+td.hot{color:var(--red);font-weight:600}
+pre{background:var(--code);padding:14px 16px;border-radius:4px;font:13px/1.55 ui-monospace,Menlo,monospace;overflow-x:auto;margin:10px 0 14px}
+code{font:14px ui-monospace,Menlo,monospace;overflow-wrap:anywhere}
+ul{margin:0 0 12px;padding-left:1.2em}li{margin-bottom:6px}
+.note{font-size:14px;color:var(--mute)}
+.verdict{border-left:4px solid var(--red);padding:4px 0 4px 14px;margin:6px 0 16px;font-weight:500}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,19em),1fr));gap:14px}
+.card{border:1px solid var(--line);border-radius:4px;padding:14px 16px;background:var(--bg)}
+.card h3{margin-bottom:8px}.card p{font-size:15px;margin:0 0 8px}.card .num{color:var(--red);font-weight:600}
+.lanes{display:grid;grid-template-columns:repeat(16,minmax(0,1fr));gap:3px;margin:10px 0 4px}
+.lanes span{display:flex;align-items:center;justify-content:center;height:34px;border:1px solid var(--line);border-radius:3px;font:600 14px ui-monospace,Menlo,monospace;background:var(--bg)}
+.lanes span.hit{border-color:var(--red);background:color-mix(in srgb,var(--red) 16%,var(--bg))}
+.lanes span.pad{color:var(--grey);border-style:dashed}
+.lanes.mask span{height:22px;font-size:12px}
+.lanelab{display:flex;justify-content:space-between;font-size:13px;color:var(--mute);gap:10px;flex-wrap:wrap}
+.split{display:flex;height:36px;border-radius:3px;overflow:hidden;margin:10px 0 8px}
+.split span{display:flex;align-items:center;justify-content:center;font-size:13px;color:#fff;white-space:nowrap;overflow:hidden;padding:0 6px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--mute)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+@media(max-width:860px){.top,.two{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.bar{grid-template-columns:8.5em minmax(0,1fr) 4.8em}table{font-size:13px}th,td{padding:6px 4px}.lanes span{height:26px;font-size:11px}}
+</style>
+
+<section class="band panel">
+<div class="wrap">
+<h1>文字轉換快了一倍，<br>多台 BE 才是放大器</h1>
+<p class="lede">這一輪做了四件事：轉 CSV 改用 SIMD、測 Doris 的建表方式、新增 HTTP body 壓縮，以及多台 BE 輪流送。SIMD 讓文字值的轉換快了將近一倍，但轉換不在關鍵路徑上，所以整體只快 3%。真正能放大寫入能力的是多台 BE：3 台 × 2 核輪流送，比 1 台 × 2 核快 45%，也比總核數相同的 1 台 × 6 核快。Doris 改建表方式可以再省 9–14% 的 BE CPU；body 壓縮在本機反而變慢，只適合慢網路。資料品質測試結果和上一版完全相同。</p>
+<div class="top">
+  <div class="readout">
+    <div class="big">−48%</div>
+    <div class="unit">每個文字值的轉換時間（7.2 → 3.7 ns）</div>
+    <dl>
+      <dt>真實 pipeline 轉換 CPU</dt><dd>0.60 → 0.51 core·s</dd>
+      <dt>端到端（中位數）</dt><dd>0.997 → 0.969 s</dd>
+      <dt>BE CPU（RANDOM 無排序鍵）</dt><dd>3.5 → 3.0 core·s</dd>
+      <dt>資料品質測試</dt><dd>260 / 262 不變</dd>
+    </dl>
+  </div>
+  <div class="strips">
+    <div class="strip"><h3>① 轉 CSV：每個值的時間 <span>ns，越短越好</span></h3>
+      <div class="bar"><span>文字（舊）</span><i style="width:56.6%"></i><b>7.23</b></div>
+      <div class="bar me"><span>文字 SIMD 一次掃</span><i style="width:29.4%"></i><b>3.74</b></div>
+      <div class="bar"><span>NUMBER 查表（保留）</span><i style="width:57.7%"></i><b>7.34</b></div>
+      <div class="bar bad"><span>NUMBER 20 lane</span><i style="width:100%"></i><b>12.72</b></div>
+    </div>
+    <div class="strip"><h3>④ 只灌 Doris：BE CPU <span>core·s，越少越好</span></h3>
+      <div class="bar"><span>原表（HASH + 排序鍵）</span><i style="width:100%"></i><b>5.5</b></div>
+      <div class="bar me"><span>無排序鍵 + LZ4</span><i style="width:58%"></i><b>3.2</b></div>
+      <div class="bar me"><span>RANDOM + 無排序鍵</span><i style="width:60%"></i><b>3.3</b></div>
+      <div class="bar"><span>body LZ4 壓縮</span><i style="width:69%"></i><b>3.8</b></div>
+    </div>
+    <div class="strip"><h3>端到端 Oracle → Doris <span>秒，7 輪中位數</span></h3>
+      <div class="bar"><span>舊版</span><i style="width:86.7%"></i><b>0.997</b></div>
+      <div class="bar me"><span>新版 SIMD</span><i style="width:84.3%"></i><b>0.969</b></div>
+      <div class="bar me"><span>新版 + 無排序鍵 LZ4 表</span><i style="width:83.3%"></i><b>0.958</b></div>
+      <div class="bar bad"><span>新版 + body LZ4</span><i style="width:100%"></i><b>1.150</b></div>
+    </div>
+  </div>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="wrap two">
+<div>
+<h2>為什麼每段快一倍，整體不會快一倍</h2>
+<p>每個 worker 有三條 thread 同時在跑：fetch 讀 Oracle、format 轉 CSV、HTTP 送 Doris。整體時間取決於最慢的那一段，不是三段加總。</p>
+<div class="split" role="img" aria-label="端到端 0.97 秒裡，Oracle 讀取約 0.28 秒，轉換多出約 0.08 秒，其餘約 0.6 秒等 Doris">
+  <span style="width:29%;background:#5b6670">Oracle 0.28 s</span>
+  <span style="width:8%;background:#9aa4ad">+轉換</span>
+  <span style="width:63%;background:var(--red)">Doris 寫入 ≈ 0.6 s</span>
+</div>
+<div class="legend"><span><i style="background:#5b6670"></i>只抓不轉（fetch-only）0.276 s</span><span><i style="background:#9aa4ad"></i>加上轉 CSV（null）0.36 s</span><span><i style="background:var(--red)"></i>再寫進 Doris 0.97 s</span></div>
+<p style="margin-top:14px">所以轉換就算快了一倍，Doris 那 0.6 s 還在。這個測試環境還有一個限制：Oracle、Doris 和程式擠在同一台 8 核的 VM 上，client 省下的 CPU 會被 Doris 用掉一些，但 Doris 本身沒有變快。</p>
+</div>
+<div>
+<h2>這一輪的結論</h2>
+<div class="verdict">採用：文字 SIMD 一次掃描（預設開啟，不需要任何參數）</div>
+<div class="verdict">新增：<code>--doris-url</code> 可填多台 BE 輪流送（3 台 × 2 核比 1 台 × 2 核快 45%）</div>
+<div class="verdict">新增：<code>--compress lz4|zstd</code>（預設關閉，網路慢時才開）</div>
+<div class="verdict">建議：Doris ODS 表不設排序鍵 + LZ4，或用 RANDOM 分桶</div>
+<p>不採用：NUMBER 向量化。試了三種寫法都沒有比原本的查表版快，詳見第 2 節。</p>
+<p class="note">測試環境：Apple silicon 上的 colima VM（aarch64、8 核），Oracle 23ai Free、Doris 4.1.5 各一個節點，8 個 worker；bench_wide 表 100 萬列、30 欄，CSV 568 MB。每組都交錯跑多輪取中位數，每次端到端都在 Doris 端驗 checksum。</p>
+</div>
+</div>
+</section>
+
+<section class="band panel">
+<div class="wrap">
+<h2>1. 文字：把兩次掃描合成一次 16-byte SIMD 比較</h2>
+<div class="two">
+<div>
+<p><b>舊做法</b>：每個文字值先用 <code>is_ascii()</code> 掃一遍，確認是不是全 ASCII；複製進 CSV buffer 後，再用 <code>memchr2</code> 掃一遍找分隔符號和換行（quote 模式還要再加 <code>memchr3</code> 和 <code>memchr</code>）。memchr 本身是 SIMD，但每個值都要叫兩到三次函式，而 bench_wide 一個文字值平均只有 20–40 bytes，大部分時間花在函式呼叫的固定成本上。</p>
+<p><b>新做法</b>（<code>src/simd.rs</code>）：一次載入 16 bytes，同時和「高位元（非 ASCII）」以及最多 4 個要找的字元比較，結果 OR 在一起。全部 lane 都沒命中的值，就是乾淨的 ASCII，直接一次 memcpy 寫進 CSV。只要有任何 lane 命中，就改走原本的完整路徑（轉碼、quote、replace、報錯），所以行為和舊版完全一樣。</p>
+<ul>
+<li><b>x86_64 用 SSE2、aarch64 用 NEON</b>：兩者都是該架構的基本指令集，所有 x86_64 和 ARM64 的 Linux 都有。不用 <code>-C target-cpu</code>，也不用執行時偵測 CPU。公司的 Linux 直接用 <code>build-linux.sh</code> 編出來的執行檔就有這個加速。</li>
+<li><b>短值不會讀出界</b>：每個 fetch buffer 尾端多配 16 bytes（<code>PAD</code>），不到 16 bytes 的值照樣整塊載入，再用 lane 遮罩把超出值長度的部分忽略。</li>
+<li><b>cp950 的 ASCII 段</b>：Big5 解碼器裡找下一個非 ASCII byte 的迴圈，也改用同一套 16-byte 掃描。</li>
+</ul>
+</div>
+<div>
+<h3>一個 11 bytes 的值，在 16 個 lane 裡怎麼判斷</h3>
+<div class="lanes" role="img" aria-label="16 個 lane：前 11 個是值 abc@xy.com!，後 5 個是 buffer 殘留，包含分隔符號和換行">
+<span>a</span><span>b</span><span>c</span><span>@</span><span>x</span><span>y</span><span>.</span><span>c</span><span>o</span><span>m</span><span>!</span><span class="pad">␁</span><span class="pad">9</span><span class="pad">␊</span><span class="pad">·</span><span class="pad">·</span>
+</div>
+<div class="lanelab"><span>值本身：lane 0–10</span><span>虛線：buffer 裡下一列或 PAD 的殘留</span></div>
+<div class="lanes mask" style="margin-top:8px">
+<span>1</span><span>1</span><span>1</span><span>1</span><span>1</span><span>1</span><span>1</span><span>1</span><span>1</span><span>1</span><span>1</span><span class="pad">0</span><span class="pad">0</span><span class="pad">0</span><span class="pad">0</span><span class="pad">0</span>
+</div>
+<div class="lanelab"><span>lane 遮罩（i &lt; 長度）</span><span>lane 11 和 13 雖然是 ␁ 和 ␊，但被遮掉</span></div>
+<pre>v    = load16(值的開頭)
+hit  = (v ≥ 0x80) | (v == 分隔) | (v == 換行) | (v == '"') | (v == '\')
+乾淨 = (hit &amp; 遮罩) 全部為 0     // NEON: vmaxvq；SSE2: movemask
+乾淨 → 一次 memcpy；否則 → 原本的完整路徑</pre>
+<table>
+<thead><tr><th>量法</th><th class="n">舊</th><th class="n">新</th><th class="n">差</th></tr></thead>
+<tbody>
+<tr><td>microbenchmark：每個文字值（160 萬個值）</td><td class="n">7.23 ns</td><td class="n">3.74 ns</td><td class="n hot">−48%</td></tr>
+<tr><td>真實 pipeline：12 個文字欄的轉換 CPU</td><td class="n">0.22 s</td><td class="n">0.15 s</td><td class="n hot">−32%</td></tr>
+<tr><td>真實 pipeline：30 欄的轉換 CPU</td><td class="n">0.60 s</td><td class="n">0.51 s</td><td class="n">−15%</td></tr>
+<tr><td>client 總 CPU（含 OCI）</td><td class="n">1.52 s</td><td class="n">1.46 s</td><td class="n">−4%</td></tr>
+<tr><td>Oracle → CSV 牆鐘</td><td class="n">0.366 s</td><td class="n">0.362 s</td><td class="n">≈ 0</td></tr>
+</tbody></table>
+<p class="note">牆鐘幾乎沒變，是因為這段的瓶頸是 Oracle 和 OCI 本身：只抓不轉就要 0.276 s。真實 pipeline 的數字是交錯 7 輪的中位數（<code>results/seg12_simd.log</code>），microbenchmark 是 9 輪取最佳（<code>examples/fmt_bench.rs</code>、<code>results/fmt_bench.log</code>）。</p>
+</div>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="wrap two">
+<div>
+<h2>2. NUMBER：試了三種向量化，都沒贏</h2>
+<p>Oracle NUMBER 是 base-100 的位數陣列。舊版逐組查「00」到「99」的對照表寫出兩個字元。直覺上，一次把一整排位數轉成 ASCII 應該比較快，結果不是這樣：</p>
+<div class="bar"><span>查表純量版（保留）</span><i style="width:57.7%"></i><b>7.34 ns</b></div>
+<div class="bar bad"><span>20 lane 全展開</span><i style="width:100%"></i><b>12.72 ns</b></div>
+<div class="bar bad"><span>8 lane + 16B 複製</span><i style="width:61.2%"></i><b>7.78 ns</b></div>
+<div class="bar"><span>8 lane + 固定 48B 寫入</span><i style="width:56.4%"></i><b>7.17 ns</b></div>
+<p style="margin-top:14px"><b>原因</b>：業務資料的數字很短，bench_wide 平均只有 3–5 組位數，固定跑 8 或 20 個 lane 大多是白做。每個值真正的成本在判斷正負、算小數點位置、寫進 buffer，向量化省不到這些。最後一種只快 1%，在雜訊範圍內，不值得為此多一段 unsafe 程式碼，所以不採用。</p>
+<p class="note">每種寫法都先和舊版逐 byte 比對 200 萬組隨機 NUMBER（含負數、極大極小值、損壞的資料），完全一致才拿去測速度。</p>
+</div>
+<div>
+<h2>順手修掉的問題</h2>
+<div class="card">
+<h3>UTF-16 欄位被當成 ASCII 直接複製</h3>
+<p>舊版的 <code>write_text</code> 認為「全 ASCII 的 bytes 在每種編碼都一樣」，直接複製。但 UTF-16 不是這樣：字母 <code>A</code> 在 UTF-16BE 是 <code>00 41</code>，兩個 byte 都小於 0x80，會被原樣複製，輸出裡夾著 NUL 字元。</p>
+<p>新增了 <code>TextCodec::ascii_transparent()</code>，UTF-16 和 hex 都不走 ASCII 捷徑，SIMD 快速路徑也用同一個判斷。只有用 <code>--col-encoding utf-16be</code>（或 Oracle 的 AL16UTF16）的欄位會受影響，預設設定不會遇到。</p>
+</div>
+<h3 style="margin-top:20px">資料品質</h3>
+<ul>
+<li><code>test_case.json</code> 全部 262 項：<b>260 PASS、1 SKIP、1 FAIL</b>，和上一版完全相同（LOB-017 需要 ZHT16MSWIN950 的資料庫、TEXT-040 需要 MAX_STRING_SIZE=EXTENDED，都是已確認的環境限制）。</li>
+<li>端到端 42 次執行（6 種設定 × 7 輪）、跨 3 張不同的 Doris 表，checksum 全部相同。</li>
+<li>新增 SIMD 掃描對照純量版的測試：長度 0–79、每種長度 200 組，資料裡混著分隔符號和高位元 bytes，也有沒有 PAD 的 buffer。</li>
+</ul>
+</div>
+</div>
+</section>
+
+<section class="band panel">
+<div class="wrap">
+<h2>3. Doris：省 CPU 要從建表下手</h2>
+<p>先單獨灌 Doris（拿現成的 CSV 直接 Stream Load，不經過 Oracle），量 9 種做法，各 5 輪。這台 VM 上牆鐘的波動很大，同一張原表的 5 輪就落在 0.78–1.54 s，所以主要看 BE CPU，比較穩。</p>
+<div class="scroll">
+<table>
+<thead><tr><th>做法</th><th>改了什麼</th><th class="n">牆鐘中位數</th><th class="n">BE CPU</th><th class="n">vs 原表</th></tr></thead>
+<tbody>
+<tr><td>原表</td><td>DUPLICATE KEY(id)、HASH(id) 8 桶、預設壓縮</td><td class="n">1.04 s</td><td class="n">5.5</td><td class="n">—</td></tr>
+<tr><td>LZ4 表</td><td><code>"compression"="LZ4"</code></td><td class="n">0.92 s</td><td class="n">4.7</td><td class="n">−12%</td></tr>
+<tr><td>不壓縮</td><td><code>NO_COMPRESSION</code></td><td class="n">0.91 s</td><td class="n">5.0</td><td class="n">−13%</td></tr>
+<tr><td>不設排序鍵</td><td><code>enable_duplicate_without_keys_by_default</code></td><td class="n">0.93 s</td><td class="n">4.4</td><td class="n">−11%</td></tr>
+<tr><td>RANDOM + 單一 tablet</td><td><code>DISTRIBUTED BY RANDOM</code> + header <code>load_to_single_tablet:true</code></td><td class="n">0.95 s</td><td class="n">4.1</td><td class="n">−9%</td></tr>
+<tr><td>RANDOM + 無排序鍵 + 單一 tablet</td><td>上面兩項一起</td><td class="n hot">0.70 s</td><td class="n hot">3.3</td><td class="n hot">−33%</td></tr>
+<tr><td>無排序鍵 + LZ4</td><td>兩個表屬性一起</td><td class="n hot">0.71 s</td><td class="n hot">3.2</td><td class="n hot">−32%</td></tr>
+<tr><td>body LZ4 壓縮</td><td>header <code>compress_type:LZ4FRAME</code></td><td class="n">0.66 s</td><td class="n">3.8</td><td class="n">−37%*</td></tr>
+<tr><td>body ZSTD 壓縮</td><td>header <code>compress_type:zstd</code></td><td class="n">0.69 s</td><td class="n">4.0</td><td class="n">−34%*</td></tr>
+</tbody></table>
+</div>
+<p class="note">* 這組測試的 client 是 Python，送 568 MB 本身就慢；壓縮後要送的 bytes 少了，所以 body 壓縮在這裡看起來很快。換成 ora2doris 實際端到端跑（下表），結果反過來。腳本：<code>scripts/seg4_doris3.sh</code>，結果：<code>results/seg4_doris3.log</code>。</p>
+
+<h3 style="margin-top:24px">實際端到端（Oracle → ora2doris → Doris，交錯 7 輪）</h3>
+<div class="scroll">
+<table>
+<thead><tr><th>設定</th><th class="n">中位數</th><th class="n">列/秒</th><th class="n">MB/s</th><th class="n">vs 新版</th><th class="n">BE CPU</th></tr></thead>
+<tbody>
+<tr><td>舊版（上一個 commit）</td><td class="n">0.997 s</td><td class="n">1,003,158</td><td class="n">569</td><td class="n">+3%</td><td class="n">3.5</td></tr>
+<tr><td>新版（SIMD）</td><td class="n">0.969 s</td><td class="n">1,031,703</td><td class="n">586</td><td class="n">—</td><td class="n">3.5</td></tr>
+<tr><td>新版 + 無排序鍵 LZ4 表</td><td class="n hot">0.958 s</td><td class="n">1,044,038</td><td class="n">593</td><td class="n">−1%</td><td class="n hot">3.2</td></tr>
+<tr><td>新版 + RANDOM 無排序鍵 + 單一 tablet</td><td class="n">0.977 s</td><td class="n">1,023,259</td><td class="n">581</td><td class="n">+1%</td><td class="n hot">3.0</td></tr>
+<tr><td>新版 + <code>--compress zstd</code></td><td class="n">1.084 s</td><td class="n">922,274</td><td class="n">524</td><td class="n">+12%</td><td class="n">3.7</td></tr>
+<tr><td>新版 + <code>--compress lz4</code></td><td class="n">1.150 s</td><td class="n">869,557</td><td class="n">494</td><td class="n">+19%</td><td class="n">3.8</td></tr>
+</tbody></table>
+</div>
+<p class="note">腳本：<code>scripts/e2e_report2.sh</code>，結果：<code>results/e2e_report2.log</code>。所有執行的 Doris checksum 都相同。</p>
+
+<div class="cards" style="margin-top:20px">
+<div class="card"><h3>不設排序鍵為什麼省</h3><p>DUPLICATE KEY 表在 memtable flush 前要先依 key 排序。拿掉排序鍵就不用排，每次 flush 省一次排序。</p><p><b>代價</b>：沒有前綴索引，依 key 範圍查詢會變慢。只拿來落地、之後再由 SQL 加工的 ODS 表適合這樣做。</p></div>
+<div class="card"><h3>RANDOM + 單一 tablet 為什麼省</h3><p>用 HASH 分桶時，每一列都要算 hash 才能決定寫到哪個 tablet，8 個 tablet 各自開 memtable、各自 flush。用 RANDOM 分桶加 <code>load_to_single_tablet</code>，一次 load 只寫一個 tablet，memtable 和 segment 都比較少。</p><p><b>限制</b>：只有 DUPLICATE 表能用。多個 load 會輪流分散到各個 tablet，所以資料不會只集中在一個 tablet。</p></div>
+<div class="card"><h3>端到端為什麼只差 1%</h3><p>BE CPU 確實少了 9–14%，但這台 VM 上 Oracle、程式和 Doris 共用 8 核，Doris 那段的時間大多花在等 CPU 和 I/O，CPU 少了不會直接變成時間少。</p><p>在公司，Doris BE 有自己的機器，<span class="num">BE CPU 少 9–14%</span>，同一台 BE 能吃下的並行 load 就會多出差不多這個比例。</p></div>
+</div>
+</div>
+</section>
+
+<section class="band panel">
+<div class="wrap">
+<h2>3b. 多台 BE：要搭配輪流送，而且 3 台 2 核比 1 台 6 核快</h2>
+<div class="two">
+<div>
+<p>新增 <code>--doris-url URL1,URL2,URL3</code>：第 w 個 worker 送到第 <code>w % N</code> 台 BE。實測時再加開兩台 BE（<code>docker-compose.multi-be.yml</code>），每台 BE 用 <code>docker update --cpus</code> 限制核數，模擬「每台 BE 是一台獨立機器」。同一張表有 9 個 tablet，分別放成「全部在 BE1」和「三台各 3 個」兩種。9 個 worker，交錯跑 5 輪。<b>每一次都要結束碼 0、Doris 剛好 100 萬筆、checksum 一致才算數</b>，30 次全部通過。</p>
+<div class="bar"><span>1 台 BE × 2 核</span><i style="width:100%"></i><b>4.20 s</b></div>
+<div class="bar"><span>1 台 BE × 6 核</span><i style="width:70.2%"></i><b>2.95 s</b></div>
+<div class="bar"><span>3 台 × 2 核，全送 BE1</span><i style="width:80.4%"></i><b>3.38 s</b></div>
+<div class="bar me"><span>3 台 × 2 核，輪流送</span><i style="width:54.8%"></i><b>2.30 s</b></div>
+<div class="bar me"><span>輪流送 + sink node 關</span><i style="width:51.5%"></i><b>2.16 s</b></div>
+<div class="bar"><span>輪流送 + RANDOM 單一 tablet</span><i style="width:68.3%"></i><b>2.87 s</b></div>
+<p class="note" style="margin-top:10px">中位數。這組測試每台 BE 都限 3.5 GB 記憶體，memtable 比較小、flush 比較頻繁，所以所有情境的絕對秒數都比前面幾節慢，只能互相比較。腳本：<code>scripts/multi_be.sh</code>，結果：<code>results/multi_be.log</code>。</p>
+</div>
+<div>
+<table>
+<thead><tr><th>情境</th><th class="n">中位數</th><th class="n">vs 1 台 2 核</th><th class="n">BE CPU</th><th class="n">BE1 / BE2 / BE3</th></tr></thead>
+<tbody>
+<tr><td>1 台 × 2 核</td><td class="n">4.20 s</td><td class="n">—</td><td class="n">6.5</td><td class="n">5.2 / 0.7 / 0.7</td></tr>
+<tr><td>1 台 × 6 核</td><td class="n">2.95 s</td><td class="n">−30%</td><td class="n">6.3</td><td class="n">5.2 / 0.5 / 0.5</td></tr>
+<tr><td>3 台 × 2 核，全送 BE1</td><td class="n">3.38 s</td><td class="n">−20%</td><td class="n">6.1</td><td class="n">5.0 / 0.6 / 0.5</td></tr>
+<tr><td>3 台 × 2 核，輪流送</td><td class="n hot">2.30 s</td><td class="n hot">−45%</td><td class="n">6.6</td><td class="n">2.3 / 2.2 / 2.4</td></tr>
+<tr><td>輪流送 + sink node 關</td><td class="n hot">2.16 s</td><td class="n hot">−49%</td><td class="n">7.6</td><td class="n">2.5 / 2.3 / 2.6</td></tr>
+<tr><td>輪流送 + RANDOM 單一 tablet</td><td class="n">2.87 s</td><td class="n">−32%</td><td class="n">5.0</td><td class="n">1.8 / 1.8 / 1.6</td></tr>
+</tbody></table>
+<ul style="margin-top:14px">
+<li><b>接收資料的 BE 做最多事</b>：全送 BE1 時，tablet 明明分在三台，BE1 還是用掉 5.0 core·s，另外兩台各只有 0.5。解析 CSV、組 memtable（sink node 開啟時）都在接收端，所以光是加 BE 不夠，<b>要把 load 分散送到每一台</b>。</li>
+<li><b>橫向擴充勝過加核</b>：總核數一樣是 6 核，3 台 × 2 核輪流送（2.30 s）比 1 台 × 6 核（2.95 s）快 22%，三台的 CPU 也分得很平均。</li>
+<li><b>為什麼不是 3 倍</b>：Oracle、client、FE 和三台 BE 共用同一台 8 核的 VM。BE 已經佔了 6 核，Oracle 讀取和轉 CSV 只剩 2 核可用；記憶體也被壓到每台 3.5 GB。在公司 BE 各有自己的機器，擴充效果應該會更接近線性，但這點這裡驗證不了。</li>
+<li><b>sink node 關掉</b>：在多台 BE 時稍快（2.16 對 2.30 s），但 BE CPU 多了 15%，而且兩者每輪的範圍有重疊（1.87–2.87 對 2.10–2.58），算不上確定的差距。所以維持預設開啟；如果 BE 的 CPU 還有餘裕，可以用 <code>--header memtable_on_sink_node:false</code> 試試看。</li>
+<li><b>RANDOM + 單一 tablet</b>：BE CPU 最少，但比較慢。原因是一個 load 的全部資料只寫進一個 tablet，而那個 tablet 不一定在接收的那台 BE 上，資料還要整批轉送，各台的負載也比較不平均。</li>
+</ul>
+</div>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="wrap two">
+<div>
+<h2>4. body 壓縮：只在網路是瓶頸時開</h2>
+<p><code>--compress lz4|zstd</code> 在每個 worker 的 HTTP thread 裡做串流壓縮：一個 load 就是一個 LZ4 frame 或 zstd stream，壓好的部分馬上送出，不會等全部壓完。Doris 依 <code>compress_type</code> header 邊收邊解壓。</p>
+<table>
+<thead><tr><th>格式</th><th class="n">壓縮後大小</th><th class="n">壓縮比</th><th class="n">單核壓縮速度</th></tr></thead>
+<tbody>
+<tr><td>原始 CSV</td><td class="n">75.7 MB</td><td class="n">1×</td><td class="n">—</td></tr>
+<tr><td>LZ4（-1）</td><td class="n">25.7 MB</td><td class="n">2.9×</td><td class="n">≈ 0.8 GB/s</td></tr>
+<tr><td>gzip（-1）</td><td class="n">18.3 MB</td><td class="n">4.1×</td><td class="n">≈ 0.3 GB/s</td></tr>
+<tr><td>zstd（-1）</td><td class="n">13.3 MB</td><td class="n">5.7×</td><td class="n">≈ 0.9 GB/s</td></tr>
+</tbody></table>
+<p class="note">用 macOS 上的 CLI 量一個 worker 的檔案（wide8.0.csv）。bench_wide 是產生出來的資料，重複性很高；真實資料的壓縮比通常會低一些，請用公司的資料再量一次。</p>
+</div>
+<div>
+<h3>什麼時候划算（推估，未在慢網路上實測）</h3>
+<p>本機 Docker 網路每秒好幾 GB，原本就不是瓶頸，壓縮只是多花 CPU，所以端到端變慢 12–19%。如果網路換成 1 GbE（約 117 MB/s）：</p>
+<div class="bar"><span>不壓縮：568 MB ÷ 117 MB/s</span><i style="width:100%"></i><b>≈ 4.9 s</b></div>
+<div class="bar me"><span>zstd：約 100 MB ÷ 117 MB/s</span><i style="width:22%"></i><b>≈ 1.1 s*</b></div>
+<p class="note" style="margin-top:10px">* 網路傳輸約 0.85 s，再受限於壓縮 CPU 和 Doris 的速度，所以估約 1.1 s。這是用上表的壓縮比算的；真實資料的壓縮比如果只有 3 倍，大約是 1.6 s。</p>
+<p><b>判斷方法</b>：在公司的機器上，先跑一次不壓縮，看 MB/s 接不接近網卡的上限（1 GbE 約 110 MB/s）。如果接近，就開 <code>--compress zstd</code>。實測 zstd 的壓縮比比 lz4 高將近一倍，速度差不多，端到端也比 lz4 少了 7 個百分點的額外成本，所以預設建議用 zstd。</p>
+</div>
+</div>
+</section>
+
+<section class="band panel">
+<div class="wrap two">
+<div>
+<h2>5. 在公司的 Linux 上編譯</h2>
+<ul>
+<li><b>SIMD 不需要任何編譯參數</b>：用的是 SSE2 和 NEON，<code>./build-linux.sh amd64</code> 編出來的一般 x86_64 執行檔就有。</li>
+<li><b>AVX2（<code>-C target-cpu=x86-64-v3</code>）</b>：可以把一次掃描的寬度從 16 bytes 加到 32 bytes。不過大部分文字值都在 40 bytes 以下，多出的寬度用不太到，預期效益很小。<b>這一項沒有實測</b>，因為測試機是 ARM。</li>
+<li><b>不要用 musl 靜態編譯</b>：Instant Client 是 glibc 的程式庫，而且 musl 的 malloc 比較慢。</li>
+<li><b>壓縮新增了 C 依賴（zstd）</b>：<code>build-linux.sh</code> 已經設定好交叉編譯用的 <code>CC</code>，不用做其他設定。lz4 是純 Rust 實作。</li>
+</ul>
+</div>
+<div>
+<h2>6. 還剩什麼可以做</h2>
+<table>
+<thead><tr><th>方向</th><th>預期</th><th>前提</th></tr></thead>
+<tbody>
+<tr><td>多台 BE 輪流收（<code>--doris-url</code> 填多個，<b>已實作、已實測</b>）</td><td>本機 3 台 × 2 核：−45%；獨立機器上應更接近線性</td><td>公司的 Doris 叢集有多台 BE；worker 數最好是 BE 台數的倍數</td></tr>
+<tr><td>建表：無排序鍵 / RANDOM</td><td>BE CPU −9~14%</td><td>表不需要依 key 範圍查詢</td></tr>
+<tr><td><code>--compress</code></td><td>1 GbE 時推估 3–4 倍</td><td>網路是瓶頸（先量 MB/s）</td></tr>
+<tr><td>Oracle 端加 worker</td><td>讀取線性增加</td><td>Oracle 還有閒置的 CPU 和 session 數</td></tr>
+<tr><td>client 再優化</td><td>&lt; 5%</td><td>client 已經不是瓶頸，不建議再投入</td></tr>
+</tbody></table>
+<p class="note" style="margin-top:12px">重現方式：<code>cargo run --release --example fmt_bench -- target/cmp/wide8.0.csv</code>、<code>scripts/seg12.sh</code>（參數以 <code>@old</code> 開頭時跑舊版執行檔）、<code>scripts/seg4_doris3.sh</code>、<code>scripts/e2e_report2.sh</code>；表結構在 <code>sql/seg2_tables.sql</code>。</p>
+</div>
+</div>
+</section>

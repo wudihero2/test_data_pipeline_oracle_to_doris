@@ -163,7 +163,7 @@ fn decode_cp950(out: &mut Vec<u8>, src: &[u8], on_invalid: OnInvalid) -> Result<
     let n = src.len();
     out.reserve(n + n / 2);
     while i < n {
-        let run = src[i..].iter().position(|&b| b >= 0x80).unwrap_or(n - i);
+        let run = crate::simd::ascii_prefix(&src[i..]);
         out.extend_from_slice(&src[i..i + run]);
         i += run;
         if i >= n {
@@ -204,6 +204,8 @@ static PAIRS: [[u8; 2]; 100] = {
     t
 };
 
+/// Scalar NUMBER -> text for any value (the general path, and the reference the fast path is
+/// fuzz-tested against).
 #[inline]
 pub fn write_number(out: &mut Vec<u8>, b: &[u8]) -> Result<(), String> {
     let Some(&e) = b.first() else { return Err("empty NUMBER".into()) };
@@ -455,6 +457,15 @@ impl TextCodec {
         }
     }
 
+    /// Bytes 0x00-0x7F are those ASCII characters on their own (false for UTF-16 and hex).
+    pub fn ascii_transparent(&self) -> bool {
+        match self {
+            TextCodec::Hex => false,
+            TextCodec::Enc(e) => *e != encoding_rs::UTF_16BE && *e != encoding_rs::UTF_16LE,
+            _ => true,
+        }
+    }
+
     pub fn name(&self) -> &'static str {
         match self {
             TextCodec::Utf8 => "utf-8",
@@ -568,8 +579,8 @@ pub fn write_text(out: &mut Vec<u8>, src: &[u8], codec: TextCodec, on_invalid: O
             }
             Ok(0)
         }
-        // ASCII is the same in every supported encoding: one memcpy
-        _ if src.is_ascii() => {
+        // ASCII bytes mean the same in every supported encoding except UTF-16: one memcpy
+        _ if codec.ascii_transparent() && src.is_ascii() => {
             out.extend_from_slice(src);
             Ok(0)
         }
@@ -653,6 +664,32 @@ pub fn enclose(out: &mut Vec<u8>, start: usize) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn number_fuzz_never_panics() {
+        let mut seed = 99u64;
+        let mut next = || {
+            seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            (seed >> 33) as u32
+        };
+        for _ in 0..2_000_000 {
+            let n = 1 + next() as usize % 22;
+            let mut b: Vec<u8> = (0..n).map(|_| match next() % 4 { 0 => next() as u8, _ => 1 + (next() % 100) as u8 }).collect();
+            if next() % 3 == 0 {
+                b[0] = 0x80 + (next() % 128) as u8; // positive exponent range
+            } else if next() % 2 == 0 {
+                b[0] = (next() % 128) as u8;
+                for x in &mut b[1..] {
+                    *x = 101 - (*x).min(100); // negative digits
+                }
+                if n < 22 && next() % 2 == 0 {
+                    b.push(102);
+                }
+            }
+            let mut y = Vec::new();
+            let _ = write_number(&mut y, &b);
+        }
+    }
 
     fn num(b: &[u8]) -> String {
         let mut o = Vec::new();
