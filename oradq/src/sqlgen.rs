@@ -459,7 +459,7 @@ impl Plan {
         if let Some((pg, ids)) = parent {
             match self.ctx.key {
                 KeyMode::Range => inner.push(range_or(&self.key_col(true), &id_ranges(pg, ids))),
-                KeyMode::Hash => outer.push(in_ids(&format!("FLOOR((k - {}) / {})", pg.lo, pg.w), ids)),
+                KeyMode::Hash => outer.push(ora_in_ids(&format!("FLOOR((k - {}) / {})", pg.lo, pg.w), ids)),
             }
         }
         let hint = if self.ctx.oracle_parallel > 1 { format!("NO_MERGE PARALLEL(t {})", self.ctx.oracle_parallel) } else { "NO_MERGE".into() };
@@ -502,12 +502,26 @@ impl Plan {
     pub fn ora_rows_filter(&self, g: &Grid, ids: &[i128]) -> String {
         let f = match self.ctx.key {
             KeyMode::Range => range_or(&self.key_col(true), &id_ranges(g, ids)),
-            KeyMode::Hash => in_ids(&format!("FLOOR(({} - {}) / {})", self.ora_k, g.lo, g.w), ids),
+            KeyMode::Hash => ora_in_ids(&format!("FLOOR(({} - {}) / {})", self.ora_k, g.lo, g.w), ids),
         };
         match &self.ctx.ora_where {
             Some(w) => format!("({w}) AND {f}"),
             None => f,
         }
+    }
+
+    /// Key scan of hash segments, Oracle side: key exports + row checksum of every row in
+    /// these segments (one full scan, optionally one ROWID range of it).
+    pub fn ora_key_scan(&self, g: &Grid, ids: &[i128], rowid: Option<&(String, String)>) -> String {
+        let mut f = self.ora_rows_filter(g, ids);
+        if let Some((a, b)) = rowid {
+            f = format!("t.ROWID BETWEEN CHARTOROWID({}) AND CHARTOROWID({}) AND {f}", lit(a), lit(b));
+        }
+        self.ora_lookup(&f)
+    }
+
+    pub fn doris_key_scan(&self, g: &Grid, ids: &[i128]) -> String {
+        self.doris_lookup(&self.doris_rows_filter(g, ids))
     }
 
     /// Doris filter (alias t) selecting the rows of these segments, for the row fetch.
@@ -892,9 +906,33 @@ fn in_ids(e: &str, ids: &[i128]) -> String {
     format!("({})", lists.join(" OR "))
 }
 
+/// Oracle: e IN (ids) for a filter evaluated on every row of a full scan. A long IN list is
+/// tried value by value on each row (1000 values: ~7x the scan's CPU); a collection
+/// (sys.ODCINUMBERLIST, built in, no grant; at most 999 constructor arguments, so UNION ALL
+/// for more) becomes a hash semi join: one lookup per row.
+fn ora_in_ids(e: &str, ids: &[i128]) -> String {
+    if ids.len() <= 8 {
+        return in_ids(e, ids);
+    }
+    let parts: Vec<String> = ids
+        .chunks(999)
+        .map(|c| format!("SELECT column_value FROM TABLE(sys.ODCINUMBERLIST({}))", c.iter().map(|i| i.to_string()).collect::<Vec<_>>().join(",")))
+        .collect();
+    format!("{e} IN ({})", parts.join(" UNION ALL "))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn ora_in() {
+        assert_eq!(ora_in_ids("x", &[1, 2]), "(x IN (1,2))");
+        let ids: Vec<i128> = (0..1000).collect();
+        let s = ora_in_ids("x", &ids);
+        assert!(s.starts_with("x IN (SELECT column_value FROM TABLE(sys.ODCINUMBERLIST(0,1,"));
+        assert_eq!(s.matches("UNION ALL").count(), 1);
+    }
 
     #[test]
     fn fmt() {

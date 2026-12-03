@@ -14,7 +14,39 @@ use crate::normalize;
 use crate::schema::Canon;
 
 /// One key: normalized value text per key column (normalize::key_text).
-type Key = Vec<Vec<u8>>;
+pub type Key = Vec<Vec<u8>>;
+
+/// key -> row checksums seen for it (more than one: duplicate key)
+pub type KeyHashes = BTreeMap<Key, Vec<String>>;
+
+/// Rows [key exports.., checksum] of both sides (from ora_lookup / doris_lookup) as key ->
+/// checksums. Also returns how many rows had a key that cannot be matched (a NULL part).
+pub fn key_hashes(plan: &crate::sqlgen::Plan, ora: Vec<Rows>, doris: Vec<Rows>) -> (KeyHashes, KeyHashes, usize) {
+    let canons = plan.key_canons();
+    let hex = plan.key_hex();
+    let nk = canons.len();
+    let mut unkeyed = 0;
+    let mut om = KeyHashes::new();
+    let mut dm = KeyHashes::new();
+    for (rows, m, h) in [(ora, &mut om, Some(&hex[..])), (doris, &mut dm, None)] {
+        for r in rows.into_iter().flatten() {
+            match row_key(&r, &canons, h) {
+                Some(k) => m.entry(k).or_default().push(r[nk].clone().unwrap_or_default()),
+                None => unkeyed += 1,
+            }
+        }
+    }
+    (om, dm, unkeyed)
+}
+
+/// Same row on both sides: one row each, same checksum (or gone from both).
+pub fn same(o: Option<&Vec<String>>, d: Option<&Vec<String>>) -> bool {
+    match (o, d) {
+        (None, None) => true,
+        (Some(a), Some(b)) => a.len() == 1 && b.len() == 1 && a[0].trim() == b[0].trim(),
+        _ => false,
+    }
+}
 
 fn unhex(s: &str) -> Option<Vec<u8>> {
     if s.len() % 2 != 0 {
@@ -225,48 +257,40 @@ pub fn run(eng: &mut Engine, n: usize, from: SampleFrom, block: bool, seed: u64)
     });
     eng.out.oracle_s += ora_res.1;
     eng.out.doris_s += doris_res.1;
-    let nk = canons.len();
-    let mut om: BTreeMap<Key, Vec<String>> = BTreeMap::new();
-    let mut dm: BTreeMap<Key, Vec<String>> = BTreeMap::new();
-    for r in ora_res.0?.into_iter().flatten() {
-        if let Some(k) = row_key(&r, &canons, Some(&hex)) {
-            om.entry(k).or_default().push(r[nk].clone().unwrap_or_default());
-        }
-    }
-    for r in doris_res.0?.into_iter().flatten() {
-        if let Some(k) = row_key(&r, &canons, None) {
-            dm.entry(k).or_default().push(r[nk].clone().unwrap_or_default());
-        }
-    }
+    let (om, dm, _) = key_hashes(plan, ora_res.0?, doris_res.0?);
     let mut cand: Vec<(Vec<String>, Vec<String>)> = Vec::new();
+    let mut lost = 0;
     for (k, l) in usable.iter().zip(&lits) {
-        let o = om.get(*k);
-        let d = dm.get(*k);
-        let same = match (o, d) {
-            (None, None) => true, // gone from both since it was sampled
-            (Some(a), Some(b)) => a.len() == 1 && b.len() == 1 && a[0].trim() == b[0].trim(),
-            _ => false,
-        };
-        if !same {
+        // drawn from a side but not found there again by key: the value does not survive the
+        // trip to a literal and back (a BC date, broken multibyte text, ...), or the row was
+        // deleted meanwhile. Not verified: counted as unusable, never as equal.
+        let from = keys.get(*k).copied().unwrap_or(0);
+        if (from & 1 != 0 && !om.contains_key(*k)) || (from & 2 != 0 && !dm.contains_key(*k)) {
+            lost += 1;
+            continue;
+        }
+        if !same(om.get(*k), dm.get(*k)) {
             cand.push(l.clone());
         }
     }
-    st.equal = usable.len() - cand.len();
+    st.unusable += lost;
+    st.equal = usable.len() - cand.len() - lost;
     st.candidates = cand.len();
     say(&format!(
-        "  looked up {} keys on both sides in {:.1} s ({} bound Oracle statements, {} with literals): {} equal, {} to compare row by row",
+        "  looked up {} keys on both sides in {:.1} s ({} bound Oracle statements, {} with literals): {} equal, {} to compare row by row, {} not found again on their own side",
         usable.len(),
         t1.elapsed().as_secs_f64(),
         bind_sets.len(),
         ora_sql.len(),
         st.equal,
-        cand.len()
+        cand.len(),
+        lost
     ));
     eng.out.sample = Some(st);
 
     // 4. exact row compare (and recheck) of the keys that differ
     let targets: Vec<(String, String)> = cand.chunks(500).map(|c| plan.key_filters(c, true)).collect();
-    eng.compare_rows(&targets)
+    eng.compare_rows(&targets, false)
 }
 
 #[cfg(test)]

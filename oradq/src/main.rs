@@ -329,13 +329,30 @@ fn compare_tables(
 
     // 3. the grid
     let f = opts.fanout as i128;
+    // hash keys: small buckets (~1000 rows), so the differing ones are few rows to key scan
+    // without another level (each level is a full scan); the table statistics, no count
+    let segments = match (opts.segments, &key) {
+        (0, KeyMode::Hash) => {
+            let est = ora
+                .query(
+                    "SELECT TO_CHAR(num_rows) FROM all_tables WHERE owner = NVL(:1, SYS_CONTEXT('USERENV', 'CURRENT_SCHEMA')) AND table_name = :2",
+                    &[&owner, &table],
+                )
+                .ok()
+                .and_then(|r| r.first().and_then(|x| x[0].as_deref()).and_then(|v| v.trim().parse::<i128>().ok()))
+                .unwrap_or(0);
+            (est / 1000).clamp(4096, 1 << 20)
+        }
+        (0, _) => 4096,
+        (n, _) => n as i128,
+    };
     let grid = match key {
-        KeyMode::Hash => Grid { lo: 0, w: pow_at_least(f, ceil_div(1i128 << 32, opts.segments as i128)) },
+        KeyMode::Hash => Grid { lo: 0, w: pow_at_least(f, ceil_div(1i128 << 32, segments)) },
         KeyMode::Range => {
             let (or, dr) = (ora.query(&plan.ora_minmax(), &[])?, doris.query(&plan.doris_minmax())?);
             let vals: Vec<i128> = [&or[0][0], &or[0][1], &dr[0][0], &dr[0][1]].iter().filter_map(|v| v.as_deref().and_then(|s| s.parse::<i128>().ok())).collect();
             match (vals.iter().min(), vals.iter().max()) {
-                (Some(&lo), Some(&hi)) => Grid { lo, w: pow_at_least(f, ceil_div(hi - lo + 1, opts.segments as i128)) },
+                (Some(&lo), Some(&hi)) => Grid { lo, w: pow_at_least(f, ceil_div(hi - lo + 1, segments)) },
                 _ => Grid { lo: 0, w: 1 }, // both empty
             }
         }
@@ -346,6 +363,11 @@ fn compare_tables(
         let ids = [0i128];
         println!("-- Oracle row fetch filter for segment 0 (ora2doris --where)\n{}\n", plan.ora_rows_filter(&grid, &ids));
         println!("-- Doris row fetch for segment 0\n{};", plan.doris_rows(&plan.doris_rows_filter(&grid, &ids)));
+        if key == KeyMode::Hash {
+            let ids: Vec<i128> = (0..20).collect();
+            println!("\n-- Oracle key scan of 20 differing segments (key + row checksum)\n{};", plan.ora_key_scan(&grid, &ids, None));
+            println!("\n-- Doris key scan\n{};", plan.doris_key_scan(&grid, &ids));
+        }
         std::process::exit(0);
     }
 

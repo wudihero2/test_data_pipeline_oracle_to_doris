@@ -9,6 +9,12 @@ travel); segments that differ are split again, and the small ones are fetched ro
 compared value by value. Rows that differ are fetched again after --recheck-delay, so rows
 changed in Oracle but not yet loaded do not count.
 
+Integer key: segments are key ranges (index range scans below level 0). Any other key:
+segments are buckets of the key's MD5, so every level is a full scan; one more full scan (the
+key scan) returns key + row checksum of the differing buckets, and only the keys that differ
+are fetched and rechecked, by key (index lookups). With small level-0 buckets that is 2 full
+scans of each table in all.
+
 Oracle:
   --dsn DSN                 host:port/service, TNS alias or (DESCRIPTION=...)   [env ORA_DSN]
   --user USER               [env ORA_USER]
@@ -41,12 +47,17 @@ What to compare:
   --float-tol X             FLOAT/DOUBLE: row compare relative tolerance (default 1e-12)
 
 Segments:
-  --segments N              level-0 segments (default 4096)
+  --segments N              level-0 segments (default: 4096; hash keys: about one per 1000
+                            rows by the table statistics, 4096 to 1048576)
   --fanout N                a differing segment is split into N (default 16)
   --fetch-rows N            fetch a differing segment row by row when it has at most N rows
                             (default 20000)
   --max-fetch-rows N        stop drilling when more rows than this would be fetched; the
                             counts are still reported (default 2000000)
+  --key-scan-rows N         hash keys: key scan the differing buckets once they hold at most N
+                            rows; more: split them (another full scan) (default 1000000)
+  --force-key-scan          (testing) treat every level-0 segment as differing, so every row
+                            goes through the key scan and the by-key compare
   --recheck-delay SEC       fetch differing rows again after SEC seconds; only differences
                             seen both times count (default 60, 0 = no recheck)
 
@@ -121,6 +132,8 @@ pub struct Opts {
     pub fanout: u64,
     pub fetch_rows: u64,
     pub max_fetch_rows: u64,
+    pub key_scan_rows: u64,
+    pub force_key_scan: bool,
     pub recheck_delay: u64,
     pub sample: usize,
     pub sample_from: SampleFrom,
@@ -175,10 +188,12 @@ impl Opts {
             exclude: Vec::new(),
             float_scale: 6,
             float_tol: 1e-12,
-            segments: 4096,
+            segments: 0,
             fanout: 16,
             fetch_rows: 20_000,
             max_fetch_rows: 2_000_000,
+            key_scan_rows: 1_000_000,
+            force_key_scan: false,
             recheck_delay: 60,
             sample: 0,
             sample_from: SampleFrom::Both,
@@ -240,6 +255,8 @@ impl Opts {
                 "fanout" => o.fanout = num::<u64>(&key, val()?)?.max(2),
                 "fetch-rows" => o.fetch_rows = num::<u64>(&key, val()?)?.max(1),
                 "max-fetch-rows" => o.max_fetch_rows = num(&key, val()?)?,
+                "key-scan-rows" => o.key_scan_rows = num::<u64>(&key, val()?)?.max(1),
+                "force-key-scan" => o.force_key_scan = true,
                 "recheck-delay" => o.recheck_delay = num(&key, val()?)?,
                 "sample" => o.sample = num(&key, val()?)?,
                 "sample-from" => {

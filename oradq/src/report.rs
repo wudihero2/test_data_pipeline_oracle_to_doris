@@ -103,6 +103,20 @@ pub fn print(r: &Run, o: &Outcome, key_cols: &[String], max_detail: usize) {
         n(o.rows_fetched_oracle as i128),
         n(o.rows_fetched_doris as i128)
     );
+        if let Some(k) = &o.key_scan {
+            println!(
+                "  key scan   {} segment(s): {} Oracle / {} Doris rows (key + checksum), {} key(s) differ{}",
+                n(k.segments as i128),
+                n(k.oracle_rows as i128),
+                n(k.doris_rows as i128),
+                n(k.keys_differ as i128),
+                match &k.fallback {
+                    Some(f) => format!("; fetched by segment instead of by key ({f})"),
+                    None => " -> fetched and rechecked by key".into(),
+                }
+            );
+        }
+        println!("  oracle     {} full table scan(s)", o.ora_full_scans);
     }
     if o.undrilled_segments > 0 {
         println!(

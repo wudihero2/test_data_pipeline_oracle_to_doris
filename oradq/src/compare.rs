@@ -82,6 +82,21 @@ pub struct Outcome {
     pub oracle_s: f64,
     pub doris_s: f64,
     pub fetch_s: f64,
+    /// Oracle full table scans this run made (each counted once however many ROWID parts)
+    pub ora_full_scans: usize,
+    /// hash keys: the key scan of the differing segments
+    pub key_scan: Option<KeyScan>,
+}
+
+#[derive(Default, Debug, Clone)]
+pub struct KeyScan {
+    pub segments: usize,
+    pub oracle_rows: usize,
+    pub doris_rows: usize,
+    /// keys whose checksum (or row count) differs: these are fetched by key
+    pub keys_differ: usize,
+    /// why the key scan's differing keys could not be fetched by key (segments fetched instead)
+    pub fallback: Option<String>,
 }
 
 #[derive(Default)]
@@ -192,12 +207,17 @@ impl Engine<'_> {
     /// Checksums of one grid level on both sides, in parallel.
     fn agg_level(&mut self, g: &Grid, parent: Option<(&Grid, &[i128])>) -> Result<(Agg, Agg), BoxError> {
         let plan = self.plan;
+        // full scans (level 0, or any level with a hash key) are split by ROWID range; with a
+        // hash key every segment goes in one statement (one scan, not one per chunk)
+        let full_scan = parent.is_none() || plan.ctx.key == KeyMode::Hash;
         let id_chunks: Vec<Option<(&Grid, &[i128])>> = match parent {
             None => vec![None],
+            Some((pg, ids)) if full_scan => vec![Some((pg, ids))],
             Some((pg, ids)) => ids.chunks(500).map(|c| Some((pg, c))).collect(),
         };
-        // full scans (level 0, or any level with a hash key) are split by ROWID range
-        let full_scan = parent.is_none() || plan.ctx.key == KeyMode::Hash;
+        if full_scan {
+            self.out.ora_full_scans += 1;
+        }
         let mut ora_sql = Vec::new();
         for p in &id_chunks {
             if full_scan && !self.rowids.is_empty() {
@@ -311,6 +331,156 @@ impl Engine<'_> {
         }
     }
 
+    /// Hash keys. Every level is a full scan of both tables, so drill only while the
+    /// differing segments hold more than --key-scan-rows rows; then one key scan returns
+    /// (key, row checksum) of every row in them, and only the keys that differ are fetched,
+    /// by key (index lookups), for the row compare and the recheck.
+    fn search_hash(&mut self, g0: Grid) -> Result<Option<(Grid, Vec<i128>)>, BoxError> {
+        let f = self.opts.fanout as i128;
+        let (oa, da) = self.agg_level(&g0, None)?;
+        self.out.oracle_rows = oa.values().map(|v| v.0).sum();
+        self.out.doris_rows = da.values().map(|v| v.0).sum();
+        self.out.segments = oa.keys().chain(da.keys()).collect::<std::collections::BTreeSet<_>>().len();
+        let (mut g, mut oa, mut da) = (g0, oa, da);
+        let mut depth = 0;
+        loop {
+            let ids: std::collections::BTreeSet<i128> = oa.keys().chain(da.keys()).copied().collect();
+            let mut differ: Vec<(i128, i128)> = Vec::new();
+            let mut min_diff: i128 = 0;
+            for id in ids {
+                let a = oa.get(&id).copied().unwrap_or((0, 0));
+                let b = da.get(&id).copied().unwrap_or((0, 0));
+                if a != b || (depth == 0 && self.opts.force_key_scan) {
+                    min_diff += (a.0 - b.0).abs();
+                    differ.push((id, a.0.max(b.0)));
+                }
+            }
+            if depth == 0 {
+                self.out.segments_diff = differ.len();
+            }
+            let total: i128 = differ.iter().map(|x| x.1).sum();
+            self.out.levels = depth + 1;
+            let scan_budget = self.opts.key_scan_rows as i128;
+            let key_scan = total <= scan_budget || g.w == 1;
+            self.say(&format!(
+                "  level {depth}: segment width {}, {} differ ({} rows) -> {}",
+                g.w,
+                differ.len(),
+                total,
+                if differ.is_empty() { "done" } else if key_scan { "key scan" } else { "split" }
+            ));
+            if differ.is_empty() {
+                return Ok(None);
+            }
+            if min_diff > self.opts.max_fetch_rows as i128 {
+                // more differing rows than --max-fetch-rows: report the counts, look no further
+                self.out.undrilled_segments += differ.len();
+                self.out.undrilled_rows_est += total;
+                self.say("  too many differences to fetch row by row (--max-fetch-rows); stopping here");
+                return Ok(None);
+            }
+            if key_scan {
+                // at most --key-scan-rows rows (the first segment always)
+                let mut kept = Vec::new();
+                let mut acc: i128 = 0;
+                for (id, rows) in differ {
+                    if kept.is_empty() || acc + rows <= scan_budget {
+                        acc += rows;
+                        kept.push(id);
+                    } else {
+                        self.out.undrilled_segments += 1;
+                        self.out.undrilled_rows_est += rows;
+                    }
+                }
+                return Ok(Some((g, kept)));
+            }
+            let parent: Vec<i128> = differ.iter().map(|x| x.0).collect();
+            let child = Grid { lo: g.lo, w: (g.w / f).max(1) };
+            let (coa, cda) = self.agg_level(&child, Some((&g, &parent)))?;
+            (g, oa, da) = (child, coa, cda);
+            depth += 1;
+        }
+    }
+
+    /// (key, checksum) of every row in these hash segments on both sides; returns the
+    /// row-compare targets: by key when possible, else the segments themselves.
+    /// The third value: rows the by-key fetch must find (Oracle, Doris).
+    fn key_scan(&mut self, g: &Grid, ids: &[i128]) -> Result<(Vec<(String, String)>, bool, (usize, usize)), BoxError> {
+        let plan = self.plan;
+        let ora_sql: Vec<String> = if self.rowids.is_empty() {
+            vec![plan.ora_key_scan(g, ids, None)]
+        } else {
+            self.rowids.iter().map(|r| plan.ora_key_scan(g, ids, Some(r))).collect()
+        };
+        let doris_sql = plan.doris_key_scan(g, ids);
+        self.out.ora_full_scans += 1;
+        let t = Instant::now();
+        let workers = self.opts.workers;
+        let (ora_res, doris_res) = std::thread::scope(|sc| {
+            let o = sc.spawn(|| {
+                let t = Instant::now();
+                (self.ora.query_all(&ora_sql, workers), t.elapsed().as_secs_f64())
+            });
+            let t = Instant::now();
+            let d = self.doris.query(&doris_sql);
+            (o.join().expect("oracle thread"), (d, t.elapsed().as_secs_f64()))
+        });
+        self.out.oracle_s += ora_res.1;
+        self.out.doris_s += doris_res.1;
+        let ora_rows = ora_res.0?;
+        let doris_rows = vec![doris_res.0?];
+        let mut ks = KeyScan {
+            segments: ids.len(),
+            oracle_rows: ora_rows.iter().map(|r| r.len()).sum(),
+            doris_rows: doris_rows[0].len(),
+            ..Default::default()
+        };
+        let (om, dm, unkeyed) = crate::sample::key_hashes(plan, ora_rows, doris_rows);
+        let mut lits = Vec::new();
+        let mut unusable = 0;
+        let mut expect = (0, 0);
+        let keys: std::collections::BTreeSet<&crate::sample::Key> = om.keys().chain(dm.keys()).collect();
+        for k in keys {
+            if !crate::sample::same(om.get(k), dm.get(k)) {
+                ks.keys_differ += 1;
+                expect.0 += om.get(k).map_or(0, |v| v.len());
+                expect.1 += dm.get(k).map_or(0, |v| v.len());
+                match plan.key_lits(k) {
+                    Some(l) => lits.push(l),
+                    None => unusable += 1,
+                }
+            }
+        }
+        self.say(&format!(
+            "  key scan of {} segment(s): {} Oracle / {} Doris rows, {} key(s) differ, {:.1} s",
+            ids.len(),
+            ks.oracle_rows,
+            ks.doris_rows,
+            ks.keys_differ,
+            t.elapsed().as_secs_f64()
+        ));
+        // a key with a NULL part, or one no literal can express, cannot be fetched by key:
+        // fetch the segments instead (full scans, but correct)
+        ks.fallback = if unkeyed > 0 {
+            Some(format!("{unkeyed} row(s) with a NULL key part"))
+        } else if unusable > 0 {
+            Some(format!("{unusable} key(s) not expressible as literals"))
+        } else {
+            None
+        };
+        let res = if ks.fallback.is_some() {
+            (self.segment_targets(g, ids), true, expect)
+        } else {
+            (lits.chunks(500).map(|c| plan.key_filters(c, true)).collect(), false, expect)
+        };
+        self.out.key_scan = Some(ks);
+        Ok(res)
+    }
+
+    fn segment_targets(&self, g: &Grid, ids: &[i128]) -> Vec<(String, String)> {
+        ids.chunks(1000).map(|c| (self.plan.ora_rows_filter(g, c), self.plan.doris_rows_filter(g, c))).collect()
+    }
+
     fn fetch_oracle(&self, filter: &str, ncols: usize) -> Result<Vec<Vec<Option<Vec<u8>>>>, BoxError> {
         static SEQ: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
         let mut cfg = self.ora_cfg.clone();
@@ -335,8 +505,12 @@ impl Engine<'_> {
     /// read through ora2doris (exactly the text that was loaded); where it refuses a value (one
     /// the load would have rejected), that part is compared on the SQL canonical text instead
     /// (per-column MD5 on both sides).
-    fn fetch(&mut self, targets: &[(String, String)]) -> Result<Fetched, BoxError> {
+    /// `full_scan`: the Oracle filters cannot use an index (hash segments); counted.
+    fn fetch(&mut self, targets: &[(String, String)], full_scan: bool) -> Result<Fetched, BoxError> {
         let t = Instant::now();
+        if full_scan {
+            self.out.ora_full_scans += targets.len();
+        }
         let ncols = self.plan.pairs.len();
         let mut f = Fetched::default();
         for (of, df) in targets {
@@ -472,6 +646,25 @@ impl Engine<'_> {
     }
 
     pub fn run(&mut self, g0: Grid) -> Result<(), BoxError> {
+        if self.plan.ctx.key == KeyMode::Hash {
+            let Some((g, ids)) = self.search_hash(g0)? else { return Ok(()) };
+            self.out.leaf_segments = ids.len();
+            let (targets, full_scan, expect) = self.key_scan(&g, &ids)?;
+            if full_scan || self.compare_rows_expect(&targets, false, Some(expect))? {
+                return if full_scan { self.compare_rows(&targets, true) } else { Ok(()) };
+            }
+            // a key the scan saw was not found again by key: its value does not survive the
+            // trip to a literal and back (a BC date, broken multibyte text, a character Oracle
+            // converts differently from the loader). Fetch the segments instead.
+            let (o, d) = (self.out.rows_fetched_oracle, self.out.rows_fetched_doris);
+            let why = format!("by-key fetch found {o} of {} Oracle / {d} of {} Doris rows", expect.0, expect.1);
+            self.say(&format!("  {why}: fetching the segments instead"));
+            if let Some(ks) = self.out.key_scan.as_mut() {
+                ks.fallback = Some(why);
+            }
+            let targets = self.segment_targets(&g, &ids);
+            return self.compare_rows(&targets, true);
+        }
         let leaves = self.search(g0)?;
         self.out.leaf_segments = leaves.iter().map(|l| l.1.len()).sum();
         let mut targets = Vec::new();
@@ -480,38 +673,49 @@ impl Engine<'_> {
                 targets.push((self.plan.ora_rows_filter(g, chunk), self.plan.doris_rows_filter(g, chunk)));
             }
         }
-        self.compare_rows(&targets)
+        self.compare_rows(&targets, false)
     }
 
     /// Fetches the targets on both sides, compares row by row, and after --recheck-delay
     /// fetches them again: only differences seen both times are kept.
-    pub fn compare_rows(&mut self, targets: &[(String, String)]) -> Result<(), BoxError> {
+    pub fn compare_rows(&mut self, targets: &[(String, String)], full_scan: bool) -> Result<(), BoxError> {
+        self.compare_rows_expect(targets, full_scan, None).map(|_| ())
+    }
+
+    /// As compare_rows; with `expect`, returns false (and compares nothing) when the first fetch
+    /// finds fewer rows than that on either side.
+    fn compare_rows_expect(&mut self, targets: &[(String, String)], full_scan: bool, expect: Option<(usize, usize)>) -> Result<bool, BoxError> {
         if targets.is_empty() {
-            return Ok(());
+            return Ok(true);
         }
         let leaves = targets;
-        let f = self.fetch(leaves)?;
+        let f = self.fetch(leaves, full_scan)?;
         self.out.rows_fetched_oracle = f.o.len() + f.co.len();
         self.out.rows_fetched_doris = f.d.len() + f.cd.len();
         self.out.refused = f.refused.clone();
+        if let Some((eo, ed)) = expect {
+            if self.out.rows_fetched_oracle < eo || self.out.rows_fetched_doris < ed {
+                return Ok(false);
+            }
+        }
         let first = self.compare_all(&f);
         self.out.first_pass = first.len();
         self.say(&format!("  fetched {} Oracle / {} Doris rows: {} differences", self.out.rows_fetched_oracle, self.out.rows_fetched_doris, first.len()));
         if first.is_empty() || self.opts.recheck_delay == 0 {
             self.out.diffs = first;
-            return Ok(());
+            return Ok(true);
         }
         // rows changed in Oracle after the scan and not yet loaded show up as differences:
         // look again later, keep only what is still different
         self.say(&format!("  rechecking in {} s", self.opts.recheck_delay));
         std::thread::sleep(Duration::from_secs(self.opts.recheck_delay));
-        let f2 = self.fetch(leaves)?;
+        let f2 = self.fetch(leaves, full_scan)?;
         let second = self.compare_all(&f2);
         let firsts: std::collections::HashSet<(Kind, Vec<String>)> = first.iter().map(|x| (x.kind, x.key.clone())).collect();
         let persistent: Vec<Diff> = second.into_iter().filter(|x| firsts.contains(&(x.kind, x.key.clone()))).collect();
         self.out.resolved_on_recheck = first.len() - persistent.len().min(first.len());
         self.out.diffs = persistent;
-        Ok(())
+        Ok(true)
     }
 }
 

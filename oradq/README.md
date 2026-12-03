@@ -66,12 +66,35 @@ oradq 不搬資料，而是**讓兩個資料庫各自算「指紋」，只傳指
 - **MD5 的實作**：Oracle 12c 以上用 `STANDARD_HASH`，11g 用 `DBMS_OBFUSCATION_TOOLKIT.MD5`；Doris 用 `md5()`。
 - **主鍵是單一整數時**，直接用主鍵值分段，所以下鑽時 Oracle 能走主鍵索引。其他主鍵（複合鍵、文字鍵）用主鍵的 MD5 分段。
 
+### 非整數主鍵：Oracle 只掃 2 次全表
+
+用主鍵 MD5 分段時，同一段的主鍵散在整張表各處，條件 `FLOOR(主鍵MD5/寬度) IN (...)` 用不到索引。所以如果像整數主鍵一樣「一層一層切下去、最後撈這幾段的明細、重查再撈一次」，**每一步都是一次全表掃描**，十億筆會掃 4～5 次。
+
+非整數主鍵改成：
+
+```
+1. 第 0 層（全表掃描第 1 次）
+     依表的統計資訊自動分段，約每 1000 筆一段（4096 ～ 1048576 段）
+     每段回傳 (筆數, 指紋總和)，找出不同的段
+2. 主鍵掃描（全表掃描第 2 次）
+     只對不同的段，兩邊各回傳「每筆的主鍵 + 該筆指紋」，不回傳整筆
+     在 oradq 裡依主鍵對照指紋 → 得到真正不同的主鍵（通常只有幾筆）
+3. 撈明細、重查：用這些主鍵查
+     Oracle：(A, B) IN ((...), (...))  → INLIST ITERATOR + INDEX UNIQUE SCAN
+     Doris ：每欄 IN 縮小範圍 + 精確條件 → short key 索引
+```
+
+- 不同的段加起來超過 `--key-scan-rows`（預設 100 萬筆）時，才先往下切一層，這會多一次全表掃描。
+- Oracle 端「只取這些段」的條件，段數多時改用 `IN (SELECT column_value FROM TABLE(sys.ODCINUMBERLIST(...)))`：Oracle 會做 hash semi join，每筆只查一次。若寫成 1000 個值的 `IN` list，每筆要逐一比對，本機實測全表掃描的 CPU 會變成 7 倍。`sys.ODCINUMBERLIST` 是內建型別，不需要額外權限。
+- 主鍵有 NULL 的列（只可能出現在 Doris），或主鍵沒辦法寫成常數時，退回原本「依段撈明細」的作法（會多掃全表），報表會註明。
+- 報表的 `oracle  N full table scan(s)` 是這次 Oracle 全表掃描的次數。
+
 **逐筆比對用的是載入時的同一套轉換：** 撈明細時，Oracle 端呼叫 ora2doris 的讀取程式，包括它的編碼解碼、造字表和數字/日期轉文字。所以比對的是 ora2doris 當初送進 Doris 的那段文字，不是 Oracle 自己轉的。
 
 - 若某個值 ora2doris 轉不了（載入時本來就會被拒絕），那幾段改用 SQL 算的每欄 MD5 比對，結果通常是 `MISSING_IN_DORIS`。
 - 若 Oracle 自己轉不了某些文字（ORA-12703，例如 Big5 只剩半個字），雜湊階段就不在 SQL 裡轉碼，含非 ASCII 字元的列改由逐筆比對處理。
 
-**正在寫入的表：** 掃描期間 Oracle 剛改、還沒同步到 Doris 的列，第一次一定不一致。oradq 會在 `--recheck-delay` 秒後重撈這些段再比一次，兩次都不一致才算差異，報表裡會列出「重查後消失」的筆數。
+**正在寫入的表：** 掃描期間 Oracle 剛改、還沒同步到 Doris 的列，第一次一定不一致。oradq 會在 `--recheck-delay` 秒後再撈一次比對，兩次都不一致才算差異，報表裡會列出「重查後消失」的筆數。重查時，整數主鍵撈同樣的主鍵範圍（走索引），其他主鍵撈同樣的那幾個主鍵（走索引），都不會再掃全表。
 
 ## 抽樣模式（`--sample N`）：不掃全表
 
@@ -143,7 +166,8 @@ oradq ... --oracle-where "t.UPDATED_AT >= TRUNC(SYSDATE) - 1" \
 |---|---|---|
 | `--workers N` | 4 | Oracle 全表掃描用幾個 session，依 ROWID 範圍分工。需要 `SELECT` sys.dba_extents/dba_objects 的權限（和 ora2doris 相同），沒有權限就只用 1 個 |
 | `--oracle-parallel N` | 0 | 加 `PARALLEL(t N)` hint；沒有 dba_extents 權限時的替代方案 |
-| `--segments N` | 4096 | 第一層分幾段 |
+| `--segments N` | 自動 | 第一層分幾段。整數主鍵 4096；其他主鍵依統計資訊約每 1000 筆一段（4096 ～ 1048576） |
+| `--key-scan-rows N` | 1,000,000 | 非整數主鍵：不同的段合計不超過這個筆數，就直接做主鍵掃描；超過才再切一層（多一次全表掃描） |
 | `--fanout N` | 16 | 不一致的段再切成幾段 |
 | `--fetch-rows N` | 20000 | 段小於這個筆數就直接撈明細 |
 | `--max-fetch-rows N` | 2,000,000 | 差異多到超過這個筆數時，不再撈明細，只報各段的筆數（例如 Doris 整張表是空的） |
@@ -259,6 +283,26 @@ TIMESTAMP WITH TIME ZONE 不能當 Oracle 主鍵（ORA-02329），所以沒有�
 
 測試表留在 Oracle 的 `DQPK_*` 和 Doris 的 `dqpk.pk_*`，每次執行會重建。
 
+### 沒有 dba_extents、不能平行（`--workers 1`）
+
+模擬最嚴格的權限：Oracle 只用 1 個 session、不切 ROWID、不加 PARALLEL。一千萬筆，非整數主鍵（hash 分段），故意做 5 個差異：
+
+| 主鍵 | 兩邊一致 | 有 5 個差異 | 主鍵掃描 |
+|---|---|---|---|
+| VARCHAR2(60 CHAR) | 13.7 s，Oracle 全表掃描 1 次 | 19.5 s，2 次 | 5 段、12,292 筆（主鍵 + 指紋） |
+| VARCHAR2 + NUMBER | 15.4 s，1 次 | 20.6 s，2 次 | 5 段、12,170 筆 |
+| NUMBER + DATE + VARCHAR2 | 17.7 s，1 次 | 25.8 s，2 次 | 5 段、12,318 筆 |
+
+從 `V$SQL_PLAN` 看到的執行計劃（20 萬筆的兩欄主鍵表）：
+
+| 步驟 | Oracle 執行計劃 |
+|---|---|
+| 第 0 層 | `TABLE ACCESS FULL` + `HASH GROUP BY` |
+| 主鍵掃描 | `TABLE ACCESS FULL` |
+| 撈明細、重查 | `INLIST ITERATOR` + `INDEX UNIQUE SCAN`（同一個 cursor） |
+
+另外用 `ORADQ_ARGS="--pk ID,C --force-key-scan" python3 oradq/scripts/tc_suite.py` 把 255 種型別、編碼的值放進主鍵，強制每筆都走主鍵掃描和依主鍵回查。能當主鍵的型別全部判定正確，包括上面「回不去」的主鍵。
+
 ## 已知限制
 
 - **規範化文字兩邊算得不一樣**的情況。結果仍然正確，但那幾段每次都要逐筆比，比較慢：
@@ -268,6 +312,10 @@ TIMESTAMP WITH TIME ZONE 不能當 Oracle 主鍵（ORA-02329），所以沒有�
 - **CLOB/NCLOB**：雜湊階段只涵蓋「長度 + 前 950 個字」，其餘部分只在撈明細時比對。若兩邊長度相同、只有後段不同，就抓不到。
 - **不比對的型別**：RAW/BLOB/LONG/INTERVAL/JSON 等。執行時會列在 `columns_skipped`，可用 `--exclude-columns` 排除。
 - **NVARCHAR2 在非 Unicode 的資料庫裡**：Oracle 端會先轉成資料庫字元集，不在其中的字會變成 `?`，那些列改由逐筆比對處理。
+- **主鍵的值本身「回不去」**：西元前的日期、壞掉的多位元組文字、Oracle 和 ora2doris 轉法不同的字（造字）。這種主鍵用常數回查時，Oracle 找不到原本那筆：
+  - 完整比對：撈明細時發現有主鍵沒撈到，就改成依段撈明細（多一次全表掃描），報表的 `key scan` 那行會註明。結果正確。
+  - 抽樣：這種主鍵算進 `unusable keys`（未驗證），不會算成一致。
+- **非整數主鍵的文字超過約 4000 bytes**：算分段用的主鍵 MD5 會出現 ORA-01489。
 - **只在本機的 Oracle 23ai 和 Doris 4.1.5 上實測過**：
   - Oracle 11g（`DBMS_OBFUSCATION_TOOLKIT`）的路徑還沒有實機驗證；
   - 公司的 Doris 若是 2.x，`char()`、`regexp_replace` 等函式要再確認。

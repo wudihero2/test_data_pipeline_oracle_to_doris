@@ -195,6 +195,11 @@ fn oradq(table: &str, dtable: &str, extra: &[&str]) -> Run {
     Run { rc: code, out, counts, seg_diff }
 }
 
+/// "oracle     N full table scan(s)" of an oradq report.
+fn ora_scans(out: &str) -> String {
+    out.split(" full table scan(s)").next().and_then(|s| s.rsplit(' ').next()).unwrap_or("?").to_string()
+}
+
 /// Text of one "plan:" section of oradq --show-plans output.
 fn plan_section<'a>(out: &'a str, title: &str) -> &'a str {
     out.split("  plan: ").find(|s| s.starts_with(title)).unwrap_or("")
@@ -380,7 +385,9 @@ fn main() {
             .and_then(|v| v.parse().ok())
             .unwrap_or(0);
         let doris_ok = key_filtered > 0;
-        if !(ora_lookup_ok && ora_sample_ok && doris_ok) {
+        // on a small table the optimizer may rightly prefer a full scan to 500 index lookups:
+        // the plans only count on big tables
+        if big && !(ora_lookup_ok && ora_sample_ok && doris_ok) {
             fail(format!("plans: oracle lookup index {ora_lookup_ok}, oracle sample {ora_sample_ok}, doris short key {doris_ok}"), &samp0.out);
         }
         let ora_scan = os.lines().find(|l| l.contains("SAMPLE")).map(|l| l.split('|').nth(3).unwrap_or("").trim().to_string()).unwrap_or_default();
@@ -414,13 +421,17 @@ fn main() {
             }
             ok &= planted_ok(&samp) && ora_lookup_ok && ora_sample_ok && doris_ok && shared_ok && from_o > 0 && from_d > 0;
             format!(
-                "{:<10} {:<4} {:<44} insert {:>4.0}s load {:>4.1}s | full {:>4.1}s | sample {}+{} keys {:>4.1}s (draw {:>4}s, lookup {:>4}s) | {} + index; {} cursor, {} execs | Doris key-range {}k | found {:?}",
+                "{:<10} {:<4} {:<44} insert {:>4.0}s load {:>4.1}s | full {:>4.1}s ({} ora scans; with diffs {:>4.1}s, {} ora scans{}) | sample {}+{} keys {:>4.1}s (draw {:>4}s, lookup {:>4}s) | {} + index; {} cursor, {} execs | Doris key-range {}k | found {:?}",
                 c.name,
                 if ok { "PASS" } else { "FAIL" },
                 c.keys.iter().map(|k| k.1).collect::<Vec<_>>().join(" + "),
                 insert_s,
                 load_s,
                 total_secs(&full0.out),
+                ora_scans(&full0.out),
+                total_secs(&full.out),
+                ora_scans(&full.out),
+                full.out.lines().find(|l| l.trim_start().starts_with("key scan ")).map(|l| format!(", {}", l.trim())).unwrap_or_default(),
                 from_o,
                 from_d,
                 total_secs(&samp0.out),
@@ -441,7 +452,7 @@ fn main() {
             if !planted_ok(&small) {
                 fail(format!("small sample reported more than planted: {:?}", small.counts), &small.out);
             }
-            ok &= all.counts == want && planted_ok(&small) && ora_lookup_ok && ora_sample_ok && doris_ok;
+            ok &= all.counts == want && planted_ok(&small);
             let s = &small.counts;
             format!(
                 "{:<10} {:<4} key {:<45} full {:?}  sample-all {:?}  sample-300 {:?}",

@@ -3,7 +3,9 @@
 as left by ora2doris/scripts/run_test_cases.py) and checks the verdict against the case:
 exact/null/exact_from_oracle -> the load kept every value, so oradq must say OK (exit 0);
 reject/plan_error -> nothing was loaded, so oradq must report the row missing (exit 1).
-Run on the host: python3 oradq/scripts/tc_suite.py   (uses oradq/dev.sh)"""
+Run on the host: python3 oradq/scripts/tc_suite.py   (uses oradq/dev.sh)
+Extra oradq options from $ORADQ_ARGS, e.g. ORADQ_ARGS="--pk ID,C --force-key-scan": the value
+column becomes part of a hash key and every row goes through the key scan and by-key fetch."""
 import json, os, re, shlex, subprocess, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -30,7 +32,7 @@ for c in spec["cases"]:
         continue
     cmd = ["./target/release/oradq", "--dsn", "oracle:1521/FREEPDB1", "--user", "app", "--password", "app",
            "--table", t, "--doris-host", "doris-fe", "--doris-table", "tc." + t.lower(), "--recheck-delay", "0",
-           "--workers", "1", "--quiet"] + args
+           "--workers", "1", "--quiet"] + args + shlex.split(os.environ.get("ORADQ_ARGS", ""))
     lines.append(f"echo '@@@ {c['id']}'; {shlex.join(cmd)} 2>&1; echo \"@@rc $?\"")
     cases.append((c, cmd))
 p = subprocess.run([os.path.join(ROOT, "dev.sh"), "\n".join(lines)], capture_output=True, text=True)
