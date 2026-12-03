@@ -306,6 +306,8 @@ impl<'e> Conn<'e> {
         for (i, b) in bind_bufs.iter_mut().enumerate() {
             st.bind_str(i as u32 + 1, b)?;
         }
+        // control queries can return thousands of small rows (e.g. per-bucket aggregates)
+        st.set_attr_u32(OCI_ATTR_PREFETCH_ROWS, 1000)?;
         const W: usize = 4000;
         let n = cols.len();
         let mut data = vec![0u8; n * W];

@@ -113,6 +113,12 @@ pub struct Config {
     pub tz_utc: bool,
     pub atomic: bool,
     pub no_schema_check: bool,
+    /// split a --table read into ROWID ranges (false: one plain query, e.g. an indexed --where)
+    pub split: bool,
+    /// no progress lines on stderr (library callers)
+    pub quiet: bool,
+    /// with --columns *: only these table columns, in this order (library callers)
+    pub pick: Option<Vec<String>>,
 }
 
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -183,6 +189,16 @@ fn env(k: &str) -> Option<String> {
 
 impl Config {
     pub fn from_args() -> Result<Config, String> {
+        Self::parse(std::env::args_os().skip(1))
+    }
+
+    /// Parses ora2doris options (without the program name). Loads the cp950 table, so call it
+    /// once per process.
+    pub fn parse<I>(args: I) -> Result<Config, String>
+    where
+        I: IntoIterator,
+        I::Item: Into<std::ffi::OsString>,
+    {
         use lexopt::prelude::*;
         let mut c = Config {
             dsn: env("ORA_DSN").unwrap_or_default(),
@@ -223,8 +239,11 @@ impl Config {
             tz_utc: true,
             atomic: true,
             no_schema_check: false,
+            split: true,
+            quiet: false,
+            pick: None,
         };
-        let mut p = lexopt::Parser::from_env();
+        let mut p = lexopt::Parser::from_args(args);
         let e = |x: lexopt::Error| x.to_string();
         let num = |v: std::ffi::OsString| -> Result<usize, String> {
             v.string().map_err(|x| x.to_string())?.parse::<usize>().map_err(|x| x.to_string())
