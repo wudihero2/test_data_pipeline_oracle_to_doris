@@ -155,7 +155,7 @@ BashOperator(
 | ROWID 範圍切分 | 從 `dba_extents` 算出 ROWID 區間，依 block 數平均分給 worker | 每個 session 只掃自己的 extent。用 `id BETWEEN` 切的話，每個 worker 都要掃一次全表 |
 | 一個 worker 一個 chunked Stream Load | 1 MB 一個 HTTP chunk，手寫的 HTTP/1.1 | Doris 一邊收資料一邊寫入，和讀 Oracle 重疊進行 |
 | SDU 64 KB | EZConnect 的 DSN 自動加上 `(SDU=65535)` | 每個網路封包變大、封包數變少，OCI 解析的開銷少 7% |
-| array size 256 | 每組 buffer 約 0.75 MB | buffer 留在 CPU 快取裡，轉換 CPU 少一半，記憶體也少 |
+| array size 5000（預設） | 每次 fetch 取 5000 列；欄位宣告很寬（例如 LOB）時，會被 `--fetch-buffer-mb` 自動壓低 | 每次 fetch 就是一次網路來回。Oracle 和程式不在同一台機器時，來回次數決定讀取速度（見「6. 效能 → 網路延遲」）。如果 Oracle 就在同一台主機，可以用 `--array-size 256`：buffer 留在 CPU 快取，轉換 CPU 少一半，記憶體也少 |
 | `memtable_on_sink_node: true` | Stream Load header | Doris 寫入時間少 26%，BE CPU 少 30% |
 | `Expect: 100-continue` | 先等 Doris 回應 header 再開始讀 Oracle | label 重複、權限錯誤這類問題在讀資料前就失敗；FE 的 307 redirect 也能自動跟著轉 |
 
@@ -232,6 +232,8 @@ BashOperator(
 
 以下數字都是分段優化後的新預設值，開源版也用同樣的設定（SDU、sink node、array size）：
 
+> **注意：** 本節的數字是在本機（網路延遲接近 0）用 `--array-size 256` 量的。預設值後來改成 5000，原因見下面的「網路延遲」。在本機，5000 和 256 的端到端時間差不多，但記憶體用得比較多。
+
 | 項目 | ora2doris | rust-oracle / ODPI-C thick |
 |---|---|---|
 | bench_wide 只讀 Oracle（100 萬列、568 MB CSV） | **0.34 s ≈ 295 萬列/s、1.67 GB/s** | 2.13 s（47 萬列/s） |
@@ -247,7 +249,7 @@ BashOperator(
 | 段 | 量法 | 試過的做法 | 結果 | 採用 |
 |---|---|---|---|---|
 | ① Oracle → OCI | `--output fetch-only`（只抓不轉換），`scripts/seg1_oci.sh` | SDU 64 KB / 2 MB、prefetch、文字改用 SQLT_LVC | **SDU 64 KB：時間 −8%、CPU −7%**（封包變大，OCI 解析的封包數變少）。2 MB 沒有比 64 KB 更好；prefetch 反而變慢；LVC 沒有幫助 | `--sdu 65535` 設為預設 |
-| ② 轉 CSV | fetch-only 和 null 的差值，依欄位型別拆開量，`scripts/seg12.sh` | NUMBER 改用兩位數對照表；array size 100–1000 | **array 1000 → 256：轉換 CPU 0.87 → 0.41 core·s**（buffer 留在 CPU 快取裡），記憶體 115 → 65 MB。NUMBER 對照表的差異量不出來 | `--array-size 256` 設為預設 |
+| ② 轉 CSV | fetch-only 和 null 的差值，依欄位型別拆開量，`scripts/seg12.sh` | NUMBER 改用兩位數對照表；array size 100–1000 | **array 1000 → 256：轉換 CPU 0.87 → 0.41 core·s**（buffer 留在 CPU 快取裡），記憶體 115 → 65 MB。NUMBER 對照表的差異量不出來 | `--array-size 256` 設為預設（後來因為網路延遲改成 5000，見下方） |
 | ③ HTTP 傳送 | chunk 64 KB / 1 MB / 8 MB、Content-Length、分段送 | — | 差異都小於雜訊 | 維持 1 MB |
 | ④ Doris 寫入 | 不經過 Oracle，直接灌現成檔案，同時量 BE CPU，`scripts/seg4_doris*.sh` | memtable_on_sink_node、表壓縮 LZ4/ZSTD、bucket 4/8/16、BE flush 並行度、**Arrow 格式** | **`memtable_on_sink_node: true`：Doris 時間 −26%（1.00 → 0.74 s）、BE CPU −30%**。表改 LZ4 −12%，但和 sink node 疊加沒有再變快。Arrow 反而更慢（1.1–1.4 s），因為 Doris 讀 Arrow 花的 CPU 比讀 CSV 還多 | header 預設帶 `memtable_on_sink_node: true` |
 | 整體 | 優化前和優化後交錯跑 5 輪，每輪都驗 checksum，`scripts/e2e_before_after.sh` | — | **1.35 s → 1.09 s（−19%）**，74 萬 → 91 萬列/s | — |
@@ -302,6 +304,73 @@ BashOperator(
 - **chunk 大小和傳輸方式：** 64 KB、1 MB、8 MB 的 chunk，以及 Content-Length、切成 32/64 MB 分段，每種跑 3 輪，彼此的差異都小於雜訊（±0.4 s）。
 - **正式環境要更快，要從 Doris 端著手：** 多台 BE（不同 worker 或 pod 指向不同 BE）、bucket 數配合並行度，並讓 Oracle、程式和 Doris 跑在不同的機器上。
 
+### 網路延遲：array size 和 chunk 大小（tc netem 模擬）
+
+本機的 Oracle、Doris 和程式在同一個 VM 裡，網路延遲接近 0，但正式環境不會是這樣。這裡用 Linux 的 `tc netem`，在程式所在容器的對外流量上，依目的地 IP 分別對 Oracle 或 Doris 加延遲。表中的「+X ms」是每次來回多出來的時間。腳本：`scripts/netem_latency.sh`、`scripts/netem_block.sh`；原始結果：`results/netem_latency.log`、`results/netem_block.log`。
+
+**A. 只對 Oracle 加延遲**（bench_wide 100 萬列，`--output null` 只讀不寫）：
+
+| 增加的來回延遲 | 1 worker / array 256 | 1 worker / 1000 | 1 worker / 5000 | 8 worker / 256 | 8 worker / 1000 | 8 worker / 5000 |
+|---|---|---|---|---|---|---|
+| 0 ms | 1.63 s | 1.16 s | 1.19 s | 0.44 s | 0.42 s | 0.48 s |
+| +1 ms | 6.09 s | 2.37 s | 1.42 s | 0.84 s | 0.45 s | 0.47 s |
+| +5 ms | 24.13 s | 6.98 s | 2.38 s | 3.22 s | 1.10 s | 0.79 s |
+| +20 ms | **85.61 s** | 23.50 s | 6.25 s | 11.72 s | 3.70 s | **1.64 s** |
+
+> 讀取時間 ≈ (列數 ÷ 每次 fetch 的列數) × 來回延遲 ÷ worker 數
+
+- **原因：** OCI 的 array fetch 是一問一答，每一批都要等一次來回。例如 +20 ms、array 256：100 萬 ÷ 256 ≈ 3900 次 × 20 ms ≈ 78 秒，實測 85.6 秒。
+- **只多 1 ms 就差很多：** 單一 session、array 256 從 1.6 秒變成 6.1 秒。同機房的來回延遲通常是 0.2～1 ms，跨機房或跨可用區（AZ）是 1～5 ms 以上。
+- **沒有 `dba_extents` 權限時只能用 1 個 worker**，這時 array size 的影響最大。
+- **預設改成 5000 的原因：** 來回延遲 5 ms 以內時，5000 已經拿回大部分的速度；20 ms 時，100 萬列仍然要 200 次來回（約 4 秒），還想更快就要增加 worker 數。
+
+**B. 只對 Doris 加延遲**（實際寫入、2PC，8 worker、array 256）：
+
+| 增加的來回延遲 | chunk 64 KB | chunk 1 MB | chunk 8 MB |
+|---|---|---|---|
+| 0 ms | 4.38 s | 2.69 s | 2.67 s |
+| +5 ms | 2.94 s | 2.99 s | 2.84 s |
+| +20 ms | 3.83 s | 3.44 s | 4.56 s |
+
+資料是單向串流送出，不用每個 chunk 都等回應，只有開始（`Expect: 100-continue`）和 commit 時各多幾次來回，所以延遲對 Doris 端的影響很小，chunk 大小也看不出差異。0 ms 時 64 KB 的 4.38 秒，應該是 TRUNCATE 之後第一次寫入的雜訊。
+
+**C. 對 Doris 加延遲並限制 1 Gbps**（8 worker、array 256，每種跑 2 輪）：「累積多一點再送」有沒有用？
+
+| 每次送出 | 0 ms 延遲 | +20 ms 延遲 | 峰值記憶體 |
+|---|---|---|---|
+| **1 MB（預設）** | **5.08 / 4.93 s** | **5.68 / 5.68 s** | **104 MB** |
+| 8 MB | 5.06 / 5.19 s | 6.18 / 8.67 s | 約 490 MB |
+| 32 MB | 5.41 / 5.17 s | 7.00 / 6.00 s | 589 MB |
+| 128 MB | 5.78 / 5.40 s | 6.00 / 7.50 s | 589 MB |
+
+- **沒有用：** chunk 越大，Doris 要等越久才拿到第一批資料，網路有時閒置、有時一次塞進一大批，速度不會變快、結果的波動變大，記憶體多了 5～6 倍。1 MB 在兩種情況下都最快、最穩定。
+- **頻寬才是瓶頸：** 1 MB 時大約每秒 112 MB 的 CSV，幾乎把 1 Gbps 用滿了。頻寬不夠時，有幫助的是 `--compress lz4`，把 chunk 改大沒有用。
+
+**本機（延遲接近 0）：預設 5000 和 256 的比較**（bench_wide 端到端，8 worker，交錯 3 輪）：
+
+| `--array-size` | 端到端 | 轉換 CPU（所有 worker 加總） | 峰值記憶體 |
+|---|---|---|---|
+| 256 | 3.13 / 1.84 / 1.73 s | 3.05 / 1.68 / 1.47 s | 102–104 MB |
+| 5000 | 2.10 / 1.82 / 2.03 s | 4.55 / 3.07 / 3.52 s | 421–436 MB |
+
+在延遲接近 0 的環境，5000 沒有比較快，轉換 CPU 和記憶體反而比較多（buffer 放不進 CPU 快取）。Oracle 和程式在同一台主機時，可以用 `--array-size 256`。
+
+**怎麼量正式環境的延遲：** 要在**程式實際執行的機器上**量（Airflow worker 或 pod），從自己的電腦量不準。TCP 建立連線剛好要一次來回，很多環境會擋 ping，但連得上 port 就能量：
+
+```bash
+python3 - <<'EOF'
+import socket, time, statistics
+for host, port in [("oracle-host", 1521), ("doris-be", 8040), ("doris-fe", 8030)]:
+    ts = []
+    for _ in range(20):
+        t = time.perf_counter(); socket.create_connection((host, port), timeout=3).close()
+        ts.append((time.perf_counter() - t) * 1000); time.sleep(0.1)
+    print(f"{host}:{port}  中位數 {statistics.median(ts):.2f} ms  最小 {min(ts):.2f}  最大 {max(ts):.2f}")
+EOF
+```
+
+也可以用程式本身量：同一張表用 `--workers 1 --output null`，分別跑 `--array-size 256` 和 `5000`。兩次 `oracle_read_s` 的差，除以減少的來回次數（列數/256 − 列數/5000），就是每次來回的實際成本（網路加上 Oracle 處理一次 fetch 的時間）。
+
 ### 記憶體
 
 峰值 RSS（`/usr/bin/time`）：
@@ -309,7 +378,9 @@ BashOperator(
 | 情境 | ora2doris | 開源 thick |
 |---|---|---|
 | 只載入 client 函式庫 + 連線 | 24 MB | — |
-| 一般表，8 個 worker，新預設 array 256 | **65 MB** | 106 MB（同設定） |
+| **一般表，8 個 worker，目前預設 array 5000**（bench_wide 每列 2.8 KB，實測 3 輪） | **421–436 MB** | — |
+| 一般表，8 個 worker，`--array-size 256`（同一版程式、同一次實測） | 102–104 MB | — |
+| 一般表，8 個 worker，array 256（較早的版本） | 65 MB | 106 MB（同設定） |
 | 一般表，1 / 4 / 8 / 16 個 worker，舊 array 1000 | 35 / 70 / 115 / 209 MB | 8 個 worker：257 MB |
 | LOB 表，8 個 worker（預設） | **233 MB** | 580 MB |
 | LOB 表，8 個 worker，`--fetch-buffer-mb 16` | 148 MB | — |
@@ -318,14 +389,17 @@ BashOperator(
 
 - **用量組成：**
   - 固定約 24 MB；
-  - 每個 worker 約 11–12 MB：3 組 fetch buffer、輪流使用的 1 MB CSV block，以及 OCI session。
+  - 每個 worker：3 組 fetch buffer（3 × 每次 fetch 的列數 × 每列寬度），加上約 12 MB（輪流使用的 1 MB CSV block 和 OCI session）。
+  - 每列寬度是各欄**宣告的最大長度**加總（每欄再加 4 bytes），不是實際資料的長度。例如 `VARCHAR2(4000)` 每列都會預留 4000 bytes。啟動時 log 會逐欄印出 `fetch N B`，也會印出實際的 `N rows per fetch`。
+  - 例：bench_wide 每列 2797 B × 5000 列 × 3 組 ≈ 40 MB，每個 worker 約 52 MB，8 個 worker 約 440 MB，和實測一致。
 - **和表的大小無關：** buffer 會重複使用，不會把整張表放進記憶體。
 - **LOB 表：**
   - 每組 buffer 最多佔用 `--fetch-buffer-mb`。
   - Linux 只把真正寫到的部分算進記憶體，所以實測遠低於上限。
   - 最壞情況：24 MB + worker 數 × 3 × fetch-buffer-mb。
 - **Pod 記憶體上限建議：**
-  - 一般表：約 30 MB + 15 MB × worker 數；
+  - 一般表：30 MB + worker 數 × (3 × 每次列數 × 每列寬度 + 20 MB)。預設 array 5000 時，每列 1 KB 約每個 worker 35 MB、3 KB 約 65 MB。
+  - 記憶體吃緊時，用 `--array-size 1000`～`2000`：延遲 1 ms 左右時，速度和 5000 差不多（見上面的表 A）。
   - 有 LOB 的表：30 MB + worker 數 × (3 × fetch-buffer-mb + 20 MB)。
 
 **省下的記憶體拿來累積多一點再送，有沒有用？沒有**（`scripts/accumulate.sh`，結果在 `results/accumulate.log`，3 輪中位數）：
@@ -366,6 +440,18 @@ BashOperator(
 - **`memtable_on_sink_node: true`（預設帶上）**：讓接收資料的 BE 直接組 memtable，省掉一次內部資料搬移。實測 Doris 時間少 26%、BE CPU 少 30%。Doris 2.1 以上才支援，舊版會忽略這個 header；要關掉可以用 `--header memtable_on_sink_node:false`。
 - **建表建議**：`"compression" = "LZ4"` 比預設值少 12% 寫入時間，代價是儲存空間稍大，看你們的取捨。只當資料落地用、沒有依 key 範圍查詢需求的 ODS 表，可以再加 `"enable_duplicate_without_keys_by_default" = "true"`（不排序），或 `DISTRIBUTED BY RANDOM` 加 header `load_to_single_tablet:true`，BE CPU 可再少 9–14%（見 `report2.html`）。也試過 Arrow 格式，比 CSV 慢，所以不採用。
 - **Oracle 連線數**：每次執行會開「worker 數 + 1」條 session，非 AL32UTF8 的情況是「+ 2」。DBA 設的 sessions/processes 上限要算進去。如果超過上限，或連續快速執行，會出現 `ORA-12516`。
+- **Stream Load 的 timeout（大表一定要看）：** ora2doris 每個 worker 只開一個 Stream Load，從頭開到整張表讀完，所以一個 load 的時間大約等於整個 job 的時間。有三個 FE 設定（下面是 Doris 4.1.5 的預設值；舊版可能比較小，請用 `ADMIN SHOW FRONTEND CONFIG LIKE '%timeout_second%';` 查）：
+
+  | FE 設定 | 4.1.5 預設 | 意思 |
+  |---|---|---|
+  | `stream_load_default_timeout_second` | 259200（3 天） | 沒帶 `timeout` header 時使用的 timeout |
+  | `max_stream_load_timeout_second` | 259200（3 天） | `timeout` header 能設的上限，超過會被拒絕 |
+  | `stream_load_default_precommit_timeout_second` | 3600（1 小時） | 2PC 模式下，precommit 之後最多能等多久才 commit |
+
+  - 用 `--header timeout:N` 設定，N 大約是預估總時間的 2～3 倍。
+  - **2PC 的 1 小時：** 最快的 worker 會先 precommit，然後等最慢的 worker 跑完才一起 commit。如果兩者的完成時間差超過 1 小時，先 precommit 的 transaction 可能已經被 Doris abort，最後 commit 會失敗。大表跑超過 1 小時的話，請 Doris 管理員把這個值調到大於整個 job 的時間（這個設定只能在 FE 改，不能用 header 改）。這個逾時行為是依設定名稱判斷的，還沒有實際驗證。
+  - **不要用「累積到某個時間或大小才送」來避開 timeout：** timeout 限制的是一個 load 從開始到結束的時間，跟每次送多少資料無關。改成累積再送，讀 Oracle 和寫 Doris 就會變成輪流做事、記憶體變大、背壓也會失效。表 C 和 `results/accumulate.log` 都量過，不會變快。
+- **每跑一次，每個 tablet 多幾個版本：** 每個 commit 的 load，會在它寫到的每個 tablet 各產生 1 個版本，跟資料量和 chunk 數無關。所以每跑一次，每個 tablet 多出「worker 數」個版本（實測：TRUNCATE 之後用 8 個 worker 載入一次，8 個 tablet 都是 `Version 9`，也就是從 1 增加了 8）。2PC 不會增加版本數。如果改成每隔一段時間就開一個新的 load，版本數會乘上 load 數，compaction 的壓力也會跟著變大。同一張表跑得很頻繁時（例如每 15 分鐘一次），要確認 compaction 跟得上。
 - **`--doris-url` 可以填 FE（8030）：** 程式會跟著 307 跳到 BE。但直接填 BE 的 8040 少一次轉跳。
 - **超過 Doris 型別範圍的值：** 在非 strict mode 下 Doris 會存成 NULL。需要的話加 `--header strict_mode:true`，讓載入直接失敗。
 
@@ -391,6 +477,27 @@ BashOperator(
 
 - **還沒有連過真正的舊版資料庫：** 本機 Mac 上，Oracle 11g XE 在 x86 模擬下無法啟動（`ORA-00443: PMON did not start`）。
 - 推到 S3、再同步到 pod 的注意事項請看 `../docs/BUILD_AND_DEPLOY.md`。
+
+### 不能 git clone 時：整包貼一次就好
+
+公司環境不能 clone GitHub 的話，不用一個檔案一個檔案複製。`../tools/paste_bundle.py` 會把 ora2doris 和 oradq 的原始碼打包成**一個純文字的 shell script**（`../dist/paste-bundle.sh`）。每個檔案都是一段可以直接閱讀的 heredoc，最後會用 SHA-256 檢查每個檔案；只要貼的過程漏掉或改到任何一個字元，就會失敗並告訴你是哪個檔案。
+
+```bash
+# 在這邊產生（commit 後 push，就能在 GitHub 網頁上打開）
+python3 tools/paste_bundle.py                    # 全部，約 660 KB
+python3 tools/paste_bundle.py --no-tests         # 不含測試資料和測試腳本，約 440 KB
+python3 tools/paste_bundle.py --max-kb 200       # 太大貼不進去時，切成好幾份
+python3 tools/paste_bundle.py --since <commit>   # 只打包某個 commit 之後改過的檔案（刪掉的檔案也會刪）
+```
+
+在公司那邊：
+
+1. 在 GitHub 網頁上打開 `dist/paste-bundle.sh`，按 **Raw**，全選、複製。
+2. 貼到編輯器，存成 `paste-bundle.sh`。
+3. 執行 `bash paste-bundle.sh 目標目錄`，看到 `OK: N file(s) written and verified` 就完成了。
+
+- 解開時會覆蓋同路徑的檔案。如果公司那份有自己改過，先解到新的目錄，再用 `diff -r` 比對。
+- 編譯還需要從 crates.io 下載相依套件（`Cargo.lock` 已經鎖定版本）。如果公司連不到 crates.io，要用公司內部的鏡像（Artifactory、Nexus 等），或直接帶編譯好的 binary 過去。
 
 ### 開發 / 測試
 

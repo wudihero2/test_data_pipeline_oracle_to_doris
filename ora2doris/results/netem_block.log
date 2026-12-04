@@ -1,0 +1,20 @@
+== C: delay + 1gbit to Doris only (2PC, workers 8, array 256), 2 rounds ==
+-- rtt +0 ms, 1gbit (probe doris 1.7 ms)
+round 1 block    1 MB  total   5.08 s  rows 1000000  mb/s   112  rss  104 MB
+round 1 block    8 MB  total   5.06 s  rows 1000000  mb/s   112  rss  496 MB
+round 1 block   32 MB  total   5.41 s  rows 1000000  mb/s   105  rss  589 MB
+round 1 block  128 MB  total   5.78 s  rows 1000000  mb/s    98  rss  589 MB
+round 2 block    1 MB  total   4.93 s  rows 1000000  mb/s   115  rss  104 MB
+round 2 block    8 MB  total   5.19 s  rows 1000000  mb/s   109  rss  496 MB
+round 2 block   32 MB  total   5.17 s  rows 1000000  mb/s   110  rss  589 MB
+round 2 block  128 MB  total   5.40 s  rows 1000000  mb/s   105  rss  589 MB
+-- rtt +20 ms, 1gbit (probe doris 21.9 ms)
+round 1 block    1 MB  total   5.68 s  rows 1000000  mb/s   100  rss  103 MB
+round 1 block    8 MB  total   6.18 s  rows 1000000  mb/s    92  rss  496 MB
+round 1 block   32 MB  total   7.00 s  rows 1000000  mb/s    81  rss  589 MB
+round 1 block  128 MB  total   6.00 s  rows 1000000  mb/s    95  rss  588 MB
+round 2 block    1 MB  total   5.68 s  rows 1000000  mb/s   100  rss  104 MB
+round 2 block    8 MB  total   8.67 s  rows 1000000  mb/s    65  rss  469 MB
+round 2 block   32 MB  total   6.00 s  rows 1000000  mb/s    95  rss  589 MB
+round 2 block  128 MB  total   7.50 s  rows 1000000  mb/s    76  rss  589 MB
+done

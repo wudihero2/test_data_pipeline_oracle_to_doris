@@ -10,9 +10,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        NUMBER                       fetch    22 B  check Decimal { int_max: 38, scale: 0 }",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.51
+  "secs": 0.44
  },
  {
   "id": "NUM-002",
@@ -25,9 +25,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        NUMBER                       fetch    22 B  check Decimal { int_max: 38, scale: 0 }",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.19
+  "secs": 0.2
  },
  {
   "id": "NUM-003",
@@ -40,9 +40,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        NUMBER                       fetch    22 B  check Int { min: -170141183460469231731687303715884105728, max: 170141183460469231731687303715884105727 }",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.18
+  "secs": 0.19
  },
  {
   "id": "NUM-004",
@@ -55,9 +55,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        NUMBER                       fetch    22 B  check Decimal { int_max: 0, scale: 38 }",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": -0.58
+  "secs": 0.18
  },
  {
   "id": "NUM-005",
@@ -70,9 +70,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        NUMBER                       fetch    22 B  check Decimal { int_max: 0, scale: 38 }",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.18
+  "secs": 0.19
  },
  {
   "id": "NUM-006",
@@ -85,9 +85,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        NUMBER                       fetch    22 B  check Decimal { int_max: 0, scale: 38 }",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 1.04
+  "secs": 0.18
  },
  {
   "id": "NUM-007",
@@ -100,9 +100,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        NUMBER                       fetch    22 B  check Decimal { int_max: 8, scale: 2 }",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.18
+  "secs": 0.19
  },
  {
   "id": "NUM-008",
@@ -115,9 +115,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        NUMBER                       fetch    22 B  check Decimal { int_max: 8, scale: 2 }",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.17
+  "secs": 0.22
  },
  {
   "id": "NUM-009",
@@ -130,9 +130,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        NUMBER                       fetch    22 B  check Decimal { int_max: 8, scale: 2 }",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.16
+  "secs": 0.2
  },
  {
   "id": "NUM-010",
@@ -145,9 +145,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        NUMBER                       fetch    22 B  check Decimal { int_max: 8, scale: 2 }",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.17
+  "secs": 0.18
  },
  {
   "id": "NUM-011",
@@ -160,9 +160,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        NUMBER                       fetch    22 B  check Decimal { int_max: 8, scale: 2 }",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.17
+  "secs": 0.18
  },
  {
   "id": "NUM-012",
@@ -175,9 +175,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        NUMBER                       fetch    22 B  check Decimal { int_max: 8, scale: 2 }",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.17
+  "secs": 0.19
  },
  {
   "id": "NUM-013",
@@ -190,9 +190,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        NUMBER                       fetch    22 B  check Decimal { int_max: 8, scale: 2 }",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.17
+  "secs": 0.19
  },
  {
   "id": "NUM-014",
@@ -205,7 +205,7 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        NUMBER                       fetch    22 B  check Decimal { int_max: 7, scale: 0 }",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
   "secs": 0.17
  },
@@ -220,9 +220,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        NUMBER                       fetch    22 B  check Decimal { int_max: 7, scale: 0 }",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.17
+  "secs": 0.19
  },
  {
   "id": "NUM-016",
@@ -235,9 +235,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        NUMBER                       fetch    22 B  check Decimal { int_max: 0, scale: 5 }",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.18
+  "secs": 0.17
  },
  {
   "id": "NUM-017",
@@ -250,9 +250,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        NUMBER                       fetch    22 B  check Decimal { int_max: 14, scale: 4 }",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.18
+  "secs": 0.19
  },
  {
   "id": "NUM-018",
@@ -265,9 +265,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        NUMBER                       fetch    22 B  check Decimal { int_max: 28, scale: 10 }",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.19
+  "secs": 0.18
  },
  {
   "id": "NUM-019",
@@ -280,7 +280,7 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
   "secs": 0.17
  },
@@ -295,7 +295,7 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
   "secs": 0.17
  },
@@ -310,24 +310,24 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.17
+  "secs": 0.18
  },
  {
   "id": "NUM-022",
   "status": "PASS",
-  "detail": "  worker 0: column C: 9223372036854775808 is outside the target integer range -9223372036854775808..9223372036854775807 at ROWID AAATzzAAYAAAvy2AAA (worker 0)",
+  "detail": "  worker 0: column C: 9223372036854775808 is outside the target integer range -9223372036854775808..9223372036854775807 at ROWID AAAUJxAAYAAAvy0AAA (worker 0)",
   "expect": "reject",
   "oracle_type": "NUMBER(19,0)",
   "doris_type": "BIGINT",
   "simulated_charset": false,
   "stderr_tail": [
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit",
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit",
    "error: 1 worker(s) failed:",
-   "  worker 0: column C: 9223372036854775808 is outside the target integer range -9223372036854775808..9223372036854775807 at ROWID AAATzzAAYAAAvy2AAA (worker 0)"
+   "  worker 0: column C: 9223372036854775808 is outside the target integer range -9223372036854775808..9223372036854775807 at ROWID AAAUJxAAYAAAvy0AAA (worker 0)"
   ],
-  "secs": 0.11
+  "secs": 0.12
  },
  {
   "id": "NUM-023",
@@ -340,9 +340,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        NUMBER                       fetch    22 B  check Int { min: -170141183460469231731687303715884105728, max: 170141183460469231731687303715884105727 }",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.18
+  "secs": 0.19
  },
  {
   "id": "NUM-024",
@@ -355,9 +355,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        NUMBER                       fetch    22 B  check Int { min: -128, max: 127 }",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.16
+  "secs": 0.19
  },
  {
   "id": "NUM-025",
@@ -370,9 +370,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        NUMBER                       fetch    22 B  check Int { min: -128, max: 127 }",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.17
+  "secs": 0.18
  },
  {
   "id": "NUM-026",
@@ -385,9 +385,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        NUMBER                       fetch    22 B  check Int { min: -32768, max: 32767 }",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.16
+  "secs": 0.25
  },
  {
   "id": "NUM-027",
@@ -400,9 +400,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        NUMBER                       fetch    22 B  check Int { min: -32768, max: 32767 }",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.16
+  "secs": 0.17
  },
  {
   "id": "NUM-028",
@@ -415,9 +415,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        NUMBER                       fetch    22 B  check Int { min: -2147483648, max: 2147483647 }",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.16
+  "secs": 0.18
  },
  {
   "id": "NUM-029",
@@ -430,7 +430,7 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        NUMBER                       fetch    22 B  check Int { min: -2147483648, max: 2147483647 }",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
   "secs": 0.19
  },
@@ -445,7 +445,7 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
   "secs": 0.17
  },
@@ -460,7 +460,7 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
   "secs": 0.17
  },
@@ -475,9 +475,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        NUMBER                       fetch    22 B  check Decimal { int_max: 38, scale: 0 }",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.17
+  "secs": 0.2
  },
  {
   "id": "NUM-033",
@@ -490,9 +490,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        NUMBER                       fetch    22 B  check Bytes(256)",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.18
+  "secs": 0.17
  },
  {
   "id": "NUM-034",
@@ -505,9 +505,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        NUMBER                       fetch    22 B  check Bytes(256)",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.16
+  "secs": 0.17
  },
  {
   "id": "NUM-035",
@@ -520,9 +520,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        NUMBER                       fetch    22 B  check Bytes(256)",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.16
+  "secs": 0.31
  },
  {
   "id": "NUM-036",
@@ -535,9 +535,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        NUMBER                       fetch    22 B  check Bytes(256)",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.18
+  "secs": -0.62
  },
  {
   "id": "NUM-037",
@@ -550,9 +550,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        NUMBER                       fetch    22 B  check Bytes(256)",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.16
+  "secs": 1.09
  },
  {
   "id": "NUM-038",
@@ -565,9 +565,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        NUMBER                       fetch    22 B  check Bytes(256)",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.16
+  "secs": 0.19
  },
  {
   "id": "NUM-039",
@@ -580,9 +580,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        NUMBER                       fetch    22 B  check Bytes(256)",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.16
+  "secs": 0.2
  },
  {
   "id": "NUM-040",
@@ -595,9 +595,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        NUMBER                       fetch    22 B  check Bytes(256)",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.17
+  "secs": 0.2
  },
  {
   "id": "NUM-041",
@@ -610,9 +610,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        NUMBER                       fetch    22 B  check Bytes(256)",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.18
+  "secs": 0.17
  },
  {
   "id": "NUM-042",
@@ -625,9 +625,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        NUMBER                       fetch    22 B  check Bytes(256)",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.16
+  "secs": 0.18
  },
  {
   "id": "NUM-043",
@@ -640,9 +640,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        NUMBER                       fetch    22 B  check Bytes(256)",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.17
+  "secs": 0.18
  },
  {
   "id": "NUM-044",
@@ -655,9 +655,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        NUMBER                       fetch    22 B  check Bytes(256)",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.16
+  "secs": 0.19
  },
  {
   "id": "NUM-045",
@@ -670,9 +670,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        NUMBER                       fetch    22 B  check Bytes(256)",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.18
+  "secs": 0.17
  },
  {
   "id": "NUM-046",
@@ -685,9 +685,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        NUMBER                       fetch    22 B  check Bytes(256)",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.18
+  "secs": 0.17
  },
  {
   "id": "NUM-047",
@@ -700,24 +700,24 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        NUMBER                       fetch    22 B  check Decimal { int_max: 36, scale: 40 }",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.16
+  "secs": 0.17
  },
  {
   "id": "NUM-048",
   "status": "PASS",
-  "detail": "  worker 0: column C: 0.3333333333333333333333333333333333333333 has 40 decimal places, target scale is 10 (would be rounded) at ROWID AAAT0nAAYAAAv5WAAA (worke",
+  "detail": "  worker 0: column C: 0.3333333333333333333333333333333333333333 has 40 decimal places, target scale is 10 (would be rounded) at ROWID AAAUKlAAYAAAv5UAAA (worke",
   "expect": "reject",
   "oracle_type": "NUMBER",
   "doris_type": "DECIMAL(38,10)",
   "simulated_charset": false,
   "stderr_tail": [
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit",
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit",
    "error: 1 worker(s) failed:",
-   "  worker 0: column C: 0.3333333333333333333333333333333333333333 has 40 decimal places, target scale is 10 (would be rounded) at ROWID AAAT0nAAYAAAv5WAAA (worker 0)"
+   "  worker 0: column C: 0.3333333333333333333333333333333333333333 has 40 decimal places, target scale is 10 (would be rounded) at ROWID AAAUKlAAYAAAv5UAAA (worker 0)"
   ],
-  "secs": 0.09
+  "secs": 0.11
  },
  {
   "id": "NUM-049",
@@ -728,11 +728,11 @@
   "doris_type": "DECIMAL(38,10)",
   "simulated_charset": false,
   "stderr_tail": [
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit",
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit",
    "error: 1 worker(s) failed:",
-   "  worker 0: column C: 0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001 has 130 decimal places, target scale is 10 (would be rounded) at ROWID AAAT0pAAYAAAv5mAAA (worker 0)"
+   "  worker 0: column C: 0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001 has 130 decimal places, target scale is 10 (would be rounded) at ROWID AAAUKnAAYAAAv5kAAA (worker 0)"
   ],
-  "secs": 0.1
+  "secs": 0.11
  },
  {
   "id": "NUM-050",
@@ -743,11 +743,11 @@
   "doris_type": "DECIMAL(38,0)",
   "simulated_charset": false,
   "stderr_tail": [
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit",
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit",
    "error: 1 worker(s) failed:",
-   "  worker 0: column C: 100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000 has 126 integer digits, target allows 38 (overflow) at ROWID AAAT0rAAYAAAv52AAA (worker 0)"
+   "  worker 0: column C: 100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000 has 126 integer digits, target allows 38 (overflow) at ROWID AAAUKpAAYAAAv50AAA (worker 0)"
   ],
-  "secs": 0.1
+  "secs": 0.14
  },
  {
   "id": "NUM-051",
@@ -760,9 +760,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        NUMBER                       fetch    22 B  check Bytes(256)",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.17
+  "secs": 0.18
  },
  {
   "id": "NUM-052",
@@ -775,9 +775,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        NUMBER                       fetch    22 B  check Decimal { int_max: 8, scale: 2 }",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.16
+  "secs": 0.17
  },
  {
   "id": "FLOAT-001",
@@ -790,9 +790,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        BINARY_FLOAT                 fetch     4 B",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.17
+  "secs": 0.18
  },
  {
   "id": "FLOAT-002",
@@ -805,9 +805,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        BINARY_FLOAT                 fetch     4 B",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.16
+  "secs": 0.2
  },
  {
   "id": "FLOAT-003",
@@ -820,9 +820,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        BINARY_FLOAT                 fetch     4 B",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.16
+  "secs": 0.17
  },
  {
   "id": "FLOAT-004",
@@ -835,9 +835,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        BINARY_FLOAT                 fetch     4 B",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.17
+  "secs": 0.18
  },
  {
   "id": "FLOAT-005",
@@ -850,9 +850,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        BINARY_FLOAT                 fetch     4 B",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.17
+  "secs": 0.2
  },
  {
   "id": "FLOAT-006",
@@ -865,7 +865,7 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        BINARY_FLOAT                 fetch     4 B",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
   "secs": 0.17
  },
@@ -880,9 +880,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        BINARY_FLOAT                 fetch     4 B",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.18
+  "secs": 0.17
  },
  {
   "id": "FLOAT-008",
@@ -895,9 +895,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        BINARY_FLOAT                 fetch     4 B",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.18
+  "secs": 0.17
  },
  {
   "id": "FLOAT-009",
@@ -910,9 +910,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        BINARY_FLOAT                 fetch     4 B",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.18
+  "secs": 0.17
  },
  {
   "id": "FLOAT-010",
@@ -925,9 +925,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        BINARY_FLOAT                 fetch     4 B",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.17
+  "secs": 0.16
  },
  {
   "id": "FLOAT-011",
@@ -940,9 +940,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        BINARY_DOUBLE                fetch     8 B",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.19
+  "secs": 0.17
  },
  {
   "id": "FLOAT-012",
@@ -955,9 +955,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        BINARY_DOUBLE                fetch     8 B",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.18
+  "secs": 0.22
  },
  {
   "id": "FLOAT-013",
@@ -970,9 +970,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        BINARY_DOUBLE                fetch     8 B",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": -0.7
+  "secs": 0.19
  },
  {
   "id": "FLOAT-014",
@@ -985,9 +985,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        BINARY_DOUBLE                fetch     8 B",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.17
+  "secs": 0.19
  },
  {
   "id": "FLOAT-015",
@@ -1000,9 +1000,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        BINARY_DOUBLE                fetch     8 B",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 1.0
+  "secs": 0.17
  },
  {
   "id": "FLOAT-016",
@@ -1015,9 +1015,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        BINARY_DOUBLE                fetch     8 B",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.19
+  "secs": 0.17
  },
  {
   "id": "FLOAT-017",
@@ -1030,7 +1030,7 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        BINARY_DOUBLE                fetch     8 B",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
   "secs": 0.17
  },
@@ -1045,9 +1045,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        BINARY_DOUBLE                fetch     8 B",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.2
+  "secs": 0.17
  },
  {
   "id": "FLOAT-019",
@@ -1060,9 +1060,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        BINARY_DOUBLE                fetch     8 B",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.16
+  "secs": 0.17
  },
  {
   "id": "FLOAT-020",
@@ -1075,7 +1075,7 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        BINARY_DOUBLE                fetch     8 B",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
   "secs": 0.17
  },
@@ -1090,7 +1090,7 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        BINARY_DOUBLE                fetch     8 B",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
   "secs": 0.19
  },
@@ -1105,9 +1105,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        BINARY_DOUBLE                fetch     8 B",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.16
+  "secs": 0.18
  },
  {
   "id": "FLOAT-023",
@@ -1120,9 +1120,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        BINARY_DOUBLE                fetch     8 B",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.17
+  "secs": 0.18
  },
  {
   "id": "DATE-001",
@@ -1135,9 +1135,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        DATE                         fetch     7 B",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.17
+  "secs": 0.18
  },
  {
   "id": "DATE-002",
@@ -1150,9 +1150,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        DATE                         fetch     7 B",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.17
+  "secs": 0.2
  },
  {
   "id": "DATE-003",
@@ -1165,9 +1165,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        DATE                         fetch     7 B",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.17
+  "secs": 0.19
  },
  {
   "id": "DATE-004",
@@ -1180,7 +1180,7 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        DATE                         fetch     7 B",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
   "secs": 0.19
  },
@@ -1195,7 +1195,7 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        DATE                         fetch     7 B",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
   "secs": 0.18
  },
@@ -1210,9 +1210,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        DATE                         fetch     7 B",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.16
+  "secs": 0.19
  },
  {
   "id": "DATE-007",
@@ -1225,9 +1225,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        DATE                         fetch     7 B",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.16
+  "secs": 0.19
  },
  {
   "id": "DATE-008",
@@ -1240,9 +1240,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        DATE                         fetch     7 B",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.15
+  "secs": 0.18
  },
  {
   "id": "DATE-009",
@@ -1255,9 +1255,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        DATE                         fetch     7 B",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.15
+  "secs": 0.18
  },
  {
   "id": "DATE-010",
@@ -1270,9 +1270,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        DATE                         fetch     7 B",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.16
+  "secs": 0.21
  },
  {
   "id": "DATE-011",
@@ -1285,9 +1285,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        DATE                         fetch     7 B",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.15
+  "secs": 0.17
  },
  {
   "id": "DATE-012",
@@ -1300,9 +1300,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        DATE                         fetch     7 B",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.15
+  "secs": 0.18
  },
  {
   "id": "DATE-013",
@@ -1315,9 +1315,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        DATE                         fetch     7 B",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.16
+  "secs": 0.18
  },
  {
   "id": "DATE-014",
@@ -1330,9 +1330,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        DATE                         fetch     7 B",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.15
+  "secs": 0.17
  },
  {
   "id": "DATE-015",
@@ -1345,37 +1345,37 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        DATE                         fetch     7 B",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.15
+  "secs": 0.17
  },
  {
   "id": "DATE-016",
   "status": "PASS",
-  "detail": "  worker 0: column C: year -4712 is outside Doris DATETIME range 0001..9999 at ROWID AAAT19AAYAAAwB2AAA (worker 0)",
+  "detail": "  worker 0: column C: year -4712 is outside Doris DATETIME range 0001..9999 at ROWID AAAUL7AAYAAAwB0AAA (worker 0)",
   "expect": "reject",
   "oracle_type": "DATE",
   "doris_type": "DATETIME",
   "simulated_charset": false,
   "stderr_tail": [
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit",
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit",
    "error: 1 worker(s) failed:",
-   "  worker 0: column C: year -4712 is outside Doris DATETIME range 0001..9999 at ROWID AAAT19AAYAAAwB2AAA (worker 0)"
+   "  worker 0: column C: year -4712 is outside Doris DATETIME range 0001..9999 at ROWID AAAUL7AAYAAAwB0AAA (worker 0)"
   ],
   "secs": 0.1
  },
  {
   "id": "DATE-017",
   "status": "PASS",
-  "detail": "  worker 0: column C: year -1 is outside Doris DATETIME range 0001..9999 at ROWID AAAT1/AAYAAAwCGAAA (worker 0)",
+  "detail": "  worker 0: column C: year -1 is outside Doris DATETIME range 0001..9999 at ROWID AAAUL9AAYAAAwCEAAA (worker 0)",
   "expect": "reject",
   "oracle_type": "DATE",
   "doris_type": "DATETIME",
   "simulated_charset": false,
   "stderr_tail": [
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit",
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit",
    "error: 1 worker(s) failed:",
-   "  worker 0: column C: year -1 is outside Doris DATETIME range 0001..9999 at ROWID AAAT1/AAYAAAwCGAAA (worker 0)"
+   "  worker 0: column C: year -1 is outside Doris DATETIME range 0001..9999 at ROWID AAAUL9AAYAAAwCEAAA (worker 0)"
   ],
   "secs": 0.11
  },
@@ -1390,9 +1390,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        DATE                         fetch     7 B",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.16
+  "secs": -0.72
  },
  {
   "id": "DATE-019",
@@ -1407,7 +1407,7 @@
    "  1 extents -> 1 ROWID ranges over 4 workers",
    "error: plan: column C (DATE -> Doris date): Oracle DATE/TIMESTAMP carry a time of day; Doris DATE would drop it. Use DATETIME"
   ],
-  "secs": 0.07
+  "secs": 0.09
  },
  {
   "id": "TS-001",
@@ -1420,9 +1420,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        TIMESTAMP                    fetch     8 B",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.16
+  "secs": 1.08
  },
  {
   "id": "TS-002",
@@ -1435,9 +1435,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        TIMESTAMP                    fetch     8 B",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.16
+  "secs": 0.19
  },
  {
   "id": "TS-003",
@@ -1450,9 +1450,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        TIMESTAMP                    fetch     8 B",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.16
+  "secs": 0.2
  },
  {
   "id": "TS-004",
@@ -1465,9 +1465,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        TIMESTAMP                    fetch     8 B",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.16
+  "secs": 0.17
  },
  {
   "id": "TS-005",
@@ -1480,9 +1480,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        TIMESTAMP                    fetch     8 B",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.16
+  "secs": 0.19
  },
  {
   "id": "TS-006",
@@ -1495,9 +1495,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        TIMESTAMP                    fetch     8 B",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.2
+  "secs": 0.19
  },
  {
   "id": "TS-007",
@@ -1510,9 +1510,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        TIMESTAMP                    fetch     8 B",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.16
+  "secs": 0.17
  },
  {
   "id": "TS-008",
@@ -1525,9 +1525,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        TIMESTAMP                    fetch     8 B",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.16
+  "secs": 0.18
  },
  {
   "id": "TS-009",
@@ -1540,9 +1540,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        TIMESTAMP                    fetch     8 B",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.16
+  "secs": 0.18
  },
  {
   "id": "TS-010",
@@ -1555,9 +1555,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        TIMESTAMP                    fetch     8 B",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.16
+  "secs": 0.18
  },
  {
   "id": "TS-011",
@@ -1570,9 +1570,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        TIMESTAMP                    fetch     8 B",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.16
+  "secs": 0.2
  },
  {
   "id": "TS-012",
@@ -1585,9 +1585,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        TIMESTAMP                    fetch     8 B",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.16
+  "secs": 0.18
  },
  {
   "id": "TS-013",
@@ -1600,9 +1600,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        TIMESTAMP                    fetch     8 B",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.16
+  "secs": 0.2
  },
  {
   "id": "TS-014",
@@ -1615,9 +1615,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        TIMESTAMP                    fetch     8 B",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.16
+  "secs": 0.27
  },
  {
   "id": "TS-015",
@@ -1632,7 +1632,7 @@
    "  1 extents -> 1 ROWID ranges over 4 workers",
    "error: plan: column C (TIMESTAMP(6) -> Doris datetime): fractional seconds: source keeps 6 digits, DATETIME(0) would drop them; use DATETIME(6)"
   ],
-  "secs": 0.08
+  "secs": 0.11
  },
  {
   "id": "TSTZ-001",
@@ -1645,9 +1645,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        TIMESTAMP                    fetch     8 B",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.16
+  "secs": 0.19
  },
  {
   "id": "TSTZ-002",
@@ -1660,9 +1660,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        TIMESTAMP                    fetch     8 B",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.16
+  "secs": 0.29
  },
  {
   "id": "TSTZ-003",
@@ -1675,9 +1675,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        TIMESTAMP                    fetch     8 B",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.16
+  "secs": 0.2
  },
  {
   "id": "TSTZ-004",
@@ -1690,9 +1690,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        TIMESTAMP                    fetch     8 B",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.16
+  "secs": 0.2
  },
  {
   "id": "TSTZ-005",
@@ -1705,9 +1705,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        TIMESTAMP                    fetch     8 B",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.17
+  "secs": 0.18
  },
  {
   "id": "TSTZ-006",
@@ -1720,9 +1720,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        TIMESTAMP                    fetch     8 B",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.16
+  "secs": 0.17
  },
  {
   "id": "TSTZ-007",
@@ -1735,9 +1735,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        TIMESTAMP                    fetch     8 B",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.17
+  "secs": 0.2
  },
  {
   "id": "TSTZ-008",
@@ -1750,9 +1750,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        TIMESTAMP                    fetch     8 B",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.16
+  "secs": 0.19
  },
  {
   "id": "TSTZ-009",
@@ -1765,9 +1765,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        TIMESTAMP                    fetch     8 B",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.16
+  "secs": 0.18
  },
  {
   "id": "TSTZ-010",
@@ -1780,39 +1780,39 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        TIMESTAMP                    fetch     8 B",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.17
+  "secs": 0.18
  },
  {
   "id": "TSTZ-011",
   "status": "PASS",
-  "detail": "  worker 0: column C: year 10000 is outside Doris DATETIME range 0001..9999 at ROWID AAAT23AAYAAAwJGAAA (worker 0)",
+  "detail": "  worker 0: column C: year 10000 is outside Doris DATETIME range 0001..9999 at ROWID AAAUM1AAYAAAwJEAAA (worker 0)",
   "expect": "reject",
   "oracle_type": "TIMESTAMP(6) WITH TIME ZONE",
   "doris_type": "DATETIME(6)",
   "simulated_charset": false,
   "stderr_tail": [
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit",
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit",
    "error: 1 worker(s) failed:",
-   "  worker 0: column C: year 10000 is outside Doris DATETIME range 0001..9999 at ROWID AAAT23AAYAAAwJGAAA (worker 0)"
+   "  worker 0: column C: year 10000 is outside Doris DATETIME range 0001..9999 at ROWID AAAUM1AAYAAAwJEAAA (worker 0)"
   ],
-  "secs": 0.16
+  "secs": 0.13
  },
  {
   "id": "TSTZ-012",
   "status": "PASS",
-  "detail": "  worker 0: column C: year -1 is outside Doris DATETIME range 0001..9999 at ROWID AAAT25AAYAAAwJWAAA (worker 0)",
+  "detail": "  worker 0: column C: year -1 is outside Doris DATETIME range 0001..9999 at ROWID AAAUM3AAYAAAwJUAAA (worker 0)",
   "expect": "reject",
   "oracle_type": "TIMESTAMP(6) WITH TIME ZONE",
   "doris_type": "DATETIME(6)",
   "simulated_charset": false,
   "stderr_tail": [
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit",
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit",
    "error: 1 worker(s) failed:",
-   "  worker 0: column C: year -1 is outside Doris DATETIME range 0001..9999 at ROWID AAAT25AAYAAAwJWAAA (worker 0)"
+   "  worker 0: column C: year -1 is outside Doris DATETIME range 0001..9999 at ROWID AAAUM3AAYAAAwJUAAA (worker 0)"
   ],
-  "secs": 0.12
+  "secs": 0.11
  },
  {
   "id": "TSTZ-013",
@@ -1825,7 +1825,7 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        TIMESTAMP                    fetch     8 B",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
   "secs": 0.18
  },
@@ -1840,9 +1840,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        TIMESTAMP                    fetch     8 B",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.17
+  "secs": 0.18
  },
  {
   "id": "TSLTZ-002",
@@ -1855,7 +1855,7 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        TIMESTAMP                    fetch     8 B",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
   "secs": 0.18
  },
@@ -1870,7 +1870,7 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        TIMESTAMP                    fetch     8 B",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
   "secs": 0.17
  },
@@ -1885,9 +1885,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        INTERVAL YEAR TO MONTH       fetch    64 B -> utf-8  check Bytes(64)",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.17
+  "secs": 0.21
  },
  {
   "id": "INTERVAL-002",
@@ -1900,9 +1900,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        INTERVAL YEAR TO MONTH       fetch    64 B -> utf-8  check Bytes(64)",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": -0.65
+  "secs": 0.17
  },
  {
   "id": "INTERVAL-003",
@@ -1915,9 +1915,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        INTERVAL YEAR TO MONTH       fetch    64 B -> utf-8  check Bytes(64)",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.17
+  "secs": 0.22
  },
  {
   "id": "INTERVAL-004",
@@ -1930,9 +1930,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        INTERVAL YEAR TO MONTH       fetch    64 B -> utf-8  check Bytes(64)",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 1.0
+  "secs": 0.19
  },
  {
   "id": "INTERVAL-005",
@@ -1945,9 +1945,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        INTERVAL DAY TO SECOND       fetch    64 B -> utf-8  check Bytes(64)",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.16
+  "secs": 0.21
  },
  {
   "id": "INTERVAL-006",
@@ -1960,9 +1960,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        INTERVAL DAY TO SECOND       fetch    64 B -> utf-8  check Bytes(64)",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.16
+  "secs": 0.21
  },
  {
   "id": "INTERVAL-007",
@@ -1975,9 +1975,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        INTERVAL DAY TO SECOND       fetch    64 B -> utf-8  check Bytes(64)",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.18
+  "secs": 0.27
  },
  {
   "id": "INTERVAL-008",
@@ -1990,9 +1990,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        INTERVAL DAY TO SECOND       fetch    64 B -> utf-8  check Bytes(64)",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.16
+  "secs": 0.2
  },
  {
   "id": "INTERVAL-009",
@@ -2005,9 +2005,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        INTERVAL DAY TO SECOND       fetch    64 B -> utf-8  check Bytes(64)",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.17
+  "secs": 0.22
  },
  {
   "id": "TEXT-001",
@@ -2020,9 +2020,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        VARCHAR2                     fetch   400 B -> utf-8  check Bytes(400)",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.19
+  "secs": 0.21
  },
  {
   "id": "TEXT-002",
@@ -2035,7 +2035,7 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        VARCHAR2                     fetch   400 B -> utf-8  check Bytes(400)",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
   "secs": 0.2
  },
@@ -2050,9 +2050,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        VARCHAR2                     fetch   400 B -> utf-8  check Bytes(400)",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.16
+  "secs": 0.2
  },
  {
   "id": "TEXT-004",
@@ -2065,9 +2065,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        VARCHAR2                     fetch   400 B -> utf-8  check Bytes(400)",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.16
+  "secs": 0.19
  },
  {
   "id": "TEXT-005",
@@ -2080,9 +2080,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        VARCHAR2                     fetch   400 B -> utf-8  check Bytes(400)",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.16
+  "secs": 0.2
  },
  {
   "id": "TEXT-006",
@@ -2095,9 +2095,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        VARCHAR2                     fetch   400 B -> utf-8  check Bytes(400)",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.16
+  "secs": 0.17
  },
  {
   "id": "TEXT-007",
@@ -2110,9 +2110,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        VARCHAR2                     fetch   400 B -> utf-8  check Bytes(400)",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.16
+  "secs": 0.19
  },
  {
   "id": "TEXT-008",
@@ -2125,9 +2125,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        VARCHAR2                     fetch   400 B -> utf-8  check Bytes(400)",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.16
+  "secs": 0.28
  },
  {
   "id": "TEXT-009",
@@ -2140,9 +2140,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        VARCHAR2                     fetch   400 B -> utf-8  check Bytes(400)",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.16
+  "secs": 0.18
  },
  {
   "id": "TEXT-010",
@@ -2155,9 +2155,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        VARCHAR2                     fetch   400 B -> utf-8  check Bytes(400)",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.16
+  "secs": 0.18
  },
  {
   "id": "TEXT-011",
@@ -2170,9 +2170,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        VARCHAR2                     fetch   400 B -> utf-8  check Bytes(400)",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.16
+  "secs": 0.18
  },
  {
   "id": "TEXT-012",
@@ -2185,9 +2185,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        VARCHAR2                     fetch   400 B -> utf-8  check Bytes(400)",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.17
+  "secs": -0.71
  },
  {
   "id": "TEXT-013",
@@ -2200,9 +2200,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        VARCHAR2                     fetch   400 B -> utf-8  check Bytes(400)",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.16
+  "secs": 1.07
  },
  {
   "id": "TEXT-014",
@@ -2215,9 +2215,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        VARCHAR2                     fetch   400 B -> utf-8  check Bytes(400)",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.16
+  "secs": 0.18
  },
  {
   "id": "TEXT-015",
@@ -2230,9 +2230,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        VARCHAR2                     fetch   400 B -> utf-8  check Bytes(400)",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.16
+  "secs": 0.17
  },
  {
   "id": "TEXT-016",
@@ -2245,9 +2245,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        VARCHAR2                     fetch   400 B -> utf-8  check Bytes(400)",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.19
+  "secs": 0.17
  },
  {
   "id": "TEXT-017",
@@ -2260,9 +2260,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        VARCHAR2                     fetch   400 B -> utf-8  check Bytes(400)",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.16
+  "secs": 0.18
  },
  {
   "id": "TEXT-018",
@@ -2275,7 +2275,7 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        VARCHAR2                     fetch   400 B -> utf-8  check Bytes(400)",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
   "secs": 0.16
  },
@@ -2290,7 +2290,7 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        VARCHAR2                     fetch   400 B -> utf-8  check Bytes(400)",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
   "secs": 0.17
  },
@@ -2305,9 +2305,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        VARCHAR2                     fetch   400 B -> utf-8  check Bytes(400)",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.17
+  "secs": 0.18
  },
  {
   "id": "TEXT-021",
@@ -2320,9 +2320,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        VARCHAR2                     fetch   400 B -> utf-8  check Bytes(400)",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.16
+  "secs": 0.17
  },
  {
   "id": "TEXT-022",
@@ -2335,7 +2335,7 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        VARCHAR2                     fetch   400 B -> utf-8  check Bytes(400)",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
   "secs": 0.19
  },
@@ -2350,9 +2350,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        VARCHAR2                     fetch   400 B -> utf-8  check Bytes(400)",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.17
+  "secs": 0.21
  },
  {
   "id": "TEXT-024",
@@ -2365,9 +2365,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        VARCHAR2                     fetch   400 B -> utf-8  check Bytes(400)",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.16
+  "secs": 0.17
  },
  {
   "id": "TEXT-025",
@@ -2380,9 +2380,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        VARCHAR2                     fetch   400 B -> utf-8  check Bytes(400)",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.16
+  "secs": 0.18
  },
  {
   "id": "TEXT-026",
@@ -2395,7 +2395,7 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        VARCHAR2                     fetch   400 B -> utf-8  check Bytes(400)",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
   "secs": 0.17
  },
@@ -2410,9 +2410,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        VARCHAR2                     fetch   400 B -> utf-8  check Bytes(400)",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.16
+  "secs": 0.17
  },
  {
   "id": "TEXT-028",
@@ -2425,9 +2425,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        VARCHAR2                     fetch   400 B -> utf-8  check Bytes(400)",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.16
+  "secs": 0.17
  },
  {
   "id": "TEXT-029",
@@ -2440,9 +2440,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        VARCHAR2                     fetch   400 B -> utf-8  check Bytes(400)",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.17
+  "secs": 0.18
  },
  {
   "id": "TEXT-030",
@@ -2455,9 +2455,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        VARCHAR2                     fetch   400 B -> utf-8  check Bytes(400)",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.16
+  "secs": 0.17
  },
  {
   "id": "TEXT-031",
@@ -2470,9 +2470,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        VARCHAR2                     fetch   400 B -> utf-8  check Bytes(400)",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.17
+  "secs": 0.18
  },
  {
   "id": "TEXT-032",
@@ -2485,9 +2485,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        VARCHAR2                     fetch   400 B -> utf-8  check Bytes(400)",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.16
+  "secs": 0.17
  },
  {
   "id": "TEXT-033",
@@ -2500,9 +2500,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        VARCHAR2                     fetch   400 B -> utf-8  check Bytes(400)",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.16
+  "secs": 0.23
  },
  {
   "id": "TEXT-034",
@@ -2515,9 +2515,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        VARCHAR2                     fetch   400 B -> utf-8  check Bytes(400)",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.16
+  "secs": 0.17
  },
  {
   "id": "TEXT-035",
@@ -2530,7 +2530,7 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        VARCHAR2                     fetch   400 B -> utf-8  check Bytes(400)",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
   "secs": 0.17
  },
@@ -2545,9 +2545,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        VARCHAR2                     fetch  4000 B -> utf-8  check Bytes(4000)",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.16
+  "secs": 0.18
  },
  {
   "id": "TEXT-037",
@@ -2560,7 +2560,7 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        VARCHAR2                     fetch  4000 B -> utf-8  check Bytes(4000)",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
   "secs": 0.17
  },
@@ -2592,7 +2592,7 @@
    "  1 extents -> 1 ROWID ranges over 4 workers",
    "error: plan: column C (VARCHAR2 -> Doris varchar(10)): values can be up to 40 UTF-8 bytes, Doris varchar(10) holds 10 bytes (length counts bytes, not characters); use VARCHAR(40) or STRING, or --length-check value"
   ],
-  "secs": 0.08
+  "secs": 0.09
  },
  {
   "id": "TEXT-040",
@@ -2616,9 +2616,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        VARCHAR2                     fetch   400 B -> utf-8  check Bytes(400)",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.17
+  "secs": 0.16
  },
  {
   "id": "TEXT-042",
@@ -2631,9 +2631,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        CHAR                         fetch    10 B -> utf-8  check Bytes(40)",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.17
+  "secs": 0.18
  },
  {
   "id": "TEXT-043",
@@ -2646,7 +2646,7 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        CHAR                         fetch     1 B -> utf-8  check Bytes(40)",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
   "secs": 0.17
  },
@@ -2661,7 +2661,7 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        CHAR                         fetch    40 B -> utf-8  check Bytes(40)",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
   "secs": 0.17
  },
@@ -2676,9 +2676,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        CHAR                         fetch    10 B -> utf-8  check Bytes(40)",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.16
+  "secs": 0.17
  },
  {
   "id": "TEXT-046",
@@ -2691,9 +2691,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        CHAR                         fetch  2000 B -> utf-8  check Bytes(2000)",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.16
+  "secs": 0.17
  },
  {
   "id": "TEXT-047",
@@ -2706,9 +2706,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        CHAR                         fetch    10 B -> utf-8  check Bytes(40)",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.18
+  "secs": 0.17
  },
  {
   "id": "TEXT-048",
@@ -2721,39 +2721,39 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        VARCHAR2                     fetch    40 B -> utf-8  check Bytes(30)",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.17
+  "secs": 0.18
  },
  {
   "id": "TEXT-049",
   "status": "PASS",
-  "detail": "  worker 0: column C: value is 40 UTF-8 bytes, the Doris column holds 30 bytes at ROWID AAAT4zAAYAAAxk+AAA (worker 0)",
+  "detail": "  worker 0: column C: value is 40 UTF-8 bytes, the Doris column holds 30 bytes at ROWID AAAUOxAAYAAAxk8AAA (worker 0)",
   "expect": "reject",
   "oracle_type": "VARCHAR2(10 CHAR)",
   "doris_type": "VARCHAR(30)",
   "simulated_charset": false,
   "stderr_tail": [
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit",
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit",
    "error: 1 worker(s) failed:",
-   "  worker 0: column C: value is 40 UTF-8 bytes, the Doris column holds 30 bytes at ROWID AAAT4zAAYAAAxk+AAA (worker 0)"
+   "  worker 0: column C: value is 40 UTF-8 bytes, the Doris column holds 30 bytes at ROWID AAAUOxAAYAAAxk8AAA (worker 0)"
   ],
-  "secs": 0.12
+  "secs": 0.11
  },
  {
   "id": "TEXT-050",
   "status": "PASS",
-  "detail": "  worker 0: column C: value is 30 UTF-8 bytes, the Doris column holds 10 bytes at ROWID AAAT41AAYAAAxlOAAA (worker 0)",
+  "detail": "  worker 0: column C: value is 30 UTF-8 bytes, the Doris column holds 10 bytes at ROWID AAAUOzAAYAAAxlMAAA (worker 0)",
   "expect": "reject",
   "oracle_type": "VARCHAR2(10 CHAR)",
   "doris_type": "VARCHAR(10)",
   "simulated_charset": false,
   "stderr_tail": [
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit",
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit",
    "error: 1 worker(s) failed:",
-   "  worker 0: column C: value is 30 UTF-8 bytes, the Doris column holds 10 bytes at ROWID AAAT41AAYAAAxlOAAA (worker 0)"
+   "  worker 0: column C: value is 30 UTF-8 bytes, the Doris column holds 10 bytes at ROWID AAAUOzAAYAAAxlMAAA (worker 0)"
   ],
-  "secs": 0.1
+  "secs": 0.11
  },
  {
   "id": "NTEXT-001",
@@ -2766,9 +2766,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        NVARCHAR2                    fetch   400 B -> utf-8  check Bytes(400)",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.17
+  "secs": 0.16
  },
  {
   "id": "NTEXT-002",
@@ -2781,9 +2781,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        NVARCHAR2                    fetch   400 B -> utf-8  check Bytes(400)",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.16
+  "secs": 0.17
  },
  {
   "id": "NTEXT-003",
@@ -2796,9 +2796,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        NVARCHAR2                    fetch   400 B -> utf-8  check Bytes(400)",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.18
+  "secs": 0.17
  },
  {
   "id": "NTEXT-004",
@@ -2811,7 +2811,7 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        NCHAR                        fetch    20 B -> utf-8  check Bytes(400)",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
   "secs": 0.17
  },
@@ -2826,7 +2826,7 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        NCHAR                        fetch    20 B -> utf-8  check Bytes(400)",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
   "secs": 0.17
  },
@@ -2841,9 +2841,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        NVARCHAR2                    fetch  8000 B -> utf-8  check Bytes(8000)",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": -0.66
+  "secs": 0.18
  },
  {
   "id": "NTEXT-007",
@@ -2856,9 +2856,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        NVARCHAR2                    fetch   400 B -> utf-8  check Bytes(400)",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 1.0
+  "secs": 0.17
  },
  {
   "id": "ENC-001",
@@ -2871,9 +2871,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        VARCHAR2                     fetch   100 B -> cp950  check Bytes(400)",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.19
+  "secs": 0.17
  },
  {
   "id": "ENC-002",
@@ -2886,9 +2886,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        VARCHAR2                     fetch   100 B -> cp950  check Bytes(400)",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.18
+  "secs": 0.21
  },
  {
   "id": "ENC-003",
@@ -2901,9 +2901,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        VARCHAR2                     fetch   100 B -> cp950  check Bytes(400)",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.17
+  "secs": 0.18
  },
  {
   "id": "ENC-004",
@@ -2916,7 +2916,7 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        VARCHAR2                     fetch   100 B -> cp950  check Bytes(400)",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
   "secs": 0.17
  },
@@ -2931,9 +2931,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        VARCHAR2                     fetch   100 B -> cp950  check Bytes(400)",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.18
+  "secs": 0.17
  },
  {
   "id": "ENC-006",
@@ -2946,7 +2946,7 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        VARCHAR2                     fetch   100 B -> cp950  check Bytes(400)",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
   "secs": 0.17
  },
@@ -2961,7 +2961,7 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        VARCHAR2                     fetch   100 B -> cp950  check Bytes(400)",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
   "secs": 0.18
  },
@@ -2976,7 +2976,7 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        VARCHAR2                     fetch   100 B -> cp950  check Bytes(400)",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
   "secs": 0.17
  },
@@ -2991,37 +2991,37 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        VARCHAR2                     fetch   100 B -> cp950  check Bytes(400)",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.16
+  "secs": 0.2
  },
  {
   "id": "ENC-010",
   "status": "PASS",
-  "detail": "  worker 0: column C: invalid cp950 bytes at offset 1: [A4] at ROWID AAAT5XAAYAAAwcWAAA (worker 0)",
+  "detail": "  worker 0: column C: invalid cp950 bytes at offset 1: [A4] at ROWID AAAUPVAAYAAAwcUAAA (worker 0)",
   "expect": "reject",
   "oracle_type": "VARCHAR2(100 BYTE)",
   "doris_type": "VARCHAR(400)",
   "simulated_charset": true,
   "stderr_tail": [
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit",
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit",
    "error: 1 worker(s) failed:",
-   "  worker 0: column C: invalid cp950 bytes at offset 1: [A4] at ROWID AAAT5XAAYAAAwcWAAA (worker 0)"
+   "  worker 0: column C: invalid cp950 bytes at offset 1: [A4] at ROWID AAAUPVAAYAAAwcUAAA (worker 0)"
   ],
   "secs": 0.1
  },
  {
   "id": "ENC-011",
   "status": "PASS",
-  "detail": "  worker 0: column C: invalid cp950 bytes at offset 1: [80, FF] at ROWID AAAT5ZAAYAAAwcmAAA (worker 0)",
+  "detail": "  worker 0: column C: invalid cp950 bytes at offset 1: [80, FF] at ROWID AAAUPXAAYAAAwckAAA (worker 0)",
   "expect": "reject",
   "oracle_type": "VARCHAR2(100 BYTE)",
   "doris_type": "VARCHAR(400)",
   "simulated_charset": true,
   "stderr_tail": [
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit",
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit",
    "error: 1 worker(s) failed:",
-   "  worker 0: column C: invalid cp950 bytes at offset 1: [80, FF] at ROWID AAAT5ZAAYAAAwcmAAA (worker 0)"
+   "  worker 0: column C: invalid cp950 bytes at offset 1: [80, FF] at ROWID AAAUPXAAYAAAwckAAA (worker 0)"
   ],
   "secs": 0.1
  },
@@ -3035,10 +3035,10 @@
   "simulated_charset": true,
   "stderr_tail": [
    "  C                        VARCHAR2                     fetch   100 B -> cp950  check Bytes(400)",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit",
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit",
    "warning: 2 undecodable byte sequences were replaced by U+FFFD (--on-invalid error to fail instead)"
   ],
-  "secs": 0.16
+  "secs": 0.17
  },
  {
   "id": "ENC-013",
@@ -3051,9 +3051,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        VARCHAR2                     fetch   100 B -> GBK  check Bytes(400)",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.16
+  "secs": 0.17
  },
  {
   "id": "ENC-014",
@@ -3066,39 +3066,39 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        VARCHAR2                     fetch   100 B -> gb18030  check Bytes(400)",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.16
+  "secs": 0.17
  },
  {
   "id": "ENC-015",
   "status": "PASS",
-  "detail": "  worker 0: column C: invalid UTF-8 bytes at offset 1: ...[C3, 28]... at ROWID AAAT5hAAYAAAwdmAAA (worker 0)",
+  "detail": "  worker 0: column C: invalid UTF-8 bytes at offset 1: ...[C3, 28]... at ROWID AAAUPfAAYAAAwdkAAA (worker 0)",
   "expect": "reject",
   "oracle_type": "VARCHAR2(100 BYTE)",
   "doris_type": "VARCHAR(400)",
   "simulated_charset": false,
   "stderr_tail": [
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit",
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit",
    "error: 1 worker(s) failed:",
-   "  worker 0: column C: invalid UTF-8 bytes at offset 1: ...[C3, 28]... at ROWID AAAT5hAAYAAAwdmAAA (worker 0)"
+   "  worker 0: column C: invalid UTF-8 bytes at offset 1: ...[C3, 28]... at ROWID AAAUPfAAYAAAwdkAAA (worker 0)"
   ],
   "secs": 0.11
  },
  {
   "id": "ENC-016",
   "status": "PASS",
-  "detail": "  worker 0: column C: invalid UTF-8 bytes at offset 1: ...[ED, A0, BD, ED, B8]... at ROWID AAAT5jAAYAAAwd2AAA (worker 0)",
+  "detail": "  worker 0: column C: invalid UTF-8 bytes at offset 1: ...[ED, A0, BD, ED, B8]... at ROWID AAAUPhAAYAAAwd0AAA (worker 0)",
   "expect": "reject",
   "oracle_type": "VARCHAR2(100 BYTE)",
   "doris_type": "VARCHAR(400)",
   "simulated_charset": false,
   "stderr_tail": [
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit",
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit",
    "error: 1 worker(s) failed:",
-   "  worker 0: column C: invalid UTF-8 bytes at offset 1: ...[ED, A0, BD, ED, B8]... at ROWID AAAT5jAAYAAAwd2AAA (worker 0)"
+   "  worker 0: column C: invalid UTF-8 bytes at offset 1: ...[ED, A0, BD, ED, B8]... at ROWID AAAUPhAAYAAAwd0AAA (worker 0)"
   ],
-  "secs": 0.1
+  "secs": -0.78
  },
  {
   "id": "ENC-017",
@@ -3111,9 +3111,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        VARCHAR2                     fetch   100 B -> cesu-8  check Bytes(400)",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.16
+  "secs": 1.05
  },
  {
   "id": "ENC-018",
@@ -3126,7 +3126,7 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        VARCHAR2                     fetch   100 B -> windows-1252  check Bytes(400)",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
   "secs": 0.17
  },
@@ -3141,9 +3141,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        VARCHAR2                     fetch   100 B -> iso-8859-1  check Bytes(400)",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.17
+  "secs": 0.18
  },
  {
   "id": "ENC-020",
@@ -3156,9 +3156,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        VARCHAR2                     fetch   100 B -> cp950  check Bytes(400)",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.16
+  "secs": 0.19
  },
  {
   "id": "ENC-021",
@@ -3171,9 +3171,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        RAW                          fetch   100 B -> cp950  check Bytes(400)",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.17
+  "secs": 0.18
  },
  {
   "id": "ENC-022",
@@ -3186,9 +3186,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        RAW                          fetch   100 B -> hex  check Bytes(400)",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.17
+  "secs": 0.18
  },
  {
   "id": "RAW-001",
@@ -3201,7 +3201,7 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        RAW                          fetch  2000 B -> hex  check Bytes(4000)",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
   "secs": 0.17
  },
@@ -3216,7 +3216,7 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        RAW                          fetch    16 B -> hex  check Bytes(32)",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
   "secs": 0.16
  },
@@ -3231,7 +3231,7 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        RAW                          fetch    16 B -> hex  check Bytes(32)",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
   "secs": 0.16
  },
@@ -3248,7 +3248,7 @@
    "  C                        CLOB                         fetch 1048584 B -> utf-8",
    "  63 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.21
+  "secs": 0.18
  },
  {
   "id": "LOB-002",
@@ -3263,7 +3263,7 @@
    "  C                        CLOB                         fetch 1048584 B -> utf-8",
    "  63 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.18
+  "secs": 0.17
  },
  {
   "id": "LOB-003",
@@ -3278,7 +3278,7 @@
    "  C                        CLOB                         fetch 1048584 B -> utf-8",
    "  63 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.18
+  "secs": 0.17
  },
  {
   "id": "LOB-004",
@@ -3293,7 +3293,7 @@
    "  C                        CLOB                         fetch 1048584 B -> utf-8",
    "  63 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.18
+  "secs": 0.17
  },
  {
   "id": "LOB-005",
@@ -3308,7 +3308,7 @@
    "  C                        CLOB                         fetch 1048584 B -> utf-8",
    "  63 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.2
+  "secs": 0.19
  },
  {
   "id": "LOB-006",
@@ -3323,7 +3323,7 @@
    "  C                        CLOB                         fetch 1048584 B -> utf-8",
    "  63 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.23
+  "secs": 0.22
  },
  {
   "id": "LOB-007",
@@ -3338,7 +3338,7 @@
    "  C                        CLOB                         fetch 1048584 B -> utf-8",
    "  63 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.2
+  "secs": 0.25
  },
  {
   "id": "LOB-008",
@@ -3353,7 +3353,7 @@
    "  C                        CLOB                         fetch 1048584 B -> utf-8",
    "  63 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.18
+  "secs": 0.21
  },
  {
   "id": "LOB-009",
@@ -3368,12 +3368,12 @@
    "  C                        CLOB                         fetch 1048584 B -> utf-8",
    "  63 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.23
+  "secs": 0.24
  },
  {
   "id": "LOB-010",
   "status": "PASS",
-  "detail": "  worker 0: column C: value larger than --lob-max-bytes 1048576 (raise it, or --on-lob-overflow truncate) at ROWID AAAT6bAAYAAAwwOAAA (worker 0)",
+  "detail": "  worker 0: column C: value larger than --lob-max-bytes 1048576 (raise it, or --on-lob-overflow truncate) at ROWID AAAUQZAAYAAAwwMAAA (worker 0)",
   "expect": "reject",
   "oracle_type": "CLOB",
   "doris_type": "STRING",
@@ -3381,9 +3381,9 @@
   "stderr_tail": [
    "  63 rows per fetch, 3 buffer sets per worker, two-phase commit",
    "error: 1 worker(s) failed:",
-   "  worker 0: column C: value larger than --lob-max-bytes 1048576 (raise it, or --on-lob-overflow truncate) at ROWID AAAT6bAAYAAAwwOAAA (worker 0)"
+   "  worker 0: column C: value larger than --lob-max-bytes 1048576 (raise it, or --on-lob-overflow truncate) at ROWID AAAUQZAAYAAAwwMAAA (worker 0)"
   ],
-  "secs": 0.16
+  "secs": 0.19
  },
  {
   "id": "LOB-011",
@@ -3398,12 +3398,12 @@
    "  C                        CLOB                         fetch 1048584 B -> utf-8",
    "  63 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.24
+  "secs": 0.25
  },
  {
   "id": "LOB-012",
   "status": "PASS",
-  "detail": "  worker 0: column C: value larger than --lob-max-bytes 1048576 (raise it, or --on-lob-overflow truncate) at ROWID AAAT6jAAYAAAwx+AAA (worker 0)",
+  "detail": "  worker 0: column C: value larger than --lob-max-bytes 1048576 (raise it, or --on-lob-overflow truncate) at ROWID AAAUQhAAYAAAwx8AAA (worker 0)",
   "expect": "reject",
   "oracle_type": "CLOB",
   "doris_type": "STRING",
@@ -3411,9 +3411,9 @@
   "stderr_tail": [
    "  63 rows per fetch, 3 buffer sets per worker, two-phase commit",
    "error: 1 worker(s) failed:",
-   "  worker 0: column C: value larger than --lob-max-bytes 1048576 (raise it, or --on-lob-overflow truncate) at ROWID AAAT6jAAYAAAwx+AAA (worker 0)"
+   "  worker 0: column C: value larger than --lob-max-bytes 1048576 (raise it, or --on-lob-overflow truncate) at ROWID AAAUQhAAYAAAwx8AAA (worker 0)"
   ],
-  "secs": 0.12
+  "secs": 0.17
  },
  {
   "id": "LOB-013",
@@ -3428,7 +3428,7 @@
    "  C                        CLOB                         fetch 1048584 B -> utf-8",
    "  63 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.18
+  "secs": 0.21
  },
  {
   "id": "LOB-014",
@@ -3443,7 +3443,7 @@
    "  C                        CLOB                         fetch 1048584 B -> utf-8",
    "  63 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.18
+  "secs": 0.19
  },
  {
   "id": "LOB-015",
@@ -3458,7 +3458,7 @@
    "  C                        CLOB                         fetch 1048584 B -> utf-8",
    "  63 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.17
+  "secs": 0.19
  },
  {
   "id": "LOB-016",
@@ -3473,7 +3473,7 @@
    "  C                        CLOB                         fetch 1048584 B -> utf-8",
    "  63 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.2
+  "secs": 0.21
  },
  {
   "id": "LOB-017",
@@ -3488,7 +3488,7 @@
    "  C                        CLOB                         fetch 1048584 B -> cp950",
    "  63 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.23
+  "secs": 0.18
  },
  {
   "id": "LOB-018",
@@ -3503,7 +3503,7 @@
    "  C                        NCLOB                        fetch 1048584 B -> utf-8",
    "  63 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.16
+  "secs": 0.18
  },
  {
   "id": "LOB-019",
@@ -3518,7 +3518,7 @@
    "  C                        NCLOB                        fetch 1048584 B -> utf-8",
    "  63 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.16
+  "secs": 0.17
  },
  {
   "id": "LOB-020",
@@ -3533,7 +3533,7 @@
    "  C                        BLOB                         fetch 1048584 B -> hex",
    "  63 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.17
+  "secs": 0.19
  },
  {
   "id": "LOB-021",
@@ -3548,7 +3548,7 @@
    "  C                        BLOB                         fetch 1048584 B -> hex",
    "  63 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.17
+  "secs": 0.18
  },
  {
   "id": "LOB-022",
@@ -3563,7 +3563,7 @@
    "  C                        BLOB                         fetch 1048584 B -> hex",
    "  63 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.17
+  "secs": 0.18
  },
  {
   "id": "LOB-023",
@@ -3578,7 +3578,7 @@
    "  C                        BLOB                         fetch 1048584 B -> hex",
    "  63 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.21
+  "secs": 0.23
  },
  {
   "id": "LOB-024",
@@ -3608,7 +3608,7 @@
    "  C                        LONG                         fetch 1048584 B -> utf-8",
    "  63 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.16
+  "secs": 0.17
  },
  {
   "id": "LOB-026",
@@ -3623,7 +3623,7 @@
    "  C                        LONG RAW                     fetch 1048584 B -> hex",
    "  63 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.16
+  "secs": 0.17
  },
  {
   "id": "LOB-027",
@@ -3642,7 +3642,7 @@
  {
   "id": "OTHER-001",
   "status": "PASS",
-  "detail": "'AAAT7bAAYAAAxVmAAA'",
+  "detail": "'AAAURZAAYAAAxVkAAA'",
   "expect": "exact_from_oracle",
   "oracle_type": "ROWID",
   "doris_type": "VARCHAR(18)",
@@ -3650,9 +3650,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        ROWID                        fetch    64 B -> utf-8  check Bytes(18)",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.16
+  "secs": 0.17
  },
  {
   "id": "OTHER-002",
@@ -3665,9 +3665,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        ROWID                        fetch    64 B -> utf-8  check Bytes(4000)",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.23
+  "secs": 0.27
  },
  {
   "id": "OTHER-003",
@@ -3682,7 +3682,7 @@
    "  C                        CLOB                         fetch 1048584 B -> utf-8",
    "  63 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": -0.2
+  "secs": 0.53
  },
  {
   "id": "OTHER-004",
@@ -3697,7 +3697,7 @@
    "  C                        CLOB                         fetch 1048584 B -> utf-8",
    "  63 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.99
+  "secs": 0.19
  },
  {
   "id": "OTHER-005",
@@ -3710,7 +3710,7 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        NUMBER                       fetch    22 B  check Int { min: 0, max: 1 }",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
   "secs": 0.16
  },
@@ -3725,9 +3725,9 @@
   "stderr_tail": [
    "  ID                       NUMBER                       fetch    22 B  check Int { min: -9223372036854775808, max: 9223372036854775807 }",
    "  C                        NUMBER                       fetch    22 B  check Int { min: 0, max: 1 }",
-   "  256 rows per fetch, 3 buffer sets per worker, two-phase commit"
+   "  5000 rows per fetch, 3 buffer sets per worker, two-phase commit"
   ],
-  "secs": 0.17
+  "secs": 0.2
  },
  {
   "id": "OTHER-007",
@@ -3755,7 +3755,7 @@
    "oracle client 23.26.1.0.0 | server Oracle AI Database 26ai Free Release 23.26.4.0.0 - Develop, Learn, and Run for Free | db charset AL32UTF8 | client charset AL32UTF8 (raw bytes, no conversion)",
    "error: plan: column C: user-defined type APP.TC_OBJ (object/VARRAY/nested table) is not supported; convert it in --columns"
   ],
-  "secs": 0.06
+  "secs": 0.07
  },
  {
   "id": "OTHER-009",
@@ -3769,7 +3769,7 @@
    "oracle client 23.26.1.0.0 | server Oracle AI Database 26ai Free Release 23.26.4.0.0 - Develop, Learn, and Run for Free | db charset AL32UTF8 | client charset AL32UTF8 (raw bytes, no conversion)",
    "error: plan: column C: user-defined type APP.TC_VARR (object/VARRAY/nested table) is not supported; convert it in --columns"
   ],
-  "secs": 0.06
+  "secs": 0.07
  },
  {
   "id": "OTHER-010",
@@ -3811,7 +3811,7 @@
    "oracle client 23.26.1.0.0 | server Oracle AI Database 26ai Free Release 23.26.4.0.0 - Develop, Learn, and Run for Free | db charset AL32UTF8 | client charset AL32UTF8 (raw bytes, no conversion)",
    "error: plan: column C: type VECTOR has no faithful text form; leave it out or convert it in --columns"
   ],
-  "secs": 0.06
+  "secs": 0.07
  },
  {
   "id": "RECON-001",
@@ -3834,7 +3834,7 @@
  {
   "id": "RECON-004",
   "status": "PASS",
-  "detail": "oracle (10274312763.87, -999999862.85, 999994500.04, 3017472, 2, datetime.datetime(2000, 1, 1, 0, 1), datetime.datetime(2024, 1, 1, 0, 0), 15000050000.999996) | doris (Decimal('10274312763.87'), Decimal('-999999862.85'), Decimal('999994500.04'), 3017472, 2, datetime.datetime(2000, 1, 1, 0, 1), datetime.datetime(2024, 1, 1, 0, 0), 15000050000.999996) | per-aggregate match [True, True, True, True, True, True, True, True]",
+  "detail": "oracle (80493652662.55, -999993203.61, 999993692.58, 3017472, 2, datetime.datetime(2000, 1, 1, 0, 1), datetime.datetime(2024, 1, 1, 0, 0), 15000050001.0) | doris (Decimal('80493652662.55'), Decimal('-999993203.61'), Decimal('999993692.58'), 3017472, 2, datetime.datetime(2000, 1, 1, 0, 1), datetime.datetime(2024, 1, 1, 0, 0), 15000050001.000011) | per-aggregate match [True, True, True, True, True, True, True, True]",
   "expect": "recon"
  },
  {
@@ -3852,7 +3852,7 @@
  {
   "id": "RECON-006",
   "status": "PASS",
-  "detail": "exit 1, Doris rows after failure 0, error names column+ROWID: True :: worker 0: column N: 1.239 has 3 decimal places, target scale is 2 (would be rounded) at ROWID AAAT7/AAYAAAyRlABp (worker 0)",
+  "detail": "exit 1, Doris rows after failure 0, error names column+ROWID: True :: worker 0: column N: 1.239 has 3 decimal places, target scale is 2 (would be rounded) at ROWID AAAUR9AAYAAAyRIABw (worker 0)",
   "expect": "recon"
  }
 ]

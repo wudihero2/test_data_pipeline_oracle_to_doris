@@ -14,7 +14,8 @@ Source (Oracle):
   --sql SQL                 full query instead of --table (no splitting, one worker)
   --workers N               parallel sessions / stream loads (default 4)
   --chunks-per-worker N     ROWID ranges per worker (default 4)
-  --array-size N            rows per OCI fetch round trip (default 256: buffers stay in CPU cache)
+  --array-size N            rows per OCI fetch round trip (default 5000: each fetch costs one network
+                            round trip; 256 keeps buffers in CPU cache when Oracle is on the same host)
   --prefetch N              rows returned with the execute round trip (default 0)
   --sdu BYTES               Oracle Net packet size asked for (default 65535: -7% client CPU,
                             -8% time vs the 8 KB default; the server may negotiate it down).
@@ -210,7 +211,7 @@ impl Config {
             sql: None,
             workers: 4,
             chunks_per_worker: 4,
-            array_size: 256,
+            array_size: 5000,
             prefetch: 0,
             sdu: 65535,
             client_charset: "db".into(),
