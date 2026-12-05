@@ -30,7 +30,7 @@ fn load(path: &str) -> Result<HashMap<String, Account>, String> {
         let (Some(user), Some(role), Some(hash)) = (it.next(), it.next(), it.next()) else {
             return Err(format!("{path}:{}: expected user:role:hash", i + 1));
         };
-        let role = Role::parse(role).ok_or_else(|| format!("{path}:{}: role must be viewer, editor or admin", i + 1))?;
+        let role = Role::parse(role).ok_or_else(|| format!("{path}:{}: role must be viewer, editor, approver or admin", i + 1))?;
         PasswordHash::new(hash).map_err(|e| format!("{path}:{}: bad hash: {e}", i + 1))?;
         out.insert(user.to_string(), Account { role, hash: hash.to_string() });
     }

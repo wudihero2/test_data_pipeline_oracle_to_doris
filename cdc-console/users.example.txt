@@ -1,6 +1,7 @@
 # cdc-console accounts. Copy to users.txt (never commit users.txt), then: chmod 600 users.txt
 # One account per line:  user:role:hash
-#   role = viewer (read only) | editor (add / change / enable / disable) | admin (also delete)
+#   role = viewer (read only) | editor (add / change / enable / disable) | approver (also approve
+#          change requests) | admin (also delete)
 #   hash = output of:  cdc-console hash-password
 # The file is read again on every login: no restart needed after editing it.
 #

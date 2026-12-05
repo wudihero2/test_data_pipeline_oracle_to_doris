@@ -1,0 +1,65 @@
+{{- if and (eq .Values.backend "pg") .Values.auditRetention.enabled }}
+# Daily: delete audit events older than auditRetention.keepMonths (see values.yaml).
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ include "dl.fullname" . }}-audit-retention
+  labels: {{- include "dl.labels" . | nindent 4 }}
+spec:
+  schedule: {{ .Values.auditRetention.schedule | quote }}
+  {{- with .Values.auditRetention.timeZone }}
+  timeZone: {{ . | quote }}
+  {{- end }}
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      activeDeadlineSeconds: 600
+      ttlSecondsAfterFinished: 86400
+      template:
+        metadata:
+          labels:
+            # not the web pods' labels: the Service and the PDB must not select this pod
+            app.kubernetes.io/name: {{ include "dl.name" . }}-audit-retention
+            app.kubernetes.io/instance: {{ .Release.Name }}
+            app.kubernetes.io/part-of: {{ include "dl.name" . }}
+        spec:
+          restartPolicy: Never
+          serviceAccountName: {{ include "dl.serviceAccountName" . }}
+          automountServiceAccountToken: false
+          {{- with .Values.imagePullSecrets }}
+          imagePullSecrets: {{- toYaml . | nindent 12 }}
+          {{- end }}
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            runAsGroup: 10001
+            seccompProfile: {type: RuntimeDefault}
+          containers:
+            - name: purge-audit
+              image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
+              imagePullPolicy: {{ .Values.image.pullPolicy }}
+              args:
+                - purge-audit
+                - --backend=pg
+                - --pg={{ .Values.pg.host }}
+                - --pg-db={{ .Values.pg.database }}
+                - --pg-user={{ .Values.auditRetention.user }}
+                - --table={{ .Values.pg.table }}
+                {{- with .Values.pg.auditTable }}
+                - --audit-table={{ . }}
+                {{- end }}
+                - --keep-months={{ .Values.auditRetention.keepMonths }}
+              env:
+                - name: PG_PASSWORD
+                  valueFrom: {secretKeyRef: {name: {{ include "dl.credentialsSecret" . }}, key: PG_RETENTION_PASSWORD}}
+              resources:
+                requests: {cpu: 10m, memory: 16Mi}
+                limits: {memory: 64Mi}
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities: {drop: [ALL]}
+{{- end }}

@@ -49,7 +49,7 @@ SELECT name, cfg FROM cdc_meta.sync_table WHERE enabled ORDER BY name;
 | 啟動參數 | `--backend doris --doris-host ...`，密碼 `DORIS_PASSWORD` | `--backend pg --pg host:port --pg-db ... --pg-user ...`，密碼 `PG_PASSWORD` |
 | 編譯 | `cargo build --release` | `cargo build --release --features pg` |
 | cfg 型別 | VARIANT（布林讀回 1/0） | JSONB（布林保持 true/false） |
-| 稽核保留 | 動態分區，自動保留 24 個月 | 由排程刪除 24 個月前的資料（`schema_pg.sql` 有 pg_cron 範例） |
+| 稽核保留 | 動態分區，自動保留 24 個月 | 由排程刪除 24 個月前的資料（`purge-audit` 指令，Helm 用 CronJob 每天跑） |
 | 稽核防竄改 | Doris 沒有只能 INSERT 的權限 | `doris_loader` 只有 SELECT、INSERT，改不了也刪不了稽核紀錄 |
 
 - 兩邊的程式碼、畫面、行為都相同：頁面只透過 `src/store/mod.rs` 的 `Store` trait 存取資料，實作分別在 `store/doris.rs` 和 `store/pg.rs`。
@@ -68,7 +68,7 @@ SELECT name, cfg FROM cdc_meta.sync_table WHERE enabled ORDER BY name;
 
 ```bash
 cargo build --release
-# 建帳號：格式見 users.example.txt，每行 user:role:hash，role = viewer | editor | admin
+# 建帳號：格式見 users.example.txt，每行 user:role:hash，role = viewer | editor | approver | admin
 cp users.example.txt users.txt && chmod 600 users.txt
 ./target/release/cdc-console hash-password            # 輸入密碼（至少 12 字），印出 hash
 echo 'stan:admin:<貼上 hash>' >> users.txt
@@ -86,11 +86,12 @@ DORIS_PASSWORD=... ./target/release/cdc-console \
 
 ## 5. 角色
 
-| 角色 | 看列表和設定 | 新增、修改、啟用和停用 | 刪除 |
-|---|---|---|---|
-| viewer | ✓（含匯出 JSON） | | |
-| editor | ✓ | ✓（含匯入 JSON） | |
-| admin | ✓ | ✓ | ✓ |
+| 角色 | 看列表、設定、變更歷史 | 新增、修改、啟用和停用、還原、匯入 | 核准別人的變更申請 | 刪除、稽核紀錄 |
+|---|---|---|---|---|
+| viewer | ✓（含匯出 JSON） | | | |
+| editor | ✓ | ✓ | | |
+| approver | ✓ | ✓ | ✓ | |
+| admin | ✓ | ✓ | ✓ | ✓ |
 
 admin 另外可以看「稽核紀錄」頁。
 
@@ -122,12 +123,58 @@ admin 另外可以看「稽核紀錄」頁。
 - **用 JSON，不用 YAML 或 CSV**：值的型別明確，跟 cfg 欄位的存法一樣。YAML 會把 `no` 變成 false、`1.10` 變成 1.1，縮排錯一格意思就變；CSV 有 Excel 的 BOM 和編碼問題，也分不出數字和字串。
 - **嚴格檢查**：不認得的鍵（例如打錯成 `uk_col`）、型別不對（`"30"` 加了引號、用 1 代替 true）都算錯誤，不會猜。必填、欄位名稱、1–365 天的檢查跟表單相同。
 - **只要有一個錯誤，整份都不套用**，頁面會列出每一筆的問題（第幾筆、哪張表、哪個欄位）。
-- **先預覽再寫入**：預覽列出新增、修改（git diff 樣式）和不變的表，按「確認匯入」才寫入。「不變」比的是值的意思：沒有 `ignore_delete` 等於 false，VARIANT 的 1 等於 true。
+- **先預覽再送出**：預覽列出新增、修改（git diff 樣式）和不變的表，按「確認匯入」送出一筆變更申請，核准後才寫入。「不變」比的是值的意思：沒有 `ignore_delete` 等於 false，VARIANT 的 1 等於 true。
 - **檔案裡沒有的表不會被刪除或停用**。已存在的表只換掉表單管的選項，cfg 裡其他的鍵保留。
-- **防止覆蓋別人的修改**：預覽帶著整張表的版本指紋，確認時在寫入鎖內重算；預覽之後有人改過任何一張表，就不寫入，改為重新顯示最新的比對。
-- **稽核**：每張表各記一筆 `create` 或 `update`（含修改前後，之後可以據此還原），另外記一筆 `import` 摘要（新增、修改、不變的數量）。
+- **防止覆蓋別人的修改**：預覽帶著整張表的版本指紋，送出時在寫入鎖內重算；預覽之後有人改過任何一張表，就不送出，改為重新顯示最新的比對。核准時每張表的版本會再檢查一次。
+- **稽核**：核准套用後，每張表各記一筆 `create` 或 `update`（記在申請人名下，含修改前後，之後可以據此還原）。
 - 匯出只寫表單管的選項，不寫 `model` 和其他鍵；舊資料如果缺必填值，匯出時會省略該值，匯入時會被指出來。
-- 寫入是一張一張做的，中途資料庫出錯時，前面已寫入的表會保留，頁面會說明寫到哪一張、哪一張失敗（稽核也會記一筆）。
+- 核准後寫入是一張一張做的，中途資料庫出錯時，前面已寫入的表會保留，申請標成「套用失敗」並說明寫到哪一張、哪一張失敗。
+
+### 變更歷史與還原
+
+每張表的頁面右上有「變更歷史」（從稽核紀錄的表名也連得到，已刪除的表也看得到），列出這張表的每次新增、修改、啟用和停用、刪除、還原，可以把表「還原成修改前」或「還原成這一版」。
+
+- 還原不用另外的表：稽核紀錄每次變更都存了修改前後的完整設定。用「表名 + 動作 + 微秒時間」找回那一筆，Doris 的稽核表沒有 id 也能用。
+- 版本一律由伺服器從稽核表重新讀，不信任瀏覽器送來的內容；也要通過現行的檢查（例如舊版本沒有保留天數，就不能直接還原，要改用編輯頁）。
+- 還原本身記一筆 `restore` 稽核（含修改前後），所以還原也能再還原。
+- 限制：只能還原稽核保留期內（24 個月）的紀錄；寫進備援檔（資料庫當時寫不進去）的事件不在稽核表裡，不能還原。
+
+### 覆核（一律開啟）
+
+所有變更都走「四眼原則」，沒有開關：新增、修改、啟用和停用、刪除、還原、匯入都不會直接生效，而是變成一筆「變更申請」（左側選單「變更申請」），要由另一位 approver 或 admin 核准才套用。
+
+- 不能核准自己的申請，不論角色；所以至少要有兩個人有核准權限（只有一個 admin 時，他自己的變更沒人能核准）。申請人可以撤回，核准者可以退回並寫備註。
+- 申請存的是「要改成什麼」加上「根據哪個版本改的」。核准時先檢查每張表在申請之後有沒有被改過（或被新增、刪除），有任何一張變了就整個不套用，申請標成「套用失敗」並說明原因，要重新送出。
+- 「待核准 → 已核准」是一個有條件的 UPDATE（`WHERE status = 'pending'`），兩個人同時按核准也只會套用一次。
+- 稽核：送出記 `request`；每張表的變更記在申請人名下（`create` / `update` / …，含修改前後）；核准者另記一筆 `approve`（或 `reject` / `withdraw`）。
+- 需要 `change_request` 表（`sql/schema.sql`、`sql/schema_pg.sql`）。誰是 approver 由帳號檔或 Keycloak 群組決定。
+
+### 多副本（`--shared-sessions`，只限 PostgreSQL）
+
+預設 session 和登入失敗次數都在記憶體裡，只能跑一個副本。後端是 PostgreSQL 時加 `--shared-sessions`：
+
+- session 存在 `web_session` 表，只存 token 的 SHA-256，拿到這張表也偷不到可用的 cookie。登入失敗次數存在 `login_failure` 表，所以鎖定在每個副本都有效。
+- 寫入用 PostgreSQL 的 advisory lock 排隊，所以不同副本不會同時改同一份清單；核准只會成功一次。
+- 重啟或滾動升級時使用者不用重新登入。
+- Doris 不支援這個模式：它是分析型資料庫，沒有資料列鎖，也沒有原子的「比對後才寫入」，Doris 版維持一個副本。
+
+### SSO（Keycloak）
+
+加 `--oidc-issuer` 後登入頁多一個「使用公司帳號登入（SSO）」：
+
+```bash
+OIDC_CLIENT_SECRET=... cdc-console ... \
+  --oidc-issuer https://sso.example.internal/realms/company --oidc-client-id doris-loader \
+  --oidc-redirect https://doris-loader.example.internal/login/callback
+```
+
+- 流程是標準的 authorization code + PKCE（S256）。state、nonce 和 PKCE verifier 放在一個 10 分鐘的 HttpOnly cookie，所以多副本時任何一個 pod 都能完成登入。
+- ID token 檢查 `iss`、`aud` / `azp`、`exp`、`nonce`。token 是本程式透過 TLS 直接向 token endpoint 取得的，依 OpenID Connect Core 3.1.3.7 不另外驗簽章，所以正式環境的 issuer 一定要是 https。
+- 角色來自 ID token 的 `roles`（`--oidc-roles-claim` 可改成 `resource_access.doris-loader.roles` 這種路徑），取最高的那個；沒有任何 Doris Loader 角色就拒絕登入並記一筆 `login_failed`。使用者名稱是 `preferred_username`。
+- 誰有什麼權限在 Keycloak 管：client roles viewer / editor / approver / admin 指派給群組，把人加進群組就好，平台不需要帳號管理頁。
+- SSO 使用者登出時也會導到 Keycloak 的登出頁，否則下次按 SSO 會直接登入。
+- 本機帳號（users.txt）照常可用，至少保留一個 admin，在 Keycloak 故障時使用。
+- 本機試用：`dev/keycloak/` 有 docker-compose 和 realm 設定（client、群組、角色對應、測試帳號 alice / bob / carol / dave / erin，密碼 `pass-<名字>-123456`）。
 
 ## 7. 安全措施
 
@@ -160,21 +207,17 @@ admin 另外可以看「稽核紀錄」頁。
   ```
 - **`users.txt` 權限設成 600，** 不要放進 git。
 
-## 8. 預留 SSO（Keycloak OIDC）
+## 8. 登入方式
 
-所有登入方式最後都只產生一個 `Identity { user, role, source }`，之後的 session 和權限檢查都一樣，不管是怎麼登入的。
-
-接 Keycloak 時只要：
-1. 在 `src/auth/oidc.rs` 實作。
-2. 加上 `/login/sso`、`/login/callback` 兩個路由。
-3. 把登入頁的 `sso_enabled` 打開。
-
-角色從 ID token 的 `roles`（Keycloak client role）對應到 `Role`。步驟寫在 `src/auth/oidc.rs` 開頭的註解裡。本機帳號要保留至少一個 admin，在 SSO 故障時使用。
+所有登入方式最後都只產生一個 `Identity { user, role, source }`，之後的 session 和權限檢查都一樣，不管是怎麼登入的：本機帳號（`src/auth/local.rs`）或 Keycloak（`src/auth/oidc.rs`，見上方「SSO」）。程式裡的權限檢查只看角色。
 
 ## 9. 測試
 
 - `cargo test`：單元測試，涵蓋名稱檢查、跳脫、選項讀寫（含 VARIANT 的 1/0）、cookie 解析、語言切換的返回路徑（不會被導到外部網站）。
-- `scripts/e2e.sh`：對執行中的程式跑 91 項檢查（`BACKEND=pg` 改測 PostgreSQL），包括登入、鎖定、三種角色的權限、CSRF、XSS、SQL injection、同時修改、選項讀寫與驗證、排序與篩選、稽核紀錄、diff 與分頁、時區、header、語言切換、登出。這個腳本會清空 `cdc_meta.sync_table`，並讓 editor1 被鎖 15 分鐘。
+- `scripts/e2e.sh`：對執行中的程式跑 125 項檢查（`BACKEND=pg` 改測 PostgreSQL），包括登入、鎖定、三種角色的權限、CSRF、XSS、SQL injection、同時修改、選項讀寫與驗證、排序與篩選、稽核紀錄、diff 與分頁、時區、header、語言切換、登出。這個腳本會清空 `cdc_meta.sync_table`，並讓 editor1 被鎖 15 分鐘。
+- `scripts/e2e_approval.sh`：覆核流程 35 項：申請、權限、不能核准自己、版本過期不套用、退回、撤回、刪除 / 匯入 / 還原走申請。
+- `scripts/e2e_shared.sh`：兩個副本共用 PostgreSQL（18080 和 18081，加 `--shared-sessions`）：session 和鎖定跨副本、token 只存雜湊、兩邊同時核准只套用一次、重啟後 session 還在。
+- `scripts/e2e_sso.sh`：SSO 21 項，對 `dev/keycloak` 的 Keycloak 跑真的登入表單：PKCE、角色對應、沒有角色被拒、偽造 state / 重送 code 被拒、SSO 帳號走覆核、登出導到 Keycloak。
 - `scripts/ui_check.js`：用 Playwright 開真的 Chrome 檢查：三種角色登入時間、每一頁切換中英文後停在原頁、存檔失敗後切換語言、css 網址帶版本號、console 沒有錯誤。用法寫在檔案開頭。
 
 ## 10. 部署到 Kubernetes
@@ -206,7 +249,10 @@ helm upgrade --install doris-loader deploy/helm/doris-loader \
 
 | 設計 | 原因 |
 |---|---|
-| 固定 1 個 replica、`Recreate` | session 和登入鎖定在記憶體裡，多個 pod 彼此不認得；升級或重啟時大家要重新登入 |
+| 預設 1 個 replica、`Recreate` | session 和登入鎖定在記憶體裡，多個 pod 彼此不認得；升級或重啟時大家要重新登入 |
+| `backend: pg` + `sharedSessions: true` 才能 `replicaCount` > 1 | session 放 PostgreSQL，改成 RollingUpdate（maxUnavailable 0）加 PodDisruptionBudget；chart 會擋掉 Doris 多副本和共用 RWO 備援磁碟的設定 |
+| `oidc.*` | Keycloak 登入；redirect 預設 `https://<ingress.host>/login/callback`，client secret 放 `OIDC_CLIENT_SECRET`；CSP 的 form-action 會自動允許 issuer（登出要導過去） |
+| PG 稽核保留：CronJob 每天跑 `purge-audit` | 用另一個只能讀、刪稽核表的帳號（`doris_loader_retention`，密碼 `PG_RETENTION_PASSWORD`），網頁帳號仍然只能新增稽核；Doris 靠動態分區自己清，不產生 CronJob |
 | 一定走 HTTPS（Ingress + TLS） | session cookie 是 `__Host-` + Secure，瀏覽器只在 HTTPS 送 |
 | `--trust-proxy` 預設開 | 稽核的 IP 和每 IP 登入限制要用 Ingress 加的 X-Forwarded-For；開 `networkPolicy` 讓 pod 只能從 Ingress 連進來，才不會被偽造 |
 | 帳號檔用 Secret 以目錄掛載 | 程式每次登入都重讀，kubelet 約一分鐘內更新：加減帳號不用重啟（subPath 不會更新，所以不用） |
@@ -215,7 +261,7 @@ helm upgrade --install doris-loader deploy/helm/doris-loader \
 | 根目錄唯讀、drop 所有 capability、不掛 ServiceAccount token | 程式只需要寫 `/var/lib/doris-loader` 和 `/tmp`（Oracle client 的診斷檔），不呼叫 Kubernetes API |
 | startup / readiness / liveness 都打 `/healthz` | 啟動時連不上資料庫或 Oracle 會直接結束並在 log 寫原因，`kubectl logs` 就看得到 |
 
-PostgreSQL 版的 24 個月稽核保留要另外排程（見 `sql/schema_pg.sql`），因為 Doris Loader 的帳號不能 DELETE 稽核表。
+沒有 pg_cron 也沒關係：`purge-audit` 也可以用一般 cron 跑（`cdc-console purge-audit --backend pg --pg HOST:PORT --pg-user doris_loader_retention --keep-months 24`，密碼放 `PG_PASSWORD`）。
 
 ## 11. 檔案
 
@@ -236,12 +282,15 @@ cdc-console/
   src/options.rs         表單上的同步選項（加選項改這裡）
   src/diff.rs            稽核紀錄的 git 風格逐行差異
   src/transfer.rs        JSON 匯出、匯入的格式與檢查、預覽比對
+  src/change.rs          變更申請裡的一筆變更（含版本），覆核用
   src/auth/mod.rs        Role、Identity、Session、登入失敗鎖定
   src/auth/local.rs      帳號檔、argon2
-  src/auth/oidc.rs       （預留）Keycloak
-  templates/             base（頂欄＋左側導航）/ login / list / edit / account / audit / import / oracle_meta / _table（表頭排序篩選）/ error
+  src/auth/oidc.rs       Keycloak（OIDC，授權碼 + PKCE）
+  templates/             base（頂欄＋左側導航）/ login / list / edit / account / audit / import / history / requests / request / oracle_meta / _table（表頭排序篩選）/ error
   static/                Bootstrap 5.3.8、app.css（企業風格樣式）、app.js、favicon.svg
   scripts/e2e.sh         端對端測試（curl）
+  scripts/e2e_approval.sh / e2e_shared.sh / e2e_sso.sh   覆核、多副本、SSO 的端對端測試
+  dev/keycloak/          本機試 SSO 用的 Keycloak（docker-compose + realm 設定）
   scripts/ui_check.js    瀏覽器檢查（Playwright）
   Dockerfile             image（預設含 Instant Client；--target slim 不含）
   deploy/helm/doris-loader/  Helm chart

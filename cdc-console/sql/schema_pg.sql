@@ -52,11 +52,47 @@ CREATE INDEX IF NOT EXISTS audit_log_target ON cdc_meta.audit_log (target, event
 CREATE INDEX IF NOT EXISTS audit_log_user   ON cdc_meta.audit_log (user_name, event_time DESC);
 CREATE INDEX IF NOT EXISTS audit_log_action ON cdc_meta.audit_log (action, event_time DESC);
 
--- Retention, 24 months: run daily as the table owner (cron, pg_cron, or your scheduler), e.g.
---   DELETE FROM cdc_meta.audit_log WHERE event_time < now() - interval '24 months';
--- with pg_cron:
---   SELECT cron.schedule('doris-loader-audit-retention', '30 3 * * *',
---     $$DELETE FROM cdc_meta.audit_log WHERE event_time < now() - interval '24 months'$$);
+-- Retention, 24 months: once a day run, as the doris_loader_retention account below,
+--   cdc-console purge-audit --backend pg --pg HOST:PORT --pg-user doris_loader_retention --keep-months 24
+-- (the Helm chart does it with a CronJob: auditRetention in values.yaml). It runs
+--   DELETE FROM cdc_meta.audit_log WHERE event_time < now() - make_interval(months => 24);
+-- With pg_cron the same DELETE can be scheduled inside the database instead.
+
+-- Change requests: an editor's change waits here until
+-- another person with the approver role approves it. ops = the changes, each with the row
+-- version it was made against; applying re-checks every version.
+CREATE TABLE IF NOT EXISTS cdc_meta.change_request (
+    id          bigint        GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    created_at  timestamptz   NOT NULL DEFAULT clock_timestamp(),
+    requester   varchar(128)  NOT NULL,
+    source      varchar(16)   NOT NULL,   -- local | oidc
+    client_ip   varchar(64)   NOT NULL,
+    status      varchar(16)   NOT NULL,   -- pending | approved | applied | failed | rejected | withdrawn
+    kind        varchar(16)   NOT NULL,   -- save | toggle | delete | restore | import
+    summary     varchar(1024) NOT NULL,   -- the tables it touches
+    ops         jsonb         NOT NULL,
+    decided_by  varchar(128),
+    decided_at  timestamptz,
+    note        varchar(1024),
+    result      varchar(2048)
+);
+CREATE INDEX IF NOT EXISTS change_request_status ON cdc_meta.change_request (status, id DESC);
+
+-- Sessions and sign-in failures shared by several replicas (only with --shared-sessions).
+-- token_hash is the SHA-256 of the cookie token, so reading this table gives no usable cookie.
+CREATE TABLE IF NOT EXISTS cdc_meta.web_session (
+    token_hash  char(64)      PRIMARY KEY,
+    user_name   varchar(128)  NOT NULL,
+    role        varchar(16)   NOT NULL,
+    source      varchar(16)   NOT NULL,
+    created_at  timestamptz   NOT NULL DEFAULT clock_timestamp(),
+    last_seen   timestamptz   NOT NULL DEFAULT clock_timestamp()
+);
+CREATE TABLE IF NOT EXISTS cdc_meta.login_failure (
+    key         varchar(200)  PRIMARY KEY,   -- "user:<name>" or "ip:<address>"
+    fails       integer       NOT NULL,
+    last_at     timestamptz   NOT NULL
+);
 
 -- ---------------------------------------------------------------------------
 -- Accounts. Replace the passwords.
@@ -66,6 +102,13 @@ CREATE ROLE doris_loader LOGIN PASSWORD '<password>';
 GRANT USAGE ON SCHEMA cdc_meta TO doris_loader;
 GRANT SELECT, INSERT, UPDATE, DELETE ON cdc_meta.sync_table TO doris_loader;
 GRANT SELECT, INSERT ON cdc_meta.audit_log TO doris_loader;
+GRANT SELECT, INSERT, UPDATE ON cdc_meta.change_request TO doris_loader;
+GRANT SELECT, INSERT, UPDATE, DELETE ON cdc_meta.web_session, cdc_meta.login_failure TO doris_loader;
+
+-- Audit retention job (purge-audit): may only read and delete audit events.
+CREATE ROLE doris_loader_retention LOGIN PASSWORD '<password>';
+GRANT USAGE ON SCHEMA cdc_meta TO doris_loader_retention;
+GRANT SELECT, DELETE ON cdc_meta.audit_log TO doris_loader_retention;
 
 -- CDC runner: only reads the settings; cannot change them and cannot see the audit log.
 CREATE ROLE cdc_runner_cfg LOGIN PASSWORD '<password>';

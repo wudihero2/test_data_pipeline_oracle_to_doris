@@ -22,7 +22,7 @@
         <td><span class="cc-tone {{ r.tone }}" title="{{ r.action }}">{{ r.action_label }}</span></td>
         <td class="fw-semibold">{{ r.user }}{% if r.sso %} <span class="cc-help">SSO</span>{% endif %}</td>
         <td class="cc-time">{{ r.ip }}</td>
-        <td class="cc-name">{% if !r.target.is_empty() %}<a href="/table?name={{ r.target|urlencode }}">{{ r.target }}</a>{% endif %}</td>
+        <td class="cc-name">{% if !r.target.is_empty() %}<a href="/table/history?name={{ r.target|urlencode }}">{{ r.target }}</a>{% endif %}</td>
         <td>
           {% if !r.diff.is_empty() %}
           <details class="cc-diff">

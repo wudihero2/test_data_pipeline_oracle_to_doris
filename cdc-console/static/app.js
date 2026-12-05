@@ -40,3 +40,8 @@ document.addEventListener("change", function (e) {
   reader.onload = function () { document.getElementById(target).value = String(reader.result); };
   reader.readAsText(e.target.files[0]);
 });
+// a confirm on one button of a form with several (approve vs reject / withdraw)
+document.addEventListener("click", function (e) {
+  var b = e.target.closest("[data-confirm-click]");
+  if (b && !window.confirm(b.getAttribute("data-confirm-click"))) e.preventDefault();
+});

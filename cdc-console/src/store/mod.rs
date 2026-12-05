@@ -20,7 +20,6 @@ pub trait Store: Send + Sync {
     fn insert(&self, name: &str, enabled: bool, cfg_json: &str) -> Res<()>;
     /// false = the row changed (or was deleted) since `expected_updated_at` was read.
     fn update(&self, name: &str, enabled: bool, cfg_json: &str, expected_updated_at: &str) -> Res<bool>;
-    fn set_enabled(&self, name: &str, enabled: bool) -> Res<bool>;
     fn delete(&self, name: &str) -> Res<bool>;
     /// One audit event; the store fills in the time. before / after are JSON texts.
     #[allow(clippy::too_many_arguments)]
@@ -28,7 +27,80 @@ pub trait Store: Send + Sync {
     fn query_audit(&self, f: &AuditFilter) -> Res<Vec<AuditRow>>;
     /// rows matching the filter (offset / limit ignored)
     fn count_audit(&self, f: &AuditFilter) -> Res<u64>;
+    /// One change event, found by its table, action and UTC time (AuditRow::utc): its before /
+    /// after snapshots as JSON text ("" = none). Restores read the snapshot from here, never
+    /// from the browser.
+    fn audit_event(&self, target: &str, action: &str, utc: &str) -> Res<Option<(String, String)>>;
+
+    // change requests; table <db of --table>.change_request
+    /// a new pending request; returns its id
+    fn insert_request(&self, r: &NewRequest) -> Res<i64>;
+    /// newest first; status None = all
+    fn list_requests(&self, status: Option<&str>, tz: &str, limit: u64) -> Res<Vec<Request>>;
+    fn get_request(&self, id: i64, tz: &str) -> Res<Option<Request>>;
+    /// pending -> `status` (approved / rejected / withdrawn), only if still pending: false =
+    /// someone else decided first. This is what makes an approval happen once.
+    fn decide_request(&self, id: i64, status: &str, by: &str, note: &str) -> Res<bool>;
+    /// after an approval: "applied" or "failed", with what happened
+    fn finish_request(&self, id: i64, status: &str, result: &str) -> Res<()>;
+    fn count_pending(&self) -> Res<u64>;
 }
+
+pub struct NewRequest {
+    pub requester: String,
+    pub source: String,
+    pub ip: String,
+    /// save | toggle | delete | restore | import
+    pub kind: String,
+    /// the tables it touches, for the list
+    pub summary: String,
+    /// JSON array of change::Op
+    pub ops: String,
+}
+
+#[derive(Clone, Debug)]
+pub struct Request {
+    pub id: i64,
+    /// display zone, seconds
+    pub created: String,
+    pub requester: String,
+    pub source: String,
+    pub ip: String,
+    /// pending | approved (being applied) | applied | failed | rejected | withdrawn
+    pub status: String,
+    pub kind: String,
+    pub summary: String,
+    pub ops: String,
+    pub decided_by: String,
+    pub decided: String,
+    pub note: String,
+    pub result: String,
+}
+
+impl Request {
+    /// columns: id, created, requester, source, ip, status, kind, summary, ops, decided_by, decided, note, result
+    pub(crate) fn from_texts(v: Vec<String>) -> Request {
+        let mut it = v.into_iter();
+        let mut n = || it.next().unwrap_or_default();
+        Request {
+            id: n().parse().unwrap_or(0),
+            created: n(),
+            requester: n(),
+            source: n(),
+            ip: n(),
+            status: n(),
+            kind: n(),
+            summary: n(),
+            ops: n(),
+            decided_by: n(),
+            decided: n(),
+            note: n(),
+            result: n(),
+        }
+    }
+}
+
+pub const REQUEST_STATUSES: &[&str] = &["pending", "approved", "applied", "failed", "rejected", "withdrawn"];
 
 #[derive(Clone, Debug)]
 pub struct SyncRow {
@@ -59,10 +131,12 @@ pub struct AuditRow {
     pub target: String,
     pub before: String,
     pub after: String,
+    /// the event's time in UTC with microseconds: with target and action it finds the event again
+    pub utc: String,
 }
 
 impl AuditRow {
-    /// columns: time (display zone), action, user, ip, source, target, before, after
+    /// columns: time (display zone), action, user, ip, source, target, before, after, utc
     pub(crate) fn from_texts(v: Vec<String>) -> AuditRow {
         AuditRow {
             time: v[0].clone(),
@@ -73,6 +147,7 @@ impl AuditRow {
             target: v[5].clone(),
             before: v[6].clone(),
             after: v[7].clone(),
+            utc: v[8].clone(),
         }
     }
 }
@@ -85,6 +160,8 @@ pub struct AuditFilter {
     pub action: String,
     /// substring of the setting name
     pub target: String,
+    /// exactly this setting name (the table's history page)
+    pub target_exact: String,
     /// substring of the client IP
     pub ip: String,
     /// sort column: one of AUDIT_SORTS (anything else = time); newest first unless asc
@@ -114,7 +191,12 @@ pub const AUDIT_SORTS: &[(&str, &str)] =
     &[("time", "event_time"), ("action", "action"), ("user", "user_name"), ("ip", "client_ip"), ("target", "target")];
 
 pub const AUDIT_ACTIONS: &[&str] =
-    &["login", "login_failed", "login_locked", "logout", "create", "update", "enable", "disable", "delete", "import"];
+    &["login", "login_failed", "login_locked", "logout", "create", "update", "enable", "disable", "delete", "import", "restore", "request", "approve", "reject", "withdraw"];
+
+/// "2026-12-05 06:31:32.123456" (UTC event time as the stores print it)
+pub fn valid_utc(s: &str) -> bool {
+    s.len() >= 19 && s.len() <= 26 && s.bytes().all(|b| b.is_ascii_digit() || b" -:.".contains(&b))
+}
 
 /// YYYY-MM-DD
 pub fn valid_date(s: &str) -> bool {

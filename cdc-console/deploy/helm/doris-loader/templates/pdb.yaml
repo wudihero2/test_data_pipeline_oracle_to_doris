@@ -1,0 +1,12 @@
+{{- if and .Values.sharedSessions (gt (int .Values.replicaCount) 1) }}
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ include "dl.fullname" . }}
+  labels: {{- include "dl.labels" . | nindent 4 }}
+spec:
+  minAvailable: {{ .Values.podDisruptionBudget.minAvailable }}
+  selector:
+    matchLabels:
+      {{- include "dl.selectorLabels" . | nindent 6 }}
+{{- end }}

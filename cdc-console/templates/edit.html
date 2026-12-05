@@ -3,13 +3,14 @@
 {% block pagebar %}{% if !is_new %}
 <div class="cc-pagebar">
   <nav aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="/">{{ t.nav_tables }}</a></li><li class="breadcrumb-item active font-monospace">{{ name }}</li></ol></nav>
-  <div class="cc-pagebar-actions"><a class="btn btn-outline-secondary btn-sm" href="/">{{ t.back }}</a></div>
+  <div class="cc-pagebar-actions"><a class="btn btn-outline-secondary btn-sm" href="/table/history?name={{ name|urlencode }}">{{ t.history }}</a> <a class="btn btn-outline-secondary btn-sm" href="/">{{ t.back }}</a></div>
 </div>
 {% endif %}{% endblock %}
 {% block content %}
 {% if !can_edit %}<div class="alert alert-secondary py-2">{{ t.desc_view }}</div>{% endif %}
 {% if let Some(m) = msg %}<div class="alert alert-success py-2">{{ m }}</div>{% endif %}
 {% if let Some(e) = error %}<div class="alert alert-danger py-2">{{ e }}</div>{% endif %}
+{% if can_edit %}<div class="alert alert-info py-2 cc-approval-banner">{{ t.approval_banner }} <a href="/requests">{{ t.nav_requests }}</a></div>{% endif %}
 <div class="row g-3">
   <div class="col-xl-8">
     <form method="post" action="/save" class="cc-panel">
@@ -95,7 +96,7 @@
       {% if can_edit %}
       <div class="cc-panel-body border-top bg-light d-flex gap-2 justify-content-end">
         <a class="btn btn-outline-secondary" href="/">{{ t.cancel }}</a>
-        <button class="btn btn-primary px-4">{{ t.save }}</button>
+        <button class="btn btn-primary px-4">{{ t.submit_request }}</button>
       </div>
       {% endif %}
     </form>

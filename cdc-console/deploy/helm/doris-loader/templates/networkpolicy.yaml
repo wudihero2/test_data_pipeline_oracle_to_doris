@@ -5,8 +5,11 @@ metadata:
   name: {{ include "dl.fullname" . }}
   labels: {{- include "dl.labels" . | nindent 4 }}
 spec:
+  # the web pods and the audit retention job
   podSelector:
-    matchLabels: {{- include "dl.selectorLabels" . | nindent 6 }}
+    matchLabels:
+      app.kubernetes.io/instance: {{ .Release.Name }}
+      app.kubernetes.io/part-of: {{ include "dl.name" . }}
   policyTypes: [Ingress, Egress]
   ingress:
     - from: {{- toYaml .Values.networkPolicy.ingressFrom | nindent 8 }}

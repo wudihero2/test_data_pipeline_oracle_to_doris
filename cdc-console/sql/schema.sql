@@ -59,6 +59,29 @@ PROPERTIES (
     "dynamic_partition.buckets"   = "1"
 );
 
+-- Change requests: an editor's change waits here until
+-- another person with the approver role approves it. ops = the changes (JSON), each with the
+-- row version it was made against; applying re-checks every version. Ids are assigned by
+-- Doris Loader (max + 1 under its write lock: run one replica).
+CREATE TABLE IF NOT EXISTS cdc_meta.change_request (
+    id          BIGINT         NOT NULL,
+    created_at  DATETIME(6)    NOT NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT 'UTC',
+    requester   VARCHAR(128)   NOT NULL,
+    source      VARCHAR(16)    NOT NULL COMMENT 'local | oidc',
+    client_ip   VARCHAR(64)    NOT NULL,
+    status      VARCHAR(16)    NOT NULL COMMENT 'pending | approved | applied | failed | rejected | withdrawn',
+    kind        VARCHAR(16)    NOT NULL COMMENT 'save | toggle | delete | restore | import',
+    summary     VARCHAR(1024)  NOT NULL COMMENT 'the tables it touches',
+    ops         JSON           NOT NULL,
+    decided_by  VARCHAR(128)   NULL,
+    decided_at  DATETIME(6)    NULL     COMMENT 'UTC',
+    note        VARCHAR(1024)  NULL,
+    result      VARCHAR(2048)  NULL
+)
+UNIQUE KEY (id)
+DISTRIBUTED BY HASH (id) BUCKETS 1
+PROPERTIES ("enable_unique_key_merge_on_write" = "true");
+
 -- ---------------------------------------------------------------------------
 -- Accounts (verified on Doris 4.1.5). Replace the passwords.
 -- ---------------------------------------------------------------------------

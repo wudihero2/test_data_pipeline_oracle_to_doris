@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block title %}{{ t.history }} · {{ name }}{% endblock %}
+{% block pagebar %}
+<div class="cc-pagebar">
+  <nav aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="/">{{ t.nav_tables }}</a></li>{% if exists %}<li class="breadcrumb-item font-monospace"><a href="/table?name={{ name|urlencode }}">{{ name }}</a></li>{% else %}<li class="breadcrumb-item font-monospace">{{ name }}</li>{% endif %}<li class="breadcrumb-item active">{{ t.history }}</li></ol></nav>
+  <div class="cc-pagebar-actions"><a class="btn btn-outline-secondary btn-sm" href="/">{{ t.back }}</a></div>
+</div>
+{% endblock %}
+{% block content %}
+{% if let Some(e) = error %}<div class="alert alert-danger py-2">{{ e }}</div>{% endif %}
+{% if !exists %}<div class="alert alert-warning py-2">{{ t.history_gone }}</div>{% endif %}
+<p class="cc-help">{{ t.history_note }}</p>
+<div class="cc-panel">
+  <div class="table-responsive">
+  <table class="table cc-table align-middle cc-history">
+    <thead><tr><th class="cc-w-time">{{ t.col_time }}</th><th>{{ t.f_action }}</th><th>{{ t.col_by }}</th><th>{{ t.col_detail }}</th>{% if can_edit %}<th class="text-end">{{ t.col_actions }}</th>{% endif %}</tr></thead>
+    <tbody>
+    {% for r in rows %}
+      <tr>
+        <td class="cc-time">{{ r.time }}</td>
+        <td><span class="cc-tone {{ r.tone }}" title="{{ r.action }}">{{ r.action_label }}</span></td>
+        <td class="fw-semibold">{{ r.user }}{% if r.sso %} <span class="cc-help">SSO</span>{% endif %}</td>
+        <td>
+          {% if !r.diff.is_empty() %}
+          <table class="cc-gitdiff">
+            <tbody>
+            {% for l in r.diff %}{% if l.kind != crate::diff::Kind::Same %}
+              <tr class="{{ l.class() }}"><td class="cc-d-sign">{{ l.sign() }}</td><td class="cc-d-text">{{ l.text }}</td></tr>
+            {% endif %}{% endfor %}
+            </tbody>
+          </table>
+          {% endif %}
+        </td>
+        {% if can_edit %}
+        <td class="text-end text-nowrap">
+          {% if r.restore_before %}
+          <form method="post" action="/restore" class="d-inline" data-confirm="{{ t.restore_confirm }}">
+            <input type="hidden" name="name" value="{{ name }}"><input type="hidden" name="action" value="{{ r.action }}">
+            <input type="hidden" name="at" value="{{ r.utc }}"><input type="hidden" name="side" value="before">
+            <button class="btn btn-sm btn-outline-secondary">{{ t.restore_before }}</button>
+          </form>
+          {% endif %}
+          {% if r.restore_after %}
+          <form method="post" action="/restore" class="d-inline" data-confirm="{{ t.restore_confirm }}">
+            <input type="hidden" name="name" value="{{ name }}"><input type="hidden" name="action" value="{{ r.action }}">
+            <input type="hidden" name="at" value="{{ r.utc }}"><input type="hidden" name="side" value="after">
+            <button class="btn btn-sm btn-outline-primary">{{ t.restore_after }}</button>
+          </form>
+          {% endif %}
+        </td>
+        {% endif %}
+      </tr>
+    {% else %}
+      <tr><td colspan="5" class="text-center text-secondary py-5">{{ t.history_empty }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% if more %}<p class="cc-help px-3 py-2 mb-0">{{ t.history_more }}</p>{% endif %}
+</div>
+{% endblock %}

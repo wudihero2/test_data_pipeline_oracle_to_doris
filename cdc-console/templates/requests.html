@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}{{ t.nav_requests }}{% endblock %}
+{% block content %}
+<p class="cc-help">{{ t.requests_note }}</p>
+<ul class="nav nav-tabs cc-tabs mb-0">
+  <li class="nav-item"><a class="nav-link{% if tab == "pending" %} active{% endif %}" href="/requests">{{ t.tab_pending }}</a></li>
+  <li class="nav-item"><a class="nav-link{% if tab == "all" %} active{% endif %}" href="/requests?status=all">{{ t.tab_all }}</a></li>
+</ul>
+<div class="cc-panel cc-panel-tabbed">
+  <div class="table-responsive">
+  <table class="table cc-table align-middle">
+    <thead><tr><th class="cc-w-idx">{{ t.col_id }}</th><th class="cc-w-time">{{ t.col_time }}</th><th>{{ t.col_requester }}</th><th>{{ t.col_kind }}</th><th>{{ t.col_tables }}</th><th>{{ t.col_status }}</th><th>{{ t.col_decided_by }}</th></tr></thead>
+    <tbody>
+    {% for r in rows %}
+      <tr>
+        <td><a href="/requests/{{ r.id }}">#{{ r.id }}</a></td>
+        <td class="cc-time">{{ r.created }}</td>
+        <td class="fw-semibold">{{ r.requester }}</td>
+        <td>{{ r.kind_label }}</td>
+        <td class="cc-name"><a href="/requests/{{ r.id }}">{{ r.summary }}</a></td>
+        <td><span class="cc-req-status cc-req-{{ r.status }}">{{ r.status_label }}</span></td>
+        <td>{{ r.decided_by }}</td>
+      </tr>
+    {% else %}
+      <tr><td colspan="7" class="text-center text-secondary py-5">{{ t.requests_empty }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</div>
+{% endblock %}

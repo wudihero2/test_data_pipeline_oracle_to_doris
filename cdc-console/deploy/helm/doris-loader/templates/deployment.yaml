@@ -5,18 +5,27 @@ metadata:
   name: {{ include "dl.fullname" . }}
   labels: {{- include "dl.labels" . | nindent 4 }}
 spec:
-  # one replica only: sessions are in memory (see values.yaml)
+  {{- if .Values.sharedSessions }}
+  # sessions in PostgreSQL: several pods, rolling upgrades without signing anyone out
+  replicas: {{ .Values.replicaCount }}
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: {maxUnavailable: 0, maxSurge: 1}
+  {{- else }}
+  # one replica: sessions are in memory (see values.yaml)
   replicas: 1
   # Recreate: never two pods at once (a ReadWriteOnce fallback volume could not be shared,
   # and a second pod would not know the first one's sessions anyway)
   strategy:
     type: Recreate
+  {{- end }}
   selector:
     matchLabels: {{- include "dl.selectorLabels" . | nindent 6 }}
   template:
     metadata:
       labels:
         {{- include "dl.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/part-of: {{ include "dl.name" . }}
         {{- with .Values.podLabels }}{{ toYaml . | nindent 8 }}{{- end }}
       annotations:
         {{- if not .Values.credentials.existingSecret }}
@@ -80,6 +89,15 @@ spec:
             {{- if .Values.trustProxy }}
             - --trust-proxy
             {{- end }}
+            {{- if .Values.sharedSessions }}
+            - --shared-sessions
+            {{- end }}
+            {{- if .Values.oidc.enabled }}
+            - --oidc-issuer={{ .Values.oidc.issuer }}
+            - --oidc-client-id={{ .Values.oidc.clientId }}
+            - --oidc-redirect={{ .Values.oidc.redirectUrl | default (printf "https://%s/login/callback" .Values.ingress.host) }}
+            - --oidc-roles-claim={{ .Values.oidc.rolesClaim }}
+            {{- end }}
             {{- range .Values.app.extraArgs }}
             - {{ . | quote }}
             {{- end }}
@@ -93,6 +111,10 @@ spec:
             {{- else }}
             - name: PG_PASSWORD
               valueFrom: {secretKeyRef: {name: {{ include "dl.credentialsSecret" . }}, key: PG_PASSWORD}}
+            {{- end }}
+            {{- if .Values.oidc.enabled }}
+            - name: OIDC_CLIENT_SECRET
+              valueFrom: {secretKeyRef: {name: {{ include "dl.credentialsSecret" . }}, key: OIDC_CLIENT_SECRET}}
             {{- end }}
             {{- if .Values.oracle.enabled }}
             - name: ORACLE_PASSWORD

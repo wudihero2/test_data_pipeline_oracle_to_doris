@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # End-to-end checks against a running cdc-console on 127.0.0.1:18080 and the local Doris
-# (docker container doris-fe). Needs accounts admin1 / editor1 / viewer1 with passwords
-# pass-<user>-123456. Run from a scratch directory (writes *.jar).
+# (docker container doris-fe). Needs accounts admin1 / approver1 / editor1 / viewer1 with passwords
+# pass-<user>-123456. Every change is a change request; approver1 approves them (ap below). Run from a scratch directory (writes *.jar).
 # BACKEND=pg runs the same checks against PostgreSQL.
-# WARNING: truncates cdc_meta.sync_table, and leaves editor1 locked for 15 minutes.
+# WARNING: truncates cdc_meta.sync_table, audit_log and change_request, and leaves editor1 locked for 15 minutes.
 U=http://127.0.0.1:18080; O="Origin: http://127.0.0.1:18080"
 curl -s --retry 20 --retry-connrefused --retry-delay 1 -o /dev/null $U/healthz
 pass=0; failn=0
@@ -24,6 +24,7 @@ fi
 B() { if [ "$BACKEND" = pg ]; then printf '%s' "$2"; else printf '%s' "$1"; fi; }
 sql "TRUNCATE TABLE sync_table"
 sql "TRUNCATE TABLE audit_log"
+sql "TRUNCATE TABLE change_request"
 
 ok "no session -> login"            "$(loc $U/)"                                  "$U/login"
 ok "wrong password"                 "$(login viewer1 nope)"                        "$U/login?err=bad"
@@ -31,6 +32,18 @@ ok "unknown user same message"      "$(login ghost nope)"                       
 ok "admin login"                    "$(login admin1 pass-admin1-123456)"            "$U/"
 ok "editor login"                   "$(login editor1 pass-editor1-123456)"          "$U/"
 ok "viewer login"                   "$(login viewer1 pass-viewer1-123456)"          "$U/"
+ok "approver login"                 "$(login approver1 pass-approver1-123456)"      "$U/"
+
+# A write answers with a redirect to /requests/<id>?msg=submitted. ap (a filter) approves that
+# request as approver1 and prints "<code> <result>" (result: applied | failed), or just the
+# result when the input had no status code; an answer that is not a request passes unchanged.
+ap() {
+  local r id d; r=$(cat)
+  id=$(sed -n 's|.*/requests/\([0-9]*\)?msg=submitted$|\1|p' <<<"$r")
+  if [ -z "$id" ]; then printf '%s' "$r"; return; fi
+  d=$(curl -s -o /dev/null -w '%{redirect_url}' -b approver1.jar -H "$O" --data-urlencode decision=approve "$U/requests/$id/decide")
+  case "$r" in *' '*) printf '%s %s' "${r%% *}" "${d##*msg=}" ;; *) printf '%s' "${d##*msg=}" ;; esac
+}
 
 # form fields: is_new, name, enabled (present = on), opt_<key> (present = on), updated_at
 # UK columns and retention days are required: new() sends ID / 30 unless the extra args give others
@@ -39,7 +52,7 @@ jv() { sql "SELECT $(B "json_extract_string(cfg, '\$.$1')" "cfg->>'$1'") FROM sy
 ok "create without UK refused"      "$(new editor1 ERP.NOUK '--data-urlencode opt_uk_cols= --data-urlencode opt_retention_days=30' | cut -c1-3)" "400"
 ok "create with bad UK refused"     "$(new editor1 ERP.BADUK '--data-urlencode opt_uk_cols=A;DROP --data-urlencode opt_retention_days=30' | cut -c1-3)" "400"
 ok "retention 0 refused"            "$(new editor1 ERP.BADDAYS '--data-urlencode opt_uk_cols=ID --data-urlencode opt_retention_days=0' | cut -c1-3)" "400"
-ok "editor create (ignore delete on)" "$(new editor1 ERP.ORDERS '--data-urlencode opt_ignore_delete=1 --data-urlencode opt_uk_cols=ORDER_ID,LINE_NO --data-urlencode opt_retention_days=30')" "303 $U/table?name=ERP.ORDERS&msg=created"
+ok "editor create (ignore delete on)" "$(new editor1 ERP.ORDERS '--data-urlencode opt_ignore_delete=1 --data-urlencode opt_uk_cols=ORDER_ID,LINE_NO --data-urlencode opt_retention_days=30' | ap)" "303 applied"
 ok "create duplicate refused"       "$(new editor1 ERP.ORDERS | cut -c1-3)"          "400"
 ok "injection in name refused"      "$(new editor1 "ERP.X' OR '1'='1" | cut -c1-3)"  "400"
 ok "viewer cannot create"           "$(new viewer1 ERP.Y | cut -c1-3)"               "403"
@@ -48,7 +61,7 @@ ok "option stored in cfg"           "$(jv ignore_delete ERP.ORDERS)"            
 ok "UK columns stored as array"     "$(jv uk_cols ERP.ORDERS | tr -d ' ')"           '["ORDER_ID","LINE_NO"]'
 ok "retention days stored"          "$(jv retention_days ERP.ORDERS)"                "30"
 ok "model stored"                   "$(jv model ERP.ORDERS)"                         "unique"
-ok "create with option off"         "$(new editor1 ERP.ITEMS | cut -c1-3)"           "303"
+ok "create with option off"         "$(new editor1 ERP.ITEMS | ap)"              "303 applied"
 ok "option off stored"              "$(jv ignore_delete ERP.ITEMS)"                  "$(B 0 false)"
 ok "retention required"             "$(new editor1 ERP.NODAYS '--data-urlencode opt_uk_cols=ID --data-urlencode opt_retention_days=' | cut -c1-3)" "400"
 ok "retention over a year refused"  "$(new editor1 ERP.LONGDAYS '--data-urlencode opt_uk_cols=ID --data-urlencode opt_retention_days=366' | cut -c1-3)" "400"
@@ -64,18 +77,18 @@ ok "viewer list has no new button"        "$(curl -s -b viewer1.jar $U/ | grep -
 ok "editor list has new button + menu" "$(curl -s -b editor1.jar $U/ | grep -c 'href="/new"')" "2"
 
 TS=$(sql "SELECT $UPD FROM sync_table WHERE name='HR.EMP'")
-upd() { curl -s -o /dev/null -w '%{http_code}' -b editor1.jar -H "$O" --data-urlencode is_new=0 --data-urlencode name=HR.EMP --data-urlencode opt_uk_cols=EMP_ID --data-urlencode opt_retention_days=30 $1 --data-urlencode "updated_at=$2" $U/save; }
-ok "update with current version"    "$(upd '--data-urlencode enabled=1' "$TS")"   "303"
+upd() { curl -s -o /dev/null -w '%{http_code} %{redirect_url}' -b editor1.jar -H "$O" --data-urlencode is_new=0 --data-urlencode name=HR.EMP --data-urlencode opt_uk_cols=EMP_ID --data-urlencode opt_retention_days=30 $1 --data-urlencode "updated_at=$2" $U/save; }
+ok "update with current version"    "$(upd '--data-urlencode enabled=1' "$TS" | ap)" "303 applied"
 ok "update kept the unknown key"    "$(jv extra HR.EMP)|$(jv ignore_delete HR.EMP)|$(sql "SELECT $EN FROM sync_table WHERE name='HR.EMP'")" "<script>alert(1)</script>|$(B 0 false)|1"
-ok "update with stale version"      "$(upd '--data-urlencode opt_ignore_delete=1' "$TS")" "400"
+ok "update with stale version"      "$(upd '--data-urlencode opt_ignore_delete=1' "$TS" | cut -c1-3)" "400"
 ok "stale update did not apply"     "$(sql "SELECT $(B "json_extract(cfg, '\$.ignore_delete')" "cfg->>'ignore_delete'") FROM sync_table WHERE name='HR.EMP'")" "$(B 0 false)"
 
-ok "editor toggle"                  "$(loc -b editor1.jar -H "$O" -d name=ERP.ORDERS -d enabled=1 $U/toggle)" "$U/?msg=enabled"
+ok "editor toggle"                  "$(loc -b editor1.jar -H "$O" -d name=ERP.ORDERS -d enabled=1 $U/toggle | ap)" "applied"
 ok "viewer toggle refused"          "$(code -b viewer1.jar -H "$O" -d name=ERP.ORDERS -d enabled=0 $U/toggle)" "403"
 ok "editor delete refused"          "$(code -b editor1.jar -H "$O" -d name=ERP.ORDERS $U/delete)" "403"
 ok "POST without Origin refused"    "$(code -b admin1.jar -d name=ERP.ORDERS $U/delete)" "403"
 ok "POST from other site refused"   "$(code -b admin1.jar -H 'Origin: http://evil.example' -d name=ERP.ORDERS $U/delete)" "403"
-ok "admin delete"                   "$(loc -b admin1.jar -H "$O" -d name=ERP.ORDERS $U/delete)" "$U/?msg=deleted"
+ok "admin delete"                   "$(loc -b admin1.jar -H "$O" -d name=ERP.ORDERS $U/delete | ap)" "applied"
 ok "row gone"                       "$(sql "SELECT count(*) FROM sync_table WHERE name='ERP.ORDERS'")" "0"
 
 H=$(curl -s -D - -o /dev/null -b viewer1.jar $U/)
@@ -157,17 +170,38 @@ ok "import: preview"                "$(imp editor1 preview imp.json)|$(grep -o '
 ok "import: preview writes nothing" "$(sql "SELECT count(*) FROM sync_table WHERE name='NEW.T1'")" "0"
 TOKEN=$(grep -o 'name="token" value="[0-9a-f]*"' imp.html | sed 's/.*value="//; s/"//')
 ok "import: stale token re-previews" "$(imp editor1 apply imp.json 0000000000000000)|$(grep -c 'alert-warning' imp.html)|$(sql "SELECT count(*) FROM sync_table WHERE name='NEW.T1'")" "200|1|0"
-ok "import: apply"                  "$(curl -s -o /dev/null -w '%{redirect_url}' -b editor1.jar -H "$O" --data-urlencode step=apply --data-urlencode json@imp.json --data-urlencode "token=$TOKEN" $U/import)" "$U/?msg=imported&created=1&updated=1"
+ok "import: apply"                  "$(curl -s -o /dev/null -w '%{redirect_url}' -b editor1.jar -H "$O" --data-urlencode step=apply --data-urlencode json@imp.json --data-urlencode "token=$TOKEN" $U/import | ap)" "applied"
 ok "import: new row stored"         "$(jv retention_days NEW.T1)|$(jv uk_cols NEW.T1 | tr -d ' ')|$(jv model NEW.T1)|$(sql "SELECT $EN FROM sync_table WHERE name='NEW.T1'")" '90|["K1","K2"]|unique|0'
 ok "import: changed row stored"     "$(jv retention_days ZZZ.ON)"                   "14"
 ok "import: extra key kept, others untouched" "$(jv extra HR.EMP)|$(sql "SELECT count(*) FROM sync_table WHERE name='AAA.OFF'")" "<script>alert(1)</script>|1"
-ok "import: audit per table + summary" "$(sql "SELECT action FROM audit_log WHERE user_name='editor1' AND (target IN ('NEW.T1','ZZZ.ON') OR action='import') ORDER BY action, target" | tr '\n' ' ')" "create import update "
-ok "import: done message"           "$(curl -s -b editor1.jar "$U/?msg=imported&created=1&updated=1" | grep -c '匯入完成：新增 1 張、修改 1 張')" "1"
+ok "import: audit per table, as the requester" "$(sql "SELECT action FROM audit_log WHERE user_name='editor1' AND target IN ('NEW.T1','ZZZ.ON') ORDER BY action, target" | tr '\n' ' ')" "create update "
 ok "import: same file again = nothing to do" "$(imp editor1 preview imp.json)|$(grep -c 'import-apply' imp.html)" "200|0"
 printf '%s' '{"tables":[{"name":"A.B","enabled":"true","cfg":{"uk_cols":"ID","retention_days":"30","uk_col":1}}]}' > bad.json
 ok "import: wrong types + typo all reported" "$(imp editor1 preview bad.json)|$(grep -o '<li>第 1 筆' imp.html | wc -l | tr -d ' ')" "400|4"
 printf '{"tables": [' > bad.json
 ok "import: broken JSON"            "$(imp editor1 preview bad.json)|$(grep -c '不是合法的 JSON' imp.html)" "400|1"
+
+# history and restore (ZZZ.ON was 7 days before the import made it 14; ERP.ORDERS was deleted)
+H=$(curl -s -b viewer1.jar "$U/table/history?name=ZZZ.ON")
+ok "history: viewer sees changes"   "$(grep -c 'cc-tone-change' <<<"$H")|$(grep -c 'action="/restore"' <<<"$H")" "1|0"
+H=$(curl -s -b editor1.jar "$U/table/history?name=ZZZ.ON")
+AT=$(grep -o 'name="at" value="[^"]*"' <<<"$H" | head -1 | sed 's/.*value="//; s/"//')
+rst() { curl -s -o /dev/null -w '%{http_code} %{redirect_url}' -b "$1.jar" -H "$O" --data-urlencode "name=$2" --data-urlencode "action=$3" --data-urlencode "at=$4" --data-urlencode "side=$5" $U/restore; }
+ok "restore: viewer refused"        "$(rst viewer1 ZZZ.ON update "$AT" before | cut -c1-3)" "403"
+ok "restore: bad time refused"      "$(rst editor1 ZZZ.ON update "x' OR 1=1" before | cut -c1-3)" "400"
+ok "restore: unknown event"         "$(rst editor1 ZZZ.ON update 2000-01-01 00:00:00 before | cut -c1-3)" "400"
+ok "restore: version before import" "$(rst editor1 ZZZ.ON update "$AT" before | ap)|$(jv retention_days ZZZ.ON)" "303 applied|7"
+ok "restore: same version again"    "$(rst editor1 ZZZ.ON update "$AT" before)" "303 $U/table?name=ZZZ.ON&msg=restore_same"
+ok "restore: audited with before/after" "$(sql "SELECT $(B "json_extract(before_cfg, '\$.cfg.retention_days'), json_extract(after_cfg, '\$.cfg.retention_days')" "before_cfg#>>'{cfg,retention_days}', after_cfg#>>'{cfg,retention_days}'") FROM audit_log WHERE action='restore' AND target='ZZZ.ON'")" "$(printf '14\t7')"
+ok "restore: back to the import's version" "$(rst editor1 ZZZ.ON update "$AT" after | ap)|$(jv retention_days ZZZ.ON)" "303 applied|14"
+H=$(curl -s -b editor1.jar "$U/table/history?name=ERP.ORDERS")
+ok "history: deleted table noted"   "$(grep -c 'alert-warning' <<<"$H")" "1"
+ATD=$(sql "SELECT $(B "CAST(event_time AS STRING)" "to_char(event_time AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS.US')") FROM audit_log WHERE action='delete' AND target='ERP.ORDERS'")
+ok "restore: deleted table re-created" "$(rst editor1 ERP.ORDERS delete "$ATD" before | ap)|$(jv uk_cols ERP.ORDERS | tr -d ' ')|$(jv ignore_delete ERP.ORDERS)|$(sql "SELECT $EN FROM sync_table WHERE name='ERP.ORDERS'")" "303 applied|[\"ORDER_ID\",\"LINE_NO\"]|$(B 1 true)|1"
+ok "toggle keeps before/after"      "$(sql "SELECT count(*) FROM audit_log WHERE action='enable' AND target='ERP.ORDERS' AND before_cfg IS NOT NULL AND after_cfg IS NOT NULL")" "1"
+ATH=$(sql "SELECT $(B "CAST(event_time AS STRING)" "to_char(event_time AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS.US')") FROM audit_log WHERE action='update' AND target='HR.EMP'")
+ok "restore: version failing today's checks" "$(rst editor1 HR.EMP update "$ATH" before | cut -c1-3)|$(jv retention_days HR.EMP)" "400|30"
+ok "audit page links to history"    "$(curl -s -b admin1.jar "$U/audit?action=restore" | grep -c 'href="/table/history?name=')" "3"
 
 ok "default language Chinese"      "$(curl -s $U/login | grep -c '系統登入')"            "1"
 ok "Accept-Language en -> English" "$(curl -s -H 'Accept-Language: en-US,en;q=0.9' $U/login | grep -c '<h2>Sign in</h2>')" "1"
@@ -178,7 +212,7 @@ ok "cookie beats Accept-Language"  "$(curl -s -b 'lang=zh-TW' -H 'Accept-Languag
 ok "English error page"            "$(curl -s -b viewer1.jar -b 'lang=en' $U/new | grep -c 'Your role is not allowed')" "1"
 ok "account page shows own perms"   "$(curl -s -b viewer1.jar $U/account | grep -c '我的權限（檢視者）')" "1"
 ok "account: viewer sees no other roles" "$(curl -s -b viewer1.jar $U/account | grep -c '管理者\|編輯者')" "0"
-ok "account: admin sees every role" "$(curl -s -b admin1.jar $U/account | grep -o '<th class="text-center[^"]*">[^<]*' | sed 's/.*>//' | tr '\n' ' ')" "檢視者 編輯者 管理者 "
+ok "account: admin sees every role" "$(curl -s -b admin1.jar $U/account | grep -o '<th class="text-center[^"]*">[^<]*' | sed 's/.*>//' | tr '\n' ' ')" "檢視者 編輯者 核准者 管理者 "
 ok "sidebar on pages"              "$(curl -s -b viewer1.jar $U/ | grep -c 'id="cc-sidebar"')" "1"
 
 curl -s -o /dev/null -b viewer1.jar -H "$O" -X POST $U/logout

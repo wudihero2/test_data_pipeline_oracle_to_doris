@@ -35,6 +35,21 @@ helm.sh/chart: {{ printf "%s-%s" .Chart.Name .Chart.Version }}
 {{- if not (has .Values.backend (list "doris" "pg")) -}}
 {{- fail "backend must be doris or pg" -}}
 {{- end -}}
+{{- if and .Values.sharedSessions (ne .Values.backend "pg") -}}
+{{- fail "sharedSessions needs backend: pg (Doris runs one replica)" -}}
+{{- end -}}
+{{- if and (gt (int .Values.replicaCount) 1) (not .Values.sharedSessions) -}}
+{{- fail "replicaCount > 1 needs sharedSessions: true (and backend: pg): in-memory sessions are per pod" -}}
+{{- end -}}
+{{- if and (gt (int .Values.replicaCount) 1) .Values.auditFallback.persistence.enabled -}}
+{{- fail "replicaCount > 1 cannot share the ReadWriteOnce audit fallback volume: set auditFallback.persistence.enabled=false (each pod then logs fallback events to its own emptyDir and its log)" -}}
+{{- end -}}
+{{- if and .Values.oidc.enabled (not .Values.oidc.issuer) -}}
+{{- fail "oidc.enabled needs oidc.issuer" -}}
+{{- end -}}
+{{- if and .Values.oidc.enabled (not .Values.oidc.redirectUrl) (not .Values.ingress.enabled) -}}
+{{- fail "oidc.enabled: set oidc.redirectUrl (no Ingress to derive it from)" -}}
+{{- end -}}
 {{- if and .Values.oracle.enabled (or (not .Values.oracle.dsn) (not .Values.oracle.user)) -}}
 {{- fail "oracle.enabled needs oracle.dsn and oracle.user" -}}
 {{- end -}}
@@ -47,6 +62,12 @@ helm.sh/chart: {{ printf "%s-%s" .Chart.Name .Chart.Version }}
 {{- end -}}
 {{- if and (eq .Values.backend "pg") (not .Values.credentials.pgPassword) -}}
 {{- fail "set credentials.existingSecret (with PG_PASSWORD) or credentials.pgPassword" -}}
+{{- end -}}
+{{- if and (eq .Values.backend "pg") .Values.auditRetention.enabled (not .Values.credentials.pgRetentionPassword) -}}
+{{- fail "audit retention: set credentials.existingSecret (with PG_RETENTION_PASSWORD) or credentials.pgRetentionPassword, or auditRetention.enabled=false" -}}
+{{- end -}}
+{{- if and .Values.oidc.enabled (not .Values.credentials.oidcClientSecret) -}}
+{{- fail "set credentials.existingSecret (with OIDC_CLIENT_SECRET) or credentials.oidcClientSecret" -}}
 {{- end -}}
 {{- if and .Values.oracle.enabled (not .Values.credentials.oraclePassword) -}}
 {{- fail "set credentials.existingSecret (with ORACLE_PASSWORD) or credentials.oraclePassword" -}}

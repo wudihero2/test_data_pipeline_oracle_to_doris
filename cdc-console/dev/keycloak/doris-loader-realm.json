@@ -1,0 +1,198 @@
+{
+  "realm": "doris-loader",
+  "enabled": true,
+  "displayName": "Doris Loader (dev)",
+  "sslRequired": "none",
+  "registrationAllowed": false,
+  "loginWithEmailAllowed": false,
+  "accessTokenLifespan": 300,
+  "ssoSessionIdleTimeout": 1800,
+  "bruteForceProtected": true,
+  "roles": {
+    "client": {
+      "doris-loader": [
+        {
+          "name": "viewer",
+          "description": "Doris Loader viewer"
+        },
+        {
+          "name": "editor",
+          "description": "Doris Loader editor"
+        },
+        {
+          "name": "approver",
+          "description": "Doris Loader approver"
+        },
+        {
+          "name": "admin",
+          "description": "Doris Loader admin"
+        }
+      ]
+    }
+  },
+  "groups": [
+    {
+      "name": "doris-loader-viewers",
+      "clientRoles": {
+        "doris-loader": [
+          "viewer"
+        ]
+      }
+    },
+    {
+      "name": "doris-loader-editors",
+      "clientRoles": {
+        "doris-loader": [
+          "editor"
+        ]
+      }
+    },
+    {
+      "name": "doris-loader-approvers",
+      "clientRoles": {
+        "doris-loader": [
+          "approver"
+        ]
+      }
+    },
+    {
+      "name": "doris-loader-admins",
+      "clientRoles": {
+        "doris-loader": [
+          "admin"
+        ]
+      }
+    }
+  ],
+  "clients": [
+    {
+      "clientId": "doris-loader",
+      "name": "Doris Loader",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "dev-only-doris-loader-secret",
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "implicitFlowEnabled": false,
+      "serviceAccountsEnabled": false,
+      "redirectUris": [
+        "http://127.0.0.1:18080/login/callback",
+        "http://localhost:18080/login/callback"
+      ],
+      "webOrigins": [
+        "+"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://127.0.0.1:18080/login##http://localhost:18080/login"
+      },
+      "protocolMappers": [
+        {
+          "name": "client roles -> roles",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-client-role-mapper",
+          "config": {
+            "usermodel.clientRoleMapping.clientId": "doris-loader",
+            "claim.name": "roles",
+            "multivalued": "true",
+            "jsonType.label": "String",
+            "id.token.claim": "true",
+            "access.token.claim": "false",
+            "userinfo.token.claim": "true"
+          }
+        }
+      ]
+    }
+  ],
+  "users": [
+    {
+      "username": "alice",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Alice",
+      "lastName": "Test",
+      "email": "alice@example.test",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "pass-alice-123456",
+          "temporary": false
+        }
+      ],
+      "groups": [
+        "/doris-loader-viewers"
+      ]
+    },
+    {
+      "username": "bob",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Bob",
+      "lastName": "Test",
+      "email": "bob@example.test",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "pass-bob-123456",
+          "temporary": false
+        }
+      ],
+      "groups": [
+        "/doris-loader-editors"
+      ]
+    },
+    {
+      "username": "carol",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Carol",
+      "lastName": "Test",
+      "email": "carol@example.test",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "pass-carol-123456",
+          "temporary": false
+        }
+      ],
+      "groups": [
+        "/doris-loader-approvers"
+      ]
+    },
+    {
+      "username": "dave",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Dave",
+      "lastName": "Test",
+      "email": "dave@example.test",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "pass-dave-123456",
+          "temporary": false
+        }
+      ],
+      "groups": [
+        "/doris-loader-admins"
+      ]
+    },
+    {
+      "username": "erin",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Erin",
+      "lastName": "Test",
+      "email": "erin@example.test",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "pass-erin-123456",
+          "temporary": false
+        }
+      ]
+    }
+  ]
+}

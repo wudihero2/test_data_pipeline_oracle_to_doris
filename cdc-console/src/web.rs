@@ -3,11 +3,13 @@
 use crate::audit::Fallback;
 use crate::auth::{AuthSource, Identity, LoginLimiter, Role, Sessions, local};
 use crate::diff;
-use crate::store::{AUDIT_ACTIONS, AUDIT_SORTS, AuditFilter, AuditRow, Store, SyncRow, valid_date, valid_name};
+use crate::store::{AUDIT_ACTIONS, AUDIT_SORTS, AuditFilter, AuditRow, Store, SyncRow, valid_date, valid_name, valid_utc};
 use crate::i18n::{self, Lang, Texts, t};
 use crate::meta::{MetaSource, TableMeta};
 use crate::options::{self, Group, Kind, OPTIONS, Val};
 use crate::transfer::{self, Change};
+use crate::change::{self, Op};
+use crate::store::NewRequest;
 use askama::Template;
 use axum::extract::{ConnectInfo, FromRequestParts, Path, Query, Request, State};
 use axum::http::{HeaderMap, HeaderValue, Method, StatusCode, header, request::Parts};
@@ -22,7 +24,9 @@ use std::sync::Arc;
 
 pub struct App {
     /// Doris or PostgreSQL (--backend)
-    pub store: Box<dyn Store>,
+    pub store: Arc<dyn Store>,
+    /// --shared-sessions: the database also serializes writes across replicas
+    pub shared: Option<Arc<dyn crate::auth::Shared>>,
     /// Oracle dictionary lookups for the edit page (None = not configured)
     pub meta: Option<Box<dyn MetaSource>>,
     pub sessions: Sessions,
@@ -34,16 +38,22 @@ pub struct App {
     pub verifier: local::Verifier,
     /// where audit events go when the Doris insert fails
     pub audit_fallback: Fallback,
-    /// one write at a time: "does the name exist" + INSERT must not interleave
+    /// one write at a time: "does the name exist" + INSERT must not interleave (see write_guard)
     pub write_lock: tokio::sync::Mutex<()>,
     pub cookie_secure: bool,
     pub trust_proxy: bool,
+    /// Keycloak sign-in (--oidc-issuer); None = local accounts only
+    pub oidc: Option<crate::auth::oidc::Oidc>,
 }
 
 impl App {
     /// `__Host-` makes the browser refuse the cookie unless it is Secure, Path=/ and has no Domain.
     fn cookie_name(&self) -> &'static str {
         if self.cookie_secure { "__Host-cdc_session" } else { "cdc_session" }
+    }
+    /// the short-lived cookie that carries state / nonce / PKCE verifier during an SSO sign-in
+    fn oidc_cookie_name(&self) -> &'static str {
+        if self.cookie_secure { "__Host-cdc_oidc" } else { "cdc_oidc" }
     }
     fn secure_attr(&self) -> &'static str {
         if self.cookie_secure { "; Secure" } else { "" }
@@ -52,12 +62,35 @@ impl App {
 
 type St = State<Arc<App>>;
 
+/// Held while a change is checked and written: the in-process lock, plus with
+/// --shared-sessions a database lock so other replicas wait too.
+struct WriteGuard<'a> {
+    _local: tokio::sync::MutexGuard<'a, ()>,
+    _db: Option<Box<dyn std::any::Any + Send>>,
+}
+
+async fn write_guard(app: &Arc<App>) -> Result<WriteGuard<'_>, AppError> {
+    let local = app.write_lock.lock().await;
+    let db = match app.shared.clone() {
+        Some(sh) => Some(blocking(move || sh.lock_writes()).await?),
+        None => None,
+    };
+    Ok(WriteGuard { _local: local, _db: db })
+}
+
 pub fn router(app: Arc<App>) -> Router {
     Router::new()
         .route("/", get(list))
         .route("/login", get(login_page).post(login))
+        .route("/login/sso", get(sso_start))
+        .route("/login/callback", get(sso_callback))
         .route("/logout", post(logout))
         .route("/table", get(view_table))
+        .route("/table/history", get(history_page))
+        .route("/restore", post(restore))
+        .route("/requests", get(requests_page))
+        .route("/requests/{id}", get(request_page))
+        .route("/requests/{id}/decide", post(request_decide))
         .route("/new", get(new_table))
         .route("/save", post(save))
         .route("/toggle", post(toggle))
@@ -82,6 +115,7 @@ pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 /// set at start-up when an Oracle connection for the metadata lookup is configured
 pub static ORACLE_ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+
 
 const CSS_BOOTSTRAP: &[u8] = include_bytes!("../static/bootstrap.min.css");
 const JS_BOOTSTRAP: &[u8] = include_bytes!("../static/bootstrap.bundle.min.js");
@@ -144,6 +178,16 @@ impl IntoResponse for AppError {
     }
 }
 
+/// the message inside an error, for a result line
+fn err_text(e: AppError) -> String {
+    match e {
+        AppError::Internal(m) | AppError::BadRequest(m) => m,
+        AppError::NotFound => t().err_not_found.into(),
+        AppError::Forbidden => t().err_forbidden.into(),
+        AppError::Login => "session expired".into(),
+    }
+}
+
 fn page<T: Template>(tpl: T) -> Response {
     match tpl.render() {
         Ok(s) => Html(s).into_response(),
@@ -178,14 +222,17 @@ impl Me {
     }
     fn nav(&self) -> Nav {
         let initial = self.id.user.chars().next().map(|c| c.to_uppercase().collect()).unwrap_or_default();
-        Nav { tz: i18n::tz(), user: self.id.user.clone(), initial, role_label: t().role(self.id.role), sso: matches!(self.id.source, AuthSource::Oidc), can_edit: self.can(Role::Editor), is_admin: self.can(Role::Admin) }
+        Nav { tz: i18n::tz(), user: self.id.user.clone(), initial, role_label: t().role(self.id.role), sso: matches!(self.id.source, AuthSource::Oidc), can_edit: self.can(Role::Editor), is_admin: self.can(Role::Admin), approvals: self.can(Role::Editor) }
     }
-    async fn audit(&self, app: &Arc<App>, action: &str, name: &str, before: Option<Value>, after: Option<Value>) {
-        audit(app, Event { action, user: &self.id.user, ip: &self.ip, source: self.id.source, target: Some(name), before, after }).await;
+    fn source(&self) -> &'static str {
+        match self.id.source {
+            AuthSource::Local => "local",
+            AuthSource::Oidc => "oidc",
+        }
     }
-    /// one "import" event with the counts (the per-table changes are logged as create / update)
-    async fn audit_summary(&self, app: &Arc<App>, counts: Value) {
-        audit(app, Event { action: "import", user: &self.id.user, ip: &self.ip, source: self.id.source, target: None, before: None, after: Some(counts) }).await;
+    /// a change-request event (request / approve / reject / withdraw): no table, details in after
+    async fn audit_request(&self, app: &Arc<App>, action: &str, details: Value) {
+        audit(app, Event { action, user: &self.id.user, ip: &self.ip, source: self.id.source, target: None, before: None, after: Some(details) }).await;
     }
 }
 
@@ -231,7 +278,7 @@ impl FromRequestParts<Arc<App>> for Me {
     type Rejection = AppError;
     async fn from_request_parts(parts: &mut Parts, app: &Arc<App>) -> Result<Self, AppError> {
         let token = cookie(&parts.headers, app.cookie_name()).ok_or(AppError::Login)?;
-        let id = app.sessions.get(&token).ok_or(AppError::Login)?;
+        let id = app.sessions.get(&token).await.map_err(AppError::Internal)?.ok_or(AppError::Login)?;
         let peer = parts.extensions.get::<ConnectInfo<SocketAddr>>().map(|c| c.0);
         Ok(Me { id, token, ip: client_ip(app, &parts.headers, peer) })
     }
@@ -286,6 +333,22 @@ async fn same_origin_posts(req: Request, next: Next) -> Response {
     next.run(req).await
 }
 
+const CSP_BASE: &str = "default-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
+
+/// set at startup: CSP_BASE, with the SSO provider's origin allowed as a form target (sign-out
+/// posts to /logout, which redirects to the provider's logout page)
+pub static CSP: std::sync::OnceLock<HeaderValue> = std::sync::OnceLock::new();
+
+pub fn set_csp(sso_origin: Option<&str>) {
+    let v = match sso_origin {
+        Some(o) => CSP_BASE.replace("form-action 'self'", &format!("form-action 'self' {o}")),
+        None => CSP_BASE.to_string(),
+    };
+    if let Ok(h) = HeaderValue::from_str(&v) {
+        let _ = CSP.set(h);
+    }
+}
+
 async fn security_headers(req: Request, next: Next) -> Response {
     let is_static = req.uri().path().starts_with("/static/");
     let mut res = next.run(req).await;
@@ -294,8 +357,7 @@ async fn security_headers(req: Request, next: Next) -> Response {
         h.insert(k, HeaderValue::from_static(v));
     };
     // only our own scripts and styles; Bootstrap's CSS uses data: SVGs for form controls
-    set(h, "content-security-policy",
-        "default-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'");
+    h.insert("content-security-policy", CSP.get().cloned().unwrap_or_else(|| HeaderValue::from_static(CSP_BASE)));
     set(h, "x-frame-options", "DENY");
     set(h, "x-content-type-options", "nosniff");
     set(h, "referrer-policy", "same-origin");
@@ -317,6 +379,8 @@ pub struct Nav {
     sso: bool,
     can_edit: bool,
     is_admin: bool,
+    /// show "Change requests" (approval on and editor or above)
+    approvals: bool,
 }
 
 #[derive(Template)]
@@ -536,23 +600,19 @@ struct PermRow {
 
 /// What each role may do; the minimum role per row, as the handlers check it.
 fn perm_rows(t: &Texts, mine: Role) -> Vec<PermRow> {
-    [(t.perm_view, Role::Viewer), (t.perm_edit, Role::Editor), (t.perm_delete, Role::Admin), (t.perm_audit, Role::Admin)]
+    [(t.perm_view, Role::Viewer), (t.perm_edit, Role::Editor), (t.perm_approve, Role::Approver), (t.perm_delete, Role::Admin), (t.perm_audit, Role::Admin)]
         .into_iter()
         .map(|(label, need)| PermRow { label, cells: ROLES.iter().map(|r| *r >= need).collect(), mine: mine >= need })
         .collect()
 }
 
-const ROLES: [Role; 3] = [Role::Viewer, Role::Editor, Role::Admin];
+const ROLES: [Role; 4] = [Role::Viewer, Role::Editor, Role::Approver, Role::Admin];
 
 /// Fixed messages selected by a code in the URL (never echo free text from the URL).
 fn msg_text(code: Option<&str>) -> Option<&'static str> {
     let t = t();
     Some(match code? {
-        "created" => t.msg_created,
-        "saved" => t.msg_saved,
-        "enabled" => t.msg_enabled,
-        "disabled" => t.msg_disabled,
-        "deleted" => t.msg_deleted,
+        "restore_same" => t.msg_restore_same,
         _ => return None,
     })
 }
@@ -640,14 +700,81 @@ struct LoginQuery {
     err: Option<String>,
 }
 
-async fn login_page(Query(q): Query<LoginQuery>) -> Response {
+async fn login_page(State(app): St, Query(q): Query<LoginQuery>) -> Response {
     let t = t();
     let error = match q.err.as_deref() {
         Some("bad") => Some(t.err_bad_login),
         Some("locked") => Some(t.err_locked),
+        Some("sso") => Some(t.err_sso),
+        Some("norole") => Some(t.err_sso_norole),
         _ => None,
     };
-    page(LoginPage { t, error, sso_enabled: false })
+    page(LoginPage { t, error, sso_enabled: app.oidc.is_some() })
+}
+
+/// GET /login/sso: off to Keycloak, with state / nonce / PKCE verifier in a 10-minute cookie
+/// (SameSite=Lax: the callback is a top-level navigation coming from Keycloak's site).
+async fn sso_start(State(app): St) -> Result<Response, AppError> {
+    if app.oidc.is_none() {
+        return Err(AppError::NotFound);
+    }
+    let a = app.clone();
+    let started = tokio::task::spawn_blocking(move || a.oidc.as_ref().map(|o| o.start())).await.map_err(|e| AppError::Internal(e.to_string()))?;
+    match started {
+        Some(Ok((url, value))) => {
+            let cookie = format!("{}={value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=600{}", app.oidc_cookie_name(), app.secure_attr());
+            Ok(([(header::SET_COOKIE, cookie)], Redirect::to(&url)).into_response())
+        }
+        Some(Err(e)) => {
+            eprintln!("error: SSO: {e}");
+            Ok(Redirect::to("/login?err=sso").into_response())
+        }
+        None => Err(AppError::NotFound),
+    }
+}
+
+#[derive(Deserialize)]
+struct CallbackQuery {
+    code: Option<String>,
+    state: Option<String>,
+    error: Option<String>,
+}
+
+/// GET /login/callback: Keycloak sends the browser back here with a code.
+async fn sso_callback(State(app): St, ConnectInfo(peer): ConnectInfo<SocketAddr>, headers: HeaderMap, Query(q): Query<CallbackQuery>) -> Result<Response, AppError> {
+    use crate::auth::oidc::Failure;
+    if app.oidc.is_none() {
+        return Err(AppError::NotFound);
+    }
+    let ip = client_ip(&app, &headers, Some(peer));
+    let clear = format!("{}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0{}", app.oidc_cookie_name(), app.secure_attr());
+    let fail = |to: &str| Ok(([(header::SET_COOKIE, clear.clone())], Redirect::to(to)).into_response());
+    let (Some(code), Some(state), None) = (q.code, q.state, q.error.as_ref()) else {
+        eprintln!("SSO: provider answered error {}", q.error.as_deref().unwrap_or("(no code)"));
+        return fail("/login?err=sso");
+    };
+    let pending = cookie(&headers, app.oidc_cookie_name()).unwrap_or_default();
+    let a = app.clone();
+    let res = tokio::task::spawn_blocking(move || a.oidc.as_ref().map(|o| o.finish(&code, &state, &pending))).await.map_err(|e| AppError::Internal(e.to_string()))?;
+    let id = match res {
+        Some(Ok(id)) => id,
+        Some(Err(Failure::NoRole(user))) => {
+            audit(&app, Event { action: "login_failed", user: &user, ip: &ip, source: AuthSource::Oidc, target: None, before: None, after: Some(serde_json::json!({ "reason": "no Doris Loader role in the token" })) }).await;
+            return fail("/login?err=norole");
+        }
+        Some(Err(Failure::Invalid(why))) => {
+            eprintln!("SSO: sign-in refused: {why}");
+            return fail("/login?err=sso");
+        }
+        None => return Err(AppError::NotFound),
+    };
+    audit(&app, Event { action: "login", user: &id.user, ip: &ip, source: AuthSource::Oidc, target: None, before: None, after: None }).await;
+    let token = app.sessions.create(id).await.map_err(AppError::Internal)?;
+    let session = format!("{}={token}; Path=/; HttpOnly; SameSite=Strict; Max-Age={}{}", app.cookie_name(), app.sessions.max_age().as_secs(), app.secure_attr());
+    let mut res = Redirect::to("/").into_response();
+    res.headers_mut().append(header::SET_COOKIE, HeaderValue::from_str(&session).map_err(|e| AppError::Internal(e.to_string()))?);
+    res.headers_mut().append(header::SET_COOKIE, HeaderValue::from_str(&clear).map_err(|e| AppError::Internal(e.to_string()))?);
+    Ok(res)
 }
 
 #[derive(Deserialize)]
@@ -662,7 +789,7 @@ async fn login(State(app): St, ConnectInfo(peer): ConnectInfo<SocketAddr>, heade
     if user.is_empty() || user.len() > 64 || f.password.len() > 1024 {
         return Ok(Redirect::to("/login?err=bad").into_response());
     }
-    if app.user_limiter.locked(&user) || app.ip_limiter.locked(&ip) {
+    if app.user_limiter.locked(&user).await.map_err(AppError::Internal)? || app.ip_limiter.locked(&ip).await.map_err(AppError::Internal)? {
         audit(&app, login_event("login_locked", &user, &ip)).await;
         return Ok(Redirect::to("/login?err=locked").into_response());
     }
@@ -671,16 +798,16 @@ async fn login(State(app): St, ConnectInfo(peer): ConnectInfo<SocketAddr>, heade
         blocking(move || app.verifier.verify(&user, &f.password)).await?
     };
     let Some(role) = role else {
-        app.user_limiter.fail(&user);
-        app.ip_limiter.fail(&ip);
+        app.user_limiter.fail(&user).await.map_err(AppError::Internal)?;
+        app.ip_limiter.fail(&ip).await.map_err(AppError::Internal)?;
         audit(&app, login_event("login_failed", &user, &ip)).await;
         return Ok(Redirect::to("/login?err=bad").into_response());
     };
     // only the account's counter: a valid login must not reset the IP counter, or one known
     // account would let an attacker keep guessing other accounts from the same IP
-    app.user_limiter.clear(&user);
+    app.user_limiter.clear(&user).await.map_err(AppError::Internal)?;
     audit(&app, login_event("login", &user, &ip)).await;
-    let token = app.sessions.create(Identity { user, role, source: AuthSource::Local });
+    let token = app.sessions.create(Identity { user, role, source: AuthSource::Local }).await.map_err(AppError::Internal)?;
     let cookie = format!(
         "{}={token}; Path=/; HttpOnly; SameSite=Strict; Max-Age={}{}",
         app.cookie_name(),
@@ -691,10 +818,17 @@ async fn login(State(app): St, ConnectInfo(peer): ConnectInfo<SocketAddr>, heade
 }
 
 async fn logout(State(app): St, me: Me) -> Response {
-    app.sessions.remove(&me.token);
+    if let Err(e) = app.sessions.remove(&me.token).await {
+        eprintln!("error: logout: {e}");
+    }
     audit(&app, Event { action: "logout", user: &me.id.user, ip: &me.ip, source: me.id.source, target: None, before: None, after: None }).await;
     let cookie = format!("{}=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0{}", app.cookie_name(), app.secure_attr());
-    ([(header::SET_COOKIE, cookie)], Redirect::to("/login")).into_response()
+    // SSO users also leave Keycloak's session, or the next "SSO" click signs them straight in
+    let to = match (&app.oidc, me.id.source) {
+        (Some(o), AuthSource::Oidc) => o.logout_url(&o.login_page_url()).unwrap_or_else(|| "/login".into()),
+        _ => "/login".into(),
+    };
+    ([(header::SET_COOKIE, cookie)], Redirect::to(&to)).into_response()
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -784,12 +918,7 @@ async fn list(State(app): St, me: Me, Query(q): Query<std::collections::HashMap<
         t,
         nav: Some(me.nav()),
         active: "tables",
-        msg: if get("msg") == "imported" {
-            let n = |k: &str| get(k).parse::<usize>().unwrap_or(0);
-            Some(t.import_done(n("created"), n("updated")))
-        } else {
-            msg_text(q.get("msg").map(String::as_str)).map(String::from)
-        },
+        msg: msg_text(q.get("msg").map(String::as_str)).map(String::from),
         heads: table_heads("/", &params, cols, &sort, asc),
         clear_all: format!("/?sort={sort}&dir={}", if asc { "asc" } else { "desc" }),
         rows,
@@ -902,7 +1031,43 @@ async fn account(State(app): St, me: Me) -> Result<Response, AppError> {
     }))
 }
 
+/// One audit row as the audit and history pages show it.
+fn audit_view(t: &Texts, r: AuditRow) -> AuditView {
+    let diff = if r.before.is_empty() && r.after.is_empty() { vec![] } else { diff::diff(&diff::canonical_lines(&r.before), &diff::canonical_lines(&r.after)) };
+    let change = matches!(r.action.as_str(), "create" | "update" | "enable" | "disable" | "delete" | "restore");
+    AuditView {
+        action_label: t.action_label(&r.action).to_string(),
+        tone: match r.action.as_str() {
+            "delete" | "login_failed" | "login_locked" => "cc-tone-danger",
+            "create" | "update" | "enable" | "disable" | "import" | "restore" => "cc-tone-change",
+            _ => "cc-tone-muted",
+        },
+        sso: r.source == "oidc",
+        adds: diff.iter().filter(|l| l.kind == diff::Kind::Add).count(),
+        dels: diff.iter().filter(|l| l.kind == diff::Kind::Del).count(),
+        diff,
+        time: to_seconds(&r.time),
+        restore_before: change && is_snapshot(&r.before),
+        restore_after: change && is_snapshot(&r.after),
+        utc: r.utc,
+        action: r.action,
+        user: r.user,
+        ip: r.ip,
+        target: r.target,
+    }
+}
+
+/// a stored {"enabled":..,"cfg":{..}} (not empty, not null)
+fn is_snapshot(s: &str) -> bool {
+    serde_json::from_str::<Value>(s).ok().is_some_and(|v| v.get("cfg").is_some_and(Value::is_object))
+}
+
 struct AuditView {
+    /// UTC time with microseconds: finds the event again for a restore
+    utc: String,
+    /// a change with a stored version before / after it: offer "restore"
+    restore_before: bool,
+    restore_after: bool,
     time: String,
     action: String,
     action_label: String,
@@ -1033,6 +1198,7 @@ async fn audit_page(State(app): St, me: Me, Query(q): Query<std::collections::Ha
         user: user.clone(),
         action: action.clone(),
         target: target.clone(),
+        target_exact: String::new(),
         ip: ip.clone(),
         from: from.clone(),
         to: to.clone(),
@@ -1070,30 +1236,7 @@ async fn audit_page(State(app): St, me: Me, Query(q): Query<std::collections::Ha
     let pager = make_pager(t, &paged, hidden, total, page_no, size);
     let rows = rows
         .into_iter()
-        .map(|r| {
-            let diff = if r.before.is_empty() && r.after.is_empty() {
-                vec![]
-            } else {
-                diff::diff(&diff::canonical_lines(&r.before), &diff::canonical_lines(&r.after))
-            };
-            AuditView {
-                action_label: t.action_label(&r.action).to_string(),
-                tone: match r.action.as_str() {
-                    "delete" | "login_failed" | "login_locked" => "cc-tone-danger",
-                    "create" | "update" | "enable" | "disable" | "import" => "cc-tone-change",
-                    _ => "cc-tone-muted",
-                },
-                sso: r.source == "oidc",
-                adds: diff.iter().filter(|l| l.kind == diff::Kind::Add).count(),
-                dels: diff.iter().filter(|l| l.kind == diff::Kind::Del).count(),
-                diff,
-                time: to_seconds(&r.time),
-                action: r.action,
-                user: r.user,
-                ip: r.ip,
-                target: r.target,
-            }
-        })
+        .map(|r| audit_view(t, r))
         .collect();
     let actions: Vec<(String, String)> = AUDIT_ACTIONS.iter().map(|a| (a.to_string(), t.action_label(a).to_string())).collect();
     let cols = vec![
@@ -1143,39 +1286,26 @@ async fn save(State(app): St, me: Me, Form(f): Form<SaveForm>) -> Result<Respons
         return again(errs.join(" "));
     }
 
-    let _guard = app.write_lock.lock().await;
+    let _guard = write_guard(&app).await?;
     let before = {
         let (app, name) = (app.clone(), name.clone());
         let tz = i18n::tz();
         blocking(move || app.store.get(&name, tz)).await?
     };
-    if is_new {
-        if before.is_some() {
-            return again(t.err_exists(&name));
+    let op = match &before {
+        Some(_) if is_new => return again(t.err_exists(&name)),
+        None if is_new => {
+            let cfg = Value::Object(options::apply(serde_json::Map::new(), &form_opts).map_err(|e| AppError::BadRequest(e.join(" ")))?);
+            Op { name: name.clone(), action: "create".into(), version: None, before: None, after: Some(with_enabled(&cfg, enabled)) }
         }
-        let cfg = Value::Object(options::apply(serde_json::Map::new(), &form_opts).map_err(|e| AppError::BadRequest(e.join(" ")))?);
-        let compact = cfg.to_string();
-        let (a, n, c) = (app.clone(), name.clone(), compact.clone());
-        blocking(move || a.store.insert(&n, enabled, &c)).await?;
-        me.audit(&app, "create", &name, None, Some(with_enabled(&cfg, enabled))).await;
-        return Ok(Redirect::to(&format!("/table?name={}&msg=created", enc(&name))).into_response());
-    }
-    let Some(before) = before else {
-        return again(t.err_gone(&name));
+        None => return again(t.err_gone(&name)),
+        Some(b) if b.updated_at != updated_at => return again(t.err_conflict(&to_seconds(&b.updated_local))),
+        Some(b) => {
+            let cfg = Value::Object(options::apply(options::parse(&b.cfg), &form_opts).map_err(|e| AppError::BadRequest(e.join(" ")))?);
+            Op { name: name.clone(), action: "update".into(), version: Some(b.updated_at.clone()), before: Some(change::snapshot(b.enabled, &b.cfg)), after: Some(with_enabled(&cfg, enabled)) }
+        }
     };
-    // only the options change; other keys already in cfg are kept
-    let cfg = Value::Object(options::apply(options::parse(&before.cfg), &form_opts).map_err(|e| AppError::BadRequest(e.join(" ")))?);
-    let compact = cfg.to_string();
-    let ok = {
-        let (a, n, c, ts) = (app.clone(), name.clone(), compact.clone(), updated_at.clone());
-        blocking(move || a.store.update(&n, enabled, &c, &ts)).await?
-    };
-    if !ok {
-        return again(t.err_conflict(&to_seconds(&before.updated_local)));
-    }
-    let before_v = serde_json::from_str::<Value>(&before.cfg).unwrap_or(Value::Null);
-    me.audit(&app, "update", &name, Some(with_enabled(&before_v, before.enabled)), Some(with_enabled(&cfg, enabled))).await;
-    Ok(Redirect::to(&format!("/table?name={}&msg=saved", enc(&name))).into_response())
+    submit(&app, &me, "save", vec![op]).await
 }
 
 /// what the audit log stores: the whole row's settings
@@ -1195,16 +1325,21 @@ async fn toggle(State(app): St, me: Me, Form(f): Form<ToggleForm>) -> Result<Res
         return Err(AppError::BadRequest(t().err_bad_name.into()));
     }
     let enabled = f.enabled == "1";
-    let _guard = app.write_lock.lock().await;
-    let ok = {
+    let _guard = write_guard(&app).await?;
+    let before = {
         let (a, n) = (app.clone(), f.name.clone());
-        blocking(move || a.store.set_enabled(&n, enabled)).await?
+        blocking(move || a.store.get(&n, "UTC")).await?
     };
-    if !ok {
-        return Err(AppError::NotFound);
-    }
-    me.audit(&app, if enabled { "enable" } else { "disable" }, &f.name, None, None).await;
-    Ok(Redirect::to(if enabled { "/?msg=enabled" } else { "/?msg=disabled" }).into_response())
+    let before = before.ok_or(AppError::NotFound)?;
+    let cfg = serde_json::from_str::<Value>(&before.cfg).unwrap_or(Value::Null);
+    let op = Op {
+        name: f.name.clone(),
+        action: if enabled { "enable" } else { "disable" }.into(),
+        version: Some(before.updated_at.clone()),
+        before: Some(with_enabled(&cfg, before.enabled)),
+        after: Some(with_enabled(&cfg, enabled)),
+    };
+    submit(&app, &me, "toggle", vec![op]).await
 }
 
 #[derive(Deserialize)]
@@ -1217,19 +1352,370 @@ async fn delete(State(app): St, me: Me, Form(f): Form<NameForm>) -> Result<Respo
     if !valid_name(&f.name) {
         return Err(AppError::BadRequest(t().err_bad_name.into()));
     }
-    let _guard = app.write_lock.lock().await;
+    let _guard = write_guard(&app).await?;
     let before = {
         let (a, n) = (app.clone(), f.name.clone());
         blocking(move || a.store.get(&n, "UTC")).await?
     };
     let before = before.ok_or(AppError::NotFound)?;
-    {
-        let (a, n) = (app.clone(), f.name.clone());
-        blocking(move || a.store.delete(&n)).await?;
+    let op = Op { name: f.name.clone(), action: "delete".into(), version: Some(before.updated_at.clone()), before: Some(change::snapshot(before.enabled, &before.cfg)), after: None };
+    submit(&app, &me, "delete", vec![op]).await
+}
+
+// ---------------------------------------------------------------------------------------------
+// a table's change history, and restoring a version from it
+
+#[derive(Template)]
+#[template(path = "history.html")]
+struct HistoryPage {
+    t: &'static Texts,
+    nav: Option<Nav>,
+    active: &'static str,
+    name: String,
+    /// the table exists now (else it was deleted: restoring a version creates it again)
+    exists: bool,
+    rows: Vec<AuditView>,
+    /// more events than shown
+    more: bool,
+    can_edit: bool,
+    error: Option<String>,
+}
+
+const HISTORY_LIMIT: u64 = 200;
+
+async fn history_page(State(app): St, me: Me, Query(q): Query<NameQuery>) -> Result<Response, AppError> {
+    me.require(Role::Viewer)?;
+    if !valid_name(&q.name) {
+        return Err(AppError::NotFound);
     }
-    let before_v = serde_json::from_str::<Value>(&before.cfg).unwrap_or(Value::Null);
-    me.audit(&app, "delete", &f.name, Some(with_enabled(&before_v, before.enabled)), None).await;
-    Ok(Redirect::to("/?msg=deleted").into_response())
+    Ok(page(history(&app, &me, &q.name, None).await?))
+}
+
+async fn history(app: &Arc<App>, me: &Me, name: &str, error: Option<String>) -> Result<HistoryPage, AppError> {
+    let t = t();
+    let filter = AuditFilter { target_exact: name.to_string(), tz: i18n::tz().to_string(), limit: HISTORY_LIMIT + 1, ..Default::default() };
+    let (rows, exists) = {
+        let (a, n) = (app.clone(), name.to_string());
+        blocking(move || Ok((a.store.query_audit(&filter)?, a.store.get(&n, "UTC")?.is_some()))).await?
+    };
+    let more = rows.len() as u64 > HISTORY_LIMIT;
+    let rows = rows.into_iter().take(HISTORY_LIMIT as usize).map(|r| audit_view(t, r)).collect();
+    Ok(HistoryPage { t, nav: Some(me.nav()), active: "tables", name: name.to_string(), exists, rows, more, can_edit: me.can(Role::Editor), error })
+}
+
+#[derive(Deserialize)]
+struct RestoreForm {
+    name: String,
+    /// the audit event: action + UTC time (with name)
+    action: String,
+    at: String,
+    /// "before" or "after" the change
+    side: String,
+}
+
+/// Puts a table back to the version stored before or after one audited change. The version is
+/// read from the audit table (not the form), checked like a save, and logged as "restore".
+async fn restore(State(app): St, me: Me, Form(f): Form<RestoreForm>) -> Result<Response, AppError> {
+    me.require(Role::Editor)?;
+    let t = t();
+    if !valid_name(&f.name) || !valid_utc(&f.at) || !AUDIT_ACTIONS.contains(&f.action.as_str()) || !matches!(f.side.as_str(), "before" | "after") {
+        return Err(AppError::BadRequest(t.err_bad_name.into()));
+    }
+    let refuse = |msg: String| async {
+        let mut res = page(history(&app, &me, &f.name, Some(msg)).await?);
+        *res.status_mut() = StatusCode::BAD_REQUEST;
+        Ok::<Response, AppError>(res)
+    };
+    let _guard = write_guard(&app).await?;
+    let (event, current) = {
+        let (a, n, act, at) = (app.clone(), f.name.clone(), f.action.clone(), f.at.clone());
+        blocking(move || Ok((a.store.audit_event(&n, &act, &at)?, a.store.get(&n, "UTC")?))).await?
+    };
+    let Some((before, after)) = event else {
+        return refuse(t.err_restore_missing.into()).await;
+    };
+    let snap = if f.side == "before" { before } else { after };
+    let Some(v) = serde_json::from_str::<Value>(&snap).ok().filter(|v| v.get("cfg").is_some_and(Value::is_object)) else {
+        return refuse(t.err_restore_missing.into()).await;
+    };
+    let old_cfg = v["cfg"].as_object().cloned().unwrap_or_default();
+    let enabled = match &v["enabled"] {
+        Value::Bool(b) => *b,
+        Value::Number(n) => n.as_f64().is_some_and(|x| x != 0.0),
+        _ => false,
+    };
+    // the old version must still pass today's checks (say retention days became required)
+    let vals = options::values(&old_cfg);
+    let cfg = match options::apply(old_cfg, &vals) {
+        Ok(c) => c,
+        Err(errs) => return refuse(t.err_restore_invalid(&errs.join(" "))).await,
+    };
+    let after_v = with_enabled(&Value::Object(cfg.clone()), enabled);
+    let same_as_now = |cur: &SyncRow| {
+        let cur_cfg = options::parse(&cur.cfg);
+        cur.enabled == enabled
+            && OPTIONS.iter().zip(&vals).all(|(o, v)| o.to_json(&o.read(&cur_cfg)) == o.to_json(v))
+            && cur_cfg.iter().filter(|(k, _)| !OPTIONS.iter().any(|o| o.key == k.as_str())).eq(cfg.iter().filter(|(k, _)| !OPTIONS.iter().any(|o| o.key == k.as_str())))
+    };
+    if current.as_ref().is_some_and(same_as_now) {
+        return Ok(Redirect::to(&format!("/table?name={}&msg=restore_same", enc(&f.name))).into_response());
+    }
+    let op = Op {
+        name: f.name.clone(),
+        action: "restore".into(),
+        version: current.as_ref().map(|c| c.updated_at.clone()),
+        before: current.as_ref().map(|c| change::snapshot(c.enabled, &c.cfg)),
+        after: Some(after_v),
+    };
+    submit(&app, &me, "restore", vec![op]).await
+}
+
+// ---------------------------------------------------------------------------------------------
+// change requests: every change waits for another person's approval
+
+/// Stores the change as a pending request (the caller holds the write lock and has checked it
+/// like a direct change), logs "request", and shows the request.
+async fn submit(app: &Arc<App>, me: &Me, kind: &str, ops: Vec<Op>) -> Result<Response, AppError> {
+    let r = NewRequest { requester: me.id.user.clone(), source: me.source().into(), ip: me.ip.clone(), kind: kind.into(), summary: change::summary(&ops), ops: change::to_json(&ops) };
+    let summary = r.summary.clone();
+    let id = {
+        let a = app.clone();
+        blocking(move || a.store.insert_request(&r)).await?
+    };
+    me.audit_request(app, "request", serde_json::json!({ "request": id, "kind": kind, "tables": summary })).await;
+    Ok(Redirect::to(&format!("/requests/{id}?msg=submitted")).into_response())
+}
+
+struct RequestRow {
+    id: i64,
+    created: String,
+    requester: String,
+    status: String,
+    status_label: &'static str,
+    kind_label: &'static str,
+    summary: String,
+    decided_by: String,
+}
+
+fn request_row(t: &Texts, r: &crate::store::Request) -> RequestRow {
+    RequestRow {
+        id: r.id,
+        created: r.created.get(..19).unwrap_or(&r.created).to_string(),
+        requester: r.requester.clone(),
+        status: r.status.clone(),
+        status_label: t.request_status(&r.status),
+        kind_label: t.request_kind(&r.kind),
+        summary: r.summary.clone(),
+        decided_by: r.decided_by.clone(),
+    }
+}
+
+#[derive(Template)]
+#[template(path = "requests.html")]
+struct RequestsPage {
+    t: &'static Texts,
+    nav: Option<Nav>,
+    active: &'static str,
+    /// "pending" or "all"
+    tab: &'static str,
+    rows: Vec<RequestRow>,
+}
+
+#[derive(Deserialize)]
+struct RequestsQuery {
+    status: Option<String>,
+}
+
+async fn requests_page(State(app): St, me: Me, Query(q): Query<RequestsQuery>) -> Result<Response, AppError> {
+    me.require(Role::Editor)?;
+    let t = t();
+    let tab = if q.status.as_deref() == Some("all") { "all" } else { "pending" };
+    let rows = {
+        let a = app.clone();
+        let tz = i18n::tz();
+        blocking(move || a.store.list_requests(if tab == "all" { None } else { Some("pending") }, tz, 500)).await?
+    };
+    Ok(page(RequestsPage { t, nav: Some(me.nav()), active: "requests", tab, rows: rows.iter().map(|r| request_row(t, r)).collect() }))
+}
+
+struct OpView {
+    name: String,
+    action_label: String,
+    tone: &'static str,
+    diff: Vec<diff::Line>,
+}
+
+#[derive(Template)]
+#[template(path = "request.html")]
+struct RequestPage {
+    t: &'static Texts,
+    nav: Option<Nav>,
+    active: &'static str,
+    msg: Option<String>,
+    r: RequestRow,
+    note: String,
+    result: String,
+    decided: String,
+    ops: Vec<OpView>,
+    /// approver (or admin), not the requester, request pending
+    can_decide: bool,
+    /// the requester, request pending
+    can_withdraw: bool,
+    /// the approver would be the requester: say why there are no buttons
+    own: bool,
+}
+
+#[derive(Deserialize)]
+struct MsgQuery {
+    msg: Option<String>,
+}
+
+async fn load_request(app: &Arc<App>, id: i64) -> Result<crate::store::Request, AppError> {
+    let a = app.clone();
+    let tz = i18n::tz();
+    blocking(move || a.store.get_request(id, tz)).await?.ok_or(AppError::NotFound)
+}
+
+fn is_requester(me: &Me, r: &crate::store::Request) -> bool {
+    r.requester == me.id.user && r.source == me.source()
+}
+
+async fn request_page(State(app): St, me: Me, Path(id): Path<i64>, Query(q): Query<MsgQuery>) -> Result<Response, AppError> {
+    me.require(Role::Editor)?;
+    let t = t();
+    let r = load_request(&app, id).await?;
+    let ops = change::from_json(&r.ops)
+        .into_iter()
+        .map(|o| {
+            let text = |v: &Option<Value>| v.as_ref().map(|v| v.to_string()).unwrap_or_default();
+            OpView {
+                action_label: t.action_label(&o.action).to_string(),
+                tone: if o.action == "delete" { "cc-tone-danger" } else { "cc-tone-change" },
+                diff: diff::diff(&diff::canonical_lines(&text(&o.before)), &diff::canonical_lines(&text(&o.after))),
+                name: o.name,
+            }
+        })
+        .collect();
+    let pending = r.status == "pending";
+    let own = is_requester(&me, &r);
+    let msg = match q.msg.as_deref() {
+        Some("submitted") => Some(t.msg_submitted.to_string()),
+        Some("applied") => Some(t.msg_applied.to_string()),
+        Some("rejected") => Some(t.msg_rejected.to_string()),
+        Some("withdrawn") => Some(t.msg_withdrawn.to_string()),
+        _ => None,
+    };
+    Ok(page(RequestPage {
+        t,
+        nav: Some(me.nav()),
+        active: "requests",
+        msg,
+        note: r.note.clone(),
+        result: r.result.clone(),
+        decided: r.decided.get(..19).unwrap_or(&r.decided).to_string(),
+        can_decide: pending && me.can(Role::Approver) && !own,
+        can_withdraw: pending && own,
+        own: pending && own && me.can(Role::Approver),
+        ops,
+        r: request_row(t, &r),
+    }))
+}
+
+#[derive(Deserialize)]
+struct DecideForm {
+    /// approve | reject | withdraw
+    decision: String,
+    #[serde(default)]
+    note: String,
+}
+
+/// Approve (apply), reject or withdraw a pending request. The status moves away from pending
+/// first, in one conditional UPDATE, so two approvers clicking at once apply it only once.
+async fn request_decide(State(app): St, me: Me, Path(id): Path<i64>, Form(f): Form<DecideForm>) -> Result<Response, AppError> {
+    me.require(Role::Editor)?;
+    let t = t();
+    let note: String = f.note.trim().chars().take(1000).collect();
+    let r = load_request(&app, id).await?;
+    let own = is_requester(&me, &r);
+    let status = match f.decision.as_str() {
+        "approve" | "reject" if !me.can(Role::Approver) => return Err(AppError::Forbidden),
+        // four eyes: nobody approves their own change, whatever their role
+        "approve" if own => return Err(AppError::Forbidden),
+        "approve" => "approved",
+        "reject" => "rejected",
+        "withdraw" if !own => return Err(AppError::Forbidden),
+        "withdraw" => "withdrawn",
+        _ => return Err(AppError::BadRequest(t.err_bad_name.into())),
+    };
+    let _guard = write_guard(&app).await?;
+    let claimed = {
+        let (a, by, n, st) = (app.clone(), me.id.user.clone(), note.clone(), status.to_string());
+        blocking(move || a.store.decide_request(id, &st, &by, &n)).await?
+    };
+    if !claimed {
+        return Err(AppError::BadRequest(t.err_request_decided.into()));
+    }
+    let action = match status {
+        "approved" => "approve",
+        "rejected" => "reject",
+        _ => "withdraw",
+    };
+    if status != "approved" {
+        me.audit_request(&app, action, serde_json::json!({ "request": id, "note": note })).await;
+        return Ok(Redirect::to(&format!("/requests/{id}?msg={status}")).into_response());
+    }
+    let ops = change::from_json(&r.ops);
+    let source = if r.source == "oidc" { AuthSource::Oidc } else { AuthSource::Local };
+    let (final_status, result) = match apply_ops(&app, &ops, &r.requester, &r.ip, source).await {
+        Ok(n) => ("applied", t.request_applied(n)),
+        Err(e) => ("failed", e),
+    };
+    {
+        let (a, st, res) = (app.clone(), final_status.to_string(), result.clone());
+        blocking(move || a.store.finish_request(id, &st, &res)).await?;
+    }
+    me.audit_request(&app, action, serde_json::json!({ "request": id, "status": final_status, "result": result, "note": note })).await;
+    Ok(Redirect::to(&format!("/requests/{id}?msg={}", if final_status == "applied" { "applied" } else { "failed" })).into_response())
+}
+
+/// Applies approved ops: checks every table's version first (nothing is written when any of
+/// them changed after the request), then writes them one by one. Each change is logged under
+/// the requester's name (the approver's "approve" event is logged separately).
+async fn apply_ops(app: &Arc<App>, ops: &[Op], requester: &str, ip: &str, source: AuthSource) -> Result<usize, String> {
+    let t = t();
+    let current = {
+        let a = app.clone();
+        blocking(move || a.store.list("UTC")).await.map_err(err_text)?
+    };
+    for o in ops {
+        let now = current.iter().find(|r| r.name == o.name);
+        let ok = match (&o.version, now) {
+            (None, None) => true,
+            (Some(v), Some(r)) => &r.updated_at == v,
+            _ => false,
+        };
+        if !ok {
+            return Err(t.request_stale(&o.name));
+        }
+    }
+    for (i, o) in ops.iter().enumerate() {
+        let (a, n) = (app.clone(), o.name.clone());
+        let res = match (o.target(), &o.version) {
+            (None, _) => blocking(move || a.store.delete(&n)).await,
+            (Some((en, cfg)), None) => blocking(move || a.store.insert(&n, en, &cfg).map(|()| true)).await,
+            (Some((en, cfg)), Some(v)) => {
+                let v = v.clone();
+                blocking(move || a.store.update(&n, en, &cfg, &v)).await
+            }
+        };
+        match res {
+            Ok(true) => {}
+            Ok(false) => return Err(t.import_partial(i, &o.name, t.import_row_changed)),
+            Err(e) => return Err(t.import_partial(i, &o.name, &err_text(e))),
+        }
+        audit(app, Event { action: &o.action, user: requester, ip, source, target: Some(&o.name), before: o.before.clone(), after: o.after.clone() }).await;
+    }
+    Ok(ops.len())
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1318,13 +1804,12 @@ async fn import_page(me: Me) -> Result<Response, AppError> {
     Ok(page(ImportPage::new(&me, String::new())))
 }
 
-/// The import form: step = "preview" (check + compare), "apply" (write) or "edit" (back to the
+/// The import form: step = "preview" (check + compare), "apply" (send as a change request) or "edit" (back to the
 /// text box). Apply recomputes everything under the write lock; it never trusts the preview.
 type ImportForm = std::collections::HashMap<String, String>;
 
 async fn import_post(State(app): St, me: Me, Form(f): Form<ImportForm>) -> Result<Response, AppError> {
     me.require(Role::Editor)?;
-    let t = t();
     let json = f.get("json").cloned().unwrap_or_default();
     let step = f.get("step").map(String::as_str).unwrap_or("preview");
     let bad = |mut p: ImportPage| {
@@ -1342,7 +1827,7 @@ async fn import_post(State(app): St, me: Me, Form(f): Form<ImportForm>) -> Resul
         Ok(e) => e,
         Err(errors) => return bad(ImportPage { errors, ..ImportPage::new(&me, json) }),
     };
-    let _guard = if step == "apply" { Some(app.write_lock.lock().await) } else { None };
+    let _guard = if step == "apply" { Some(write_guard(&app).await?) } else { None };
     let current = {
         let app = app.clone();
         blocking(move || app.store.list("UTC")).await?
@@ -1355,38 +1840,21 @@ async fn import_post(State(app): St, me: Me, Form(f): Form<ImportForm>) -> Resul
         p.stale = stale;
         return Ok(page(p));
     }
-    let (mut created, mut updated) = (0usize, 0usize);
-    for p in plan.iter().filter(|p| p.change != Change::Same) {
-        let cfg = Value::Object(p.cfg.clone()).to_string();
-        let (a, n, en) = (app.clone(), p.name.clone(), p.enabled);
-        let res = match &p.before {
-            None => blocking(move || a.store.insert(&n, en, &cfg).map(|()| true)).await,
-            Some(b) => {
-                let ts = b.updated_at.clone();
-                blocking(move || a.store.update(&n, en, &cfg, &ts)).await
-            }
-        };
-        let err = match res {
-            Ok(true) => None,
-            Ok(false) => Some(t.import_row_changed.to_string()),
-            Err(AppError::Internal(e)) => Some(e),
-            Err(_) => Some(String::from("?")),
-        };
-        if let Some(e) = err {
-            me.audit_summary(&app, serde_json::json!({ "created": created, "updated": updated, "failed": p.name, "error": e })).await;
-            return Err(AppError::Internal(t.import_partial(created + updated, &p.name, &e)));
-        }
-        if p.before.is_none() {
-            created += 1;
-            me.audit(&app, "create", &p.name, None, Some(p.after_snapshot())).await;
-        } else {
-            updated += 1;
-            me.audit(&app, "update", &p.name, p.before_snapshot(), Some(p.after_snapshot())).await;
-        }
+    let ops: Vec<Op> = plan
+        .iter()
+        .filter(|p| p.change != Change::Same)
+        .map(|p| Op {
+            name: p.name.clone(),
+            action: if p.before.is_none() { "create" } else { "update" }.into(),
+            version: p.before.as_ref().map(|b| b.updated_at.clone()),
+            before: p.before_snapshot(),
+            after: Some(p.after_snapshot()),
+        })
+        .collect();
+    if ops.is_empty() {
+        return Ok(page(ImportPage::new(&me, json).with_plan(&plan, token)));
     }
-    let unchanged = plan.len() - created - updated;
-    me.audit_summary(&app, serde_json::json!({ "created": created, "updated": updated, "unchanged": unchanged })).await;
-    Ok(Redirect::to(&format!("/?msg=imported&created={created}&updated={updated}")).into_response())
+    submit(&app, &me, "import", ops).await
 }
 
 // ---------------------------------------------------------------------------------------------

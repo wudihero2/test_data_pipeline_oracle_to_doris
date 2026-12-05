@@ -14,6 +14,10 @@ argon2 = "0.5"
 # OS random numbers for password salts and session tokens (same rand_core argon2 uses)
 rand_core = { version = "0.6", features = ["getrandom"] }
 serde = { version = "1", features = ["derive"] }
+# Keycloak (OIDC): discovery and the token request, over HTTPS (rustls)
+ureq = "2"
+# session tokens are stored hashed in the shared session table (--shared-sessions)
+sha2 = "0.10"
 serde_json = { version = "1", features = ["preserve_order"] }
 lexopt = "0.3"
 # PostgreSQL backend (--backend pg), only in builds with --features pg

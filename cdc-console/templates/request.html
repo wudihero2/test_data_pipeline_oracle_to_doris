@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block title %}{{ t.request_title(r.id) }}{% endblock %}
+{% block pagebar %}
+<div class="cc-pagebar">
+  <nav aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="/requests">{{ t.nav_requests }}</a></li><li class="breadcrumb-item active">#{{ r.id }}</li></ol></nav>
+  <div class="cc-pagebar-actions"><a class="btn btn-outline-secondary btn-sm" href="/requests">{{ t.back }}</a></div>
+</div>
+{% endblock %}
+{% block content %}
+{% if let Some(m) = msg %}<div class="alert alert-success py-2">{{ m }}</div>{% endif %}
+{% if r.status == "failed" %}<div class="alert alert-danger py-2">{{ result }}</div>{% endif %}
+<div class="cc-panel mb-3">
+  <dl class="cc-req-meta">
+    <dt>{{ t.col_status }}</dt><dd><span class="cc-req-status cc-req-{{ r.status }}">{{ r.status_label }}</span></dd>
+    <dt>{{ t.col_kind }}</dt><dd>{{ r.kind_label }}</dd>
+    <dt>{{ t.col_requester }}</dt><dd class="fw-semibold">{{ r.requester }}</dd>
+    <dt>{{ t.col_time }}</dt><dd class="cc-time">{{ r.created }}</dd>
+    {% if !r.decided_by.is_empty() %}
+    <dt>{{ t.col_decided_by }}</dt><dd>{{ r.decided_by }}</dd>
+    <dt>{{ t.request_decided }}</dt><dd class="cc-time">{{ decided }}</dd>
+    {% endif %}
+    {% if !note.is_empty() %}<dt>{{ t.request_note }}</dt><dd>{{ note }}</dd>{% endif %}
+    {% if !result.is_empty() && r.status != "failed" %}<dt>{{ t.request_result }}</dt><dd>{{ result }}</dd>{% endif %}
+  </dl>
+</div>
+<div class="cc-panel mb-3">
+  <div class="table-responsive">
+  <table class="table cc-table align-middle">
+    <thead><tr><th class="cc-w-idx">#</th><th>{{ t.col_name }}</th><th>{{ t.col_detail }}</th></tr></thead>
+    <tbody>
+    {% for o in ops %}
+      <tr>
+        <td class="cc-time">{{ loop.index }}</td>
+        <td class="cc-name"><span class="cc-tone {{ o.tone }}">{{ o.action_label }}</span> {{ o.name }}</td>
+        <td>
+          <table class="cc-gitdiff">
+            <tbody>
+            {% for l in o.diff %}
+              <tr class="{{ l.class() }}"><td class="cc-d-sign">{{ l.sign() }}</td><td class="cc-d-text">{{ l.text }}</td></tr>
+            {% endfor %}
+            </tbody>
+          </table>
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</div>
+{% if own %}<div class="alert alert-secondary py-2">{{ t.own_request }}</div>{% endif %}
+{% if can_decide || can_withdraw %}
+<form method="post" action="/requests/{{ r.id }}/decide" class="cc-panel cc-req-decide">
+  {% if can_decide %}
+  <label class="form-label" for="note">{{ t.note_label }}</label>
+  <textarea class="form-control mb-2" id="note" name="note" rows="2" maxlength="1000"></textarea>
+  {% endif %}
+  <div class="d-flex gap-2 justify-content-end">
+    {% if can_withdraw %}<button class="btn btn-outline-secondary" name="decision" value="withdraw" id="req-withdraw">{{ t.withdraw }}</button>{% endif %}
+    {% if can_decide %}
+    <button class="btn btn-outline-danger" name="decision" value="reject" id="req-reject">{{ t.reject }}</button>
+    <button class="btn btn-primary" name="decision" value="approve" id="req-approve" data-confirm-click="{{ t.approve_confirm }}">{{ t.approve }}</button>
+    {% endif %}
+  </div>
+</form>
+{% endif %}
+{% endblock %}

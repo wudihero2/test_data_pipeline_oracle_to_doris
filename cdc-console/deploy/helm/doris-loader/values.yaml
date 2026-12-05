@@ -7,9 +7,16 @@ image:
   pullPolicy: IfNotPresent
 imagePullSecrets: []
 
-# Sessions and the sign-in lockouts live in the process's memory, so this chart runs exactly
-# one replica (there is no replicaCount on purpose). A restart or upgrade signs everyone out.
-# Running more than one needs sessions in a shared store first.
+# Replicas. By default sessions and sign-in lockouts live in the process's memory: one
+# replica, and a restart or upgrade signs everyone out. With backend: pg and
+# sharedSessions: true they live in PostgreSQL (tables web_session / login_failure, and writes
+# are serialized with an advisory lock), so several replicas can run and upgrades roll
+# without signing anyone out. Doris cannot do this (no row locks / atomic compare-and-set).
+replicaCount: 1
+sharedSessions: false
+# Only with replicaCount > 1: keep at least this many pods during node drains.
+podDisruptionBudget:
+  minAvailable: 1
 
 # --- where the settings and the audit log are stored --------------------------------------
 backend: doris            # doris | pg
@@ -34,18 +41,47 @@ oracle:
   dsn: ""                 # host:port/service, e.g. erp-db.example.internal:1521/ERP
   user: ""                # password: key ORACLE_PASSWORD; the account needs to see ALL_* for the tables
 
+# --- audit retention (backend pg) ---------------------------------------------------------
+# A CronJob runs `cdc-console purge-audit` daily: deletes audit events older than keepMonths.
+# It signs in as a separate account that may DELETE from the audit table (the page's own
+# account may only insert, so the audit cannot be altered through the page); see
+# sql/schema_pg.sql (doris_loader_retention). Doris needs none of this: it drops old monthly
+# partitions itself.
+auditRetention:
+  enabled: true           # only used when backend: pg
+  schedule: "30 3 * * *"  # cron, in the cluster's time zone unless timeZone is set
+  timeZone: Asia/Taipei
+  keepMonths: 24
+  user: doris_loader_retention   # password: key PG_RETENTION_PASSWORD in the credentials Secret
+
+# --- SSO (Keycloak / OpenID Connect) ------------------------------------------------------
+# Adds "Sign in with company account (SSO)". Roles come from the ID token (claim rolesClaim:
+# viewer / editor / approver / admin), so who may do what is managed in Keycloak (groups ->
+# client roles); local accounts in users.txt keep working as a way in when Keycloak is down.
+# Client secret: key OIDC_CLIENT_SECRET in the credentials Secret.
+oidc:
+  enabled: false
+  issuer: ""              # https://sso.example.internal/realms/company
+  clientId: doris-loader
+  redirectUrl: ""         # default https://<ingress.host>/login/callback
+  rolesClaim: roles       # or a dotted path, e.g. resource_access.doris-loader.roles
+
 # --- passwords -----------------------------------------------------------------------------
 # Recommended: create the Secret yourself (or with External Secrets / Vault) and name it here.
-# Keys: DORIS_PASSWORD or PG_PASSWORD, and ORACLE_PASSWORD when oracle.enabled.
+# Keys: DORIS_PASSWORD or PG_PASSWORD, ORACLE_PASSWORD when oracle.enabled, and
+# PG_RETENTION_PASSWORD for the audit retention job (backend pg), OIDC_CLIENT_SECRET when
+# oidc.enabled.
 credentials:
   existingSecret: ""
   # used only when existingSecret is empty (the values end up in the Helm release: avoid in prod)
   dorisPassword: ""
   pgPassword: ""
+  pgRetentionPassword: ""
   oraclePassword: ""
+  oidcClientSecret: ""
 
 # --- sign-in accounts (users.txt) ----------------------------------------------------------
-# Lines "user:role:argon2hash", role = viewer | editor | admin; make hashes with
+# Lines "user:role:argon2hash", role = viewer | editor | approver | admin; make hashes with
 #   docker run --rm -it <image> hash-password
 # The file is read on every sign-in, and a mounted Secret is refreshed by the kubelet within
 # about a minute: adding or removing an account needs no restart.

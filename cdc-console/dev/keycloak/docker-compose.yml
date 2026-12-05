@@ -1,0 +1,18 @@
+# Keycloak for trying out SSO locally (development only: dev mode, H2 database, plain HTTP).
+#   docker compose -f dev/keycloak/docker-compose.yml up -d
+# then run cdc-console with
+#   OIDC_CLIENT_SECRET=dev-only-doris-loader-secret cdc-console ... \
+#     --oidc-issuer http://127.0.0.1:8180/realms/doris-loader --oidc-client-id doris-loader \
+#     --oidc-redirect http://127.0.0.1:18080/login/callback
+# Test users (password pass-<user>-123456): alice viewer, bob editor, carol approver, dave admin,
+# erin (no group: refused). Keycloak admin console: http://127.0.0.1:8180  admin / admin
+services:
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.2
+    command: ["start-dev", "--http-port=8180", "--import-realm"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+    ports: ["127.0.0.1:8180:8180"]
+    volumes:
+      - ./doris-loader-realm.json:/opt/keycloak/data/import/doris-loader-realm.json:ro
