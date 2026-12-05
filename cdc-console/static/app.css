@@ -284,7 +284,6 @@ body { background: var(--cc-bg); min-height: 100vh; }
 .cc-login-lang { position: absolute; top: 1.25rem; right: 1.5rem; }
 .cc-login-form { width: 100%; max-width: 340px; }
 .cc-login-form h2 { font-size: 1.2rem; font-weight: 600; margin-bottom: .3rem; }
-.cc-notice { font-size: .75rem; color: var(--cc-muted); border-top: 1px solid var(--cc-border); padding-top: .9rem; margin-top: 1.5rem; line-height: 1.7; }
 @media (max-width: 768px) {
   .cc-login { grid-template-columns: 1fr; }
   .cc-login-side { padding: 2rem; border-right: 0; border-bottom: 4px solid var(--cc-gold); }
