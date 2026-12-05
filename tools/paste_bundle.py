@@ -6,7 +6,7 @@ into an editor -> save as bundle.sh -> `bash bundle.sh`).
 The bundle is readable text (every file is a quoted heredoc), recreates the directories,
 and checks every file's SHA-256 afterwards, so a truncated or mangled paste is caught.
 
-  tools/paste_bundle.py                         # ora2doris + oradq -> dist/paste-bundle.sh
+  tools/paste_bundle.py                         # ora2doris + oradq + cdc-console -> dist/paste-bundle.sh
   tools/paste_bundle.py --since 44649a9         # only files changed since that commit
   tools/paste_bundle.py --max-kb 200            # split into parts of ~200 KB each
   tools/paste_bundle.py --no-tests              # leave out test data and benchmark scripts
@@ -18,11 +18,11 @@ so extract into a fresh directory and diff it against your copy if yours has loc
 import argparse, hashlib, os, subprocess, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-DEFAULT_PATHS = ["ora2doris", "oradq", "tools/paste_bundle.py"]
+DEFAULT_PATHS = ["ora2doris", "oradq", "cdc-console", "tools/paste_bundle.py"]
 # generated output, benchmark logs and HTML reports are not needed to build or run
 EXCLUDE_PREFIXES = ("ora2doris/results/", "ora2doris/report")
 TEST_PREFIXES = ("ora2doris/test_case.json", "ora2doris/scripts/", "ora2doris/sql/",
-                 "ora2doris/examples/", "oradq/examples/", "oradq/scripts/")
+                 "ora2doris/examples/", "oradq/examples/", "oradq/scripts/", "cdc-console/scripts/")
 
 
 def git(*args):
@@ -117,7 +117,7 @@ def main():
         out = a.out if len(parts) == 1 else f"{base}.part{i + 1}of{len(parts)}{ext}"
         name = os.path.basename(out)
         rm = deleted if i == 0 else []
-        title = "ora2doris / oradq source bundle" + (f", only changes since {a.since}" if a.since else "") + \
+        title = "ora2doris / oradq / cdc-console source bundle" + (f", only changes since {a.since}" if a.since else "") + \
             (f", part {i + 1} of {len(parts)} (extract every part into the same directory)" if len(parts) > 1 else "")
         s = HEADER.format(title=title, rev=rev, dirty=dirty, nfiles=len(part), name=name,
                           deleted=f", {len(rm)} deleted" if rm else "")

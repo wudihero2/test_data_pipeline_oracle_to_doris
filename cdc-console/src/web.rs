@@ -505,11 +505,37 @@ struct AccountPage {
     active: &'static str,
     user: String,
     role_label: &'static str,
-    /// 0 viewer, 1 editor, 2 admin: which column of the permission table is "yours"
-    role_level: u8,
     source_label: &'static str,
     session: String,
+    /// admins see every role's column; others only whether they may do each thing
+    all_roles: bool,
+    /// role columns (admin view)
+    cols: Vec<PermCol>,
+    rows: Vec<PermRow>,
 }
+
+struct PermCol {
+    label: &'static str,
+    mine: bool,
+}
+
+struct PermRow {
+    label: &'static str,
+    /// one per role in `cols` (admin view)
+    cells: Vec<bool>,
+    /// for the signed-in role
+    mine: bool,
+}
+
+/// What each role may do; the minimum role per row, as the handlers check it.
+fn perm_rows(t: &Texts, mine: Role) -> Vec<PermRow> {
+    [(t.perm_view, Role::Viewer), (t.perm_edit, Role::Editor), (t.perm_delete, Role::Admin), (t.perm_audit, Role::Admin)]
+        .into_iter()
+        .map(|(label, need)| PermRow { label, cells: ROLES.iter().map(|r| *r >= need).collect(), mine: mine >= need })
+        .collect()
+}
+
+const ROLES: [Role; 3] = [Role::Viewer, Role::Editor, Role::Admin];
 
 /// Fixed messages selected by a code in the URL (never echo free text from the URL).
 fn msg_text(code: Option<&str>) -> Option<&'static str> {
@@ -853,7 +879,9 @@ async fn account(State(app): St, me: Me) -> Result<Response, AppError> {
         active: "account",
         user: me.id.user.clone(),
         role_label: t.role(me.id.role),
-        role_level: me.id.role as u8,
+        all_roles: me.id.role == Role::Admin,
+        cols: ROLES.iter().map(|r| PermCol { label: t.role(*r), mine: *r == me.id.role }).collect(),
+        rows: perm_rows(t, me.id.role),
         source_label: match me.id.source {
             AuthSource::Local => t.source_local,
             AuthSource::Oidc => t.source_oidc,

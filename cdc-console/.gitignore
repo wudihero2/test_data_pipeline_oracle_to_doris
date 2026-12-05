@@ -3,3 +3,4 @@ users.txt
 audit.log
 *.jar
 /target-linux/
+/docker/*.zip

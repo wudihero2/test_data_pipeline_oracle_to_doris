@@ -1,0 +1,20 @@
+{{- with .Values.auditFallback.persistence }}
+{{- if and .enabled (not .existingClaim) }}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "dl.fullname" $ }}-data
+  labels: {{- include "dl.labels" $ | nindent 4 }}
+  annotations:
+    # keep unsent audit events when the release is uninstalled
+    helm.sh/resource-policy: keep
+spec:
+  accessModes: [ReadWriteOnce]
+  {{- with .storageClass }}
+  storageClassName: {{ . }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ .size }}
+{{- end }}
+{{- end }}

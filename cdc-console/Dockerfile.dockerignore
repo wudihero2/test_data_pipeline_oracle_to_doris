@@ -1,0 +1,11 @@
+# context is the repository root: send only what the image needs
+*
+!ora2doris/Cargo.toml
+!ora2doris/Cargo.lock
+!ora2doris/src
+!cdc-console/Cargo.toml
+!cdc-console/Cargo.lock
+!cdc-console/src
+!cdc-console/templates
+!cdc-console/static
+!cdc-console/docker/instantclient-*.zip

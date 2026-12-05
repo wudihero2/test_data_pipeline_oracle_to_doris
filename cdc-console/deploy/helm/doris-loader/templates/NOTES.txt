@@ -1,0 +1,15 @@
+Doris Loader ({{ .Values.backend }}{{ if .Values.oracle.enabled }}, Oracle lookup on{{ end }}) is deploying.
+
+{{- if .Values.ingress.enabled }}
+Open: http{{ if .Values.ingress.tls.enabled }}s{{ end }}://{{ .Values.ingress.host }}/
+{{- end }}
+{{- if or (not .Values.ingress.enabled) (not .Values.ingress.tls.enabled) }}
+
+Note: the session cookie is HTTPS-only. Without TLS in front of the pod, sign-in will not stick.
+{{- end }}
+
+Start-up problems (database or Oracle unreachable, bad password) end the process with the
+reason in the log:
+  kubectl -n {{ .Release.Namespace }} logs deploy/{{ include "dl.fullname" . }}
+
+One replica: an upgrade or restart signs everyone out.

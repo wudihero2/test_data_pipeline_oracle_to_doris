@@ -1,0 +1,6 @@
+apiVersion: v2
+name: doris-loader
+description: Doris Loader - web console for the tables the Airflow CDC runner syncs into Doris
+type: application
+version: 0.1.0
+appVersion: "0.1.0"

@@ -1,0 +1,153 @@
+{{- include "dl.validate" . -}}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "dl.fullname" . }}
+  labels: {{- include "dl.labels" . | nindent 4 }}
+spec:
+  # one replica only: sessions are in memory (see values.yaml)
+  replicas: 1
+  # Recreate: never two pods at once (a ReadWriteOnce fallback volume could not be shared,
+  # and a second pod would not know the first one's sessions anyway)
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels: {{- include "dl.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "dl.selectorLabels" . | nindent 8 }}
+        {{- with .Values.podLabels }}{{ toYaml . | nindent 8 }}{{- end }}
+      annotations:
+        {{- if not .Values.credentials.existingSecret }}
+        # restart when the chart-managed passwords change (users.txt changes need no restart)
+        checksum/credentials: {{ include (print $.Template.BasePath "/secret-credentials.yaml") . | sha256sum }}
+        {{- end }}
+        {{- with .Values.podAnnotations }}{{ toYaml . | nindent 8 }}{{- end }}
+    spec:
+      serviceAccountName: {{ include "dl.serviceAccountName" . }}
+      automountServiceAccountToken: false
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.priorityClassName }}
+      priorityClassName: {{ . }}
+      {{- end }}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile: {type: RuntimeDefault}
+      # open requests finish after SIGTERM; nothing long-running to wait for
+      terminationGracePeriodSeconds: 20
+      containers:
+        - name: doris-loader
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          args:
+            - --listen=0.0.0.0:8080
+            - --backend={{ .Values.backend }}
+            {{- if eq .Values.backend "doris" }}
+            - --doris-host={{ .Values.doris.host }}
+            - --doris-port={{ .Values.doris.port }}
+            - --doris-user={{ .Values.doris.user }}
+            - --table={{ .Values.doris.table }}
+            {{- with .Values.doris.auditTable }}
+            - --audit-table={{ . }}
+            {{- end }}
+            {{- else }}
+            - --pg={{ .Values.pg.host }}
+            - --pg-db={{ .Values.pg.database }}
+            - --pg-user={{ .Values.pg.user }}
+            - --table={{ .Values.pg.table }}
+            {{- with .Values.pg.auditTable }}
+            - --audit-table={{ . }}
+            {{- end }}
+            {{- end }}
+            {{- if .Values.oracle.enabled }}
+            - --oracle-dsn={{ .Values.oracle.dsn }}
+            - --oracle-user={{ .Values.oracle.user }}
+            {{- end }}
+            - --users=/etc/doris-loader/users/users.txt
+            - --audit-log=/var/lib/doris-loader/audit-fallback.log
+            - --idle-minutes={{ .Values.app.idleMinutes }}
+            - --max-hours={{ .Values.app.maxHours }}
+            - --default-time-zone={{ .Values.app.defaultTimeZone }}
+            {{- with .Values.app.envLabel }}
+            - {{ printf "--env-label=%s" . | quote }}
+            {{- end }}
+            {{- if .Values.trustProxy }}
+            - --trust-proxy
+            {{- end }}
+            {{- range .Values.app.extraArgs }}
+            - {{ . | quote }}
+            {{- end }}
+          env:
+            # Oracle client diagnostics go under $HOME; the root filesystem is read-only
+            - name: HOME
+              value: /tmp
+            {{- if eq .Values.backend "doris" }}
+            - name: DORIS_PASSWORD
+              valueFrom: {secretKeyRef: {name: {{ include "dl.credentialsSecret" . }}, key: DORIS_PASSWORD}}
+            {{- else }}
+            - name: PG_PASSWORD
+              valueFrom: {secretKeyRef: {name: {{ include "dl.credentialsSecret" . }}, key: PG_PASSWORD}}
+            {{- end }}
+            {{- if .Values.oracle.enabled }}
+            - name: ORACLE_PASSWORD
+              valueFrom: {secretKeyRef: {name: {{ include "dl.credentialsSecret" . }}, key: ORACLE_PASSWORD}}
+            {{- end }}
+          ports:
+            - name: http
+              containerPort: 8080
+          # /healthz answers once the start-up database check has passed (the process exits
+          # with the reason in the log when it fails)
+          startupProbe:
+            httpGet: {path: /healthz, port: http}
+            periodSeconds: 2
+            failureThreshold: 30
+          readinessProbe:
+            httpGet: {path: /healthz, port: http}
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: {path: /healthz, port: http}
+            periodSeconds: 20
+            failureThreshold: 3
+          resources: {{- toYaml .Values.resources | nindent 12 }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          volumeMounts:
+            # a directory mount, not subPath: subPath files are never refreshed
+            - name: users
+              mountPath: /etc/doris-loader/users
+              readOnly: true
+            - name: data
+              mountPath: /var/lib/doris-loader
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: users
+          secret:
+            secretName: {{ include "dl.usersSecret" . }}
+            defaultMode: 0400
+        - name: data
+          {{- if .Values.auditFallback.persistence.enabled }}
+          persistentVolumeClaim:
+            claimName: {{ default (printf "%s-data" (include "dl.fullname" .)) .Values.auditFallback.persistence.existingClaim }}
+          {{- else }}
+          emptyDir: {}
+          {{- end }}
+        - name: tmp
+          emptyDir: {sizeLimit: 64Mi}
+      {{- with .Values.nodeSelector }}
+      nodeSelector: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity: {{- toYaml . | nindent 8 }}
+      {{- end }}

@@ -264,9 +264,23 @@ async fn main() {
     let listener = tokio::net::TcpListener::bind(&args.listen).await.unwrap_or_else(|e| fail(format!("{}: {e}", args.listen)));
     eprintln!("Doris Loader on http://{} ({} accounts in {}, {} table {}, audit {})", args.listen, n, args.users, app.store.backend(), args.table, audit_table);
     axum::serve(listener, web::router(app).into_make_service_with_connect_info::<SocketAddr>())
-        .with_graceful_shutdown(async {
-            let _ = tokio::signal::ctrl_c().await;
-        })
+        .with_graceful_shutdown(shutdown_signal())
         .await
         .unwrap_or_else(|e| fail(e));
+    eprintln!("Doris Loader stopped");
+}
+
+/// Ctrl-C, or SIGTERM (what Kubernetes and `docker stop` send): finish open requests, then exit.
+async fn shutdown_signal() {
+    #[cfg(unix)]
+    {
+        use tokio::signal::unix::{SignalKind, signal};
+        let mut term = signal(SignalKind::terminate()).unwrap_or_else(|e| fail(format!("SIGTERM handler: {e}")));
+        tokio::select! {
+            _ = tokio::signal::ctrl_c() => {}
+            _ = term.recv() => {}
+        }
+    }
+    #[cfg(not(unix))]
+    let _ = tokio::signal::ctrl_c().await;
 }

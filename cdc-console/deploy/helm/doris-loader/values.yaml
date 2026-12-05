@@ -1,0 +1,124 @@
+# Doris Loader. Defaults are for production: HTTPS through the Ingress, one replica.
+
+image:
+  repository: registry.example.internal/data/doris-loader
+  # default: the chart's appVersion
+  tag: ""
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+# Sessions and the sign-in lockouts live in the process's memory, so this chart runs exactly
+# one replica (there is no replicaCount on purpose). A restart or upgrade signs everyone out.
+# Running more than one needs sessions in a shared store first.
+
+# --- where the settings and the audit log are stored --------------------------------------
+backend: doris            # doris | pg
+
+doris:
+  host: doris-fe.doris.svc.cluster.local
+  port: 9030
+  user: doris_loader      # password: key DORIS_PASSWORD in the credentials Secret
+  table: cdc_meta.sync_table
+  auditTable: ""          # default <db of table>.audit_log
+
+pg:
+  host: postgres.db.svc.cluster.local:5432
+  database: postgres
+  user: doris_loader      # password: key PG_PASSWORD
+  table: cdc_meta.sync_table
+  auditTable: ""
+
+# "Look up in Oracle" button. Needs the default image (with Instant Client), not the -slim one.
+oracle:
+  enabled: false
+  dsn: ""                 # host:port/service, e.g. erp-db.example.internal:1521/ERP
+  user: ""                # password: key ORACLE_PASSWORD; the account needs to see ALL_* for the tables
+
+# --- passwords -----------------------------------------------------------------------------
+# Recommended: create the Secret yourself (or with External Secrets / Vault) and name it here.
+# Keys: DORIS_PASSWORD or PG_PASSWORD, and ORACLE_PASSWORD when oracle.enabled.
+credentials:
+  existingSecret: ""
+  # used only when existingSecret is empty (the values end up in the Helm release: avoid in prod)
+  dorisPassword: ""
+  pgPassword: ""
+  oraclePassword: ""
+
+# --- sign-in accounts (users.txt) ----------------------------------------------------------
+# Lines "user:role:argon2hash", role = viewer | editor | admin; make hashes with
+#   docker run --rm -it <image> hash-password
+# The file is read on every sign-in, and a mounted Secret is refreshed by the kubelet within
+# about a minute: adding or removing an account needs no restart.
+users:
+  existingSecret: ""      # a Secret with key users.txt
+  # used only when existingSecret is empty
+  lines: []
+  #  - "stan:admin:$argon2id$v=19$m=19456,t=2,p=1$...$..."
+
+# --- page ----------------------------------------------------------------------------------
+app:
+  envLabel: ""            # header label, e.g. 正式環境 (shown red when it says 正式 / prod) or 測試環境
+  defaultTimeZone: Asia/Taipei
+  idleMinutes: 30
+  maxHours: 8
+  extraArgs: []
+
+# --- audit fallback ------------------------------------------------------------------------
+# When an audit event cannot be written to the database it is appended to a JSON-lines file
+# (and a line goes to the log). Keep the file across restarts with a PVC so such events can be
+# loaded back later; with an emptyDir it is gone when the pod is replaced.
+auditFallback:
+  persistence:
+    enabled: false
+    storageClass: ""
+    size: 1Gi
+    existingClaim: ""
+
+# --- network -------------------------------------------------------------------------------
+service:
+  type: ClusterIP
+  port: 80
+
+# The session cookie is Secure (__Host- prefix): browsers send it over HTTPS only, so the
+# page must be reached through TLS. Enable the Ingress with TLS, or terminate TLS elsewhere.
+ingress:
+  enabled: true
+  className: nginx
+  host: doris-loader.example.internal
+  annotations: {}
+  tls:
+    enabled: true
+    secretName: doris-loader-tls
+
+# Client IP for the audit log and the per-IP sign-in limit: take it from X-Forwarded-For, as
+# appended by the Ingress controller. Keep true only when the pod is reachable through the
+# proxy alone (see networkPolicy), or clients could spoof it.
+trustProxy: true
+
+networkPolicy:
+  enabled: false
+  # who may connect to the pod: the Ingress controller
+  ingressFrom:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: ingress-nginx
+  # where the pod may connect (DNS is always allowed): Doris FE 9030 / PostgreSQL / Oracle
+  egressTo: []
+  #  - to: [{ipBlock: {cidr: 10.20.0.0/16}}]
+  #    ports: [{port: 9030, protocol: TCP}, {port: 1521, protocol: TCP}]
+
+# --- pod -----------------------------------------------------------------------------------
+resources:
+  requests: {cpu: 50m, memory: 64Mi}
+  limits: {memory: 256Mi}
+
+podAnnotations: {}
+podLabels: {}
+nodeSelector: {}
+tolerations: []
+affinity: {}
+priorityClassName: ""
+
+serviceAccount:
+  create: true
+  name: ""

@@ -156,7 +156,47 @@ admin 另外可以看「稽核紀錄」頁。
 - `scripts/e2e.sh`：對執行中的程式跑 91 項檢查（`BACKEND=pg` 改測 PostgreSQL），包括登入、鎖定、三種角色的權限、CSRF、XSS、SQL injection、同時修改、選項讀寫與驗證、排序與篩選、稽核紀錄、diff 與分頁、時區、header、語言切換、登出。這個腳本會清空 `cdc_meta.sync_table`，並讓 editor1 被鎖 15 分鐘。
 - `scripts/ui_check.js`：用 Playwright 開真的 Chrome 檢查：三種角色登入時間、每一頁切換中英文後停在原頁、存檔失敗後切換語言、css 網址帶版本號、console 沒有錯誤。用法寫在檔案開頭。
 
-## 10. 檔案
+## 10. 部署到 Kubernetes
+
+### Image（`Dockerfile`）
+
+在 repo 根目錄建（Oracle 查詢用到 `../ora2doris`）：
+
+```bash
+docker build -f cdc-console/Dockerfile -t <registry>/doris-loader:0.1.0 .                # 含 Oracle Instant Client
+docker build -f cdc-console/Dockerfile --target slim -t <registry>/doris-loader:0.1.0-slim .  # 不含
+```
+
+- 一個執行檔同時支援 Doris、PostgreSQL 和 Oracle 查詢；兩種 image 只差有沒有 Instant Client。
+- 內網不下載 Instant Client：把對應架構的 zip（例如 `instantclient-basic-linux.x64-19.19.0.0.0dbru.zip`）放在 `cdc-console/docker/`，不會 commit。
+- 以 uid 10001 執行，不需要 root；收到 SIGTERM 會處理完進行中的請求再結束。
+- 需要 BuildKit（Docker 23 以後預設，或裝 buildx）：`Dockerfile.dockerignore` 和快取掛載都要靠它。
+
+### Helm chart（`deploy/helm/doris-loader`）
+
+```bash
+kubectl create secret generic doris-loader-cred --from-literal=DORIS_PASSWORD=... [--from-literal=ORACLE_PASSWORD=...]
+kubectl create secret generic doris-loader-users --from-file=users.txt
+helm upgrade --install doris-loader deploy/helm/doris-loader \
+  --set credentials.existingSecret=doris-loader-cred --set users.existingSecret=doris-loader-users \
+  --set doris.host=doris-fe.doris.svc --set ingress.host=doris-loader.example.internal \
+  --set app.envLabel=正式環境
+```
+
+| 設計 | 原因 |
+|---|---|
+| 固定 1 個 replica、`Recreate` | session 和登入鎖定在記憶體裡，多個 pod 彼此不認得；升級或重啟時大家要重新登入 |
+| 一定走 HTTPS（Ingress + TLS） | session cookie 是 `__Host-` + Secure，瀏覽器只在 HTTPS 送 |
+| `--trust-proxy` 預設開 | 稽核的 IP 和每 IP 登入限制要用 Ingress 加的 X-Forwarded-For；開 `networkPolicy` 讓 pod 只能從 Ingress 連進來，才不會被偽造 |
+| 帳號檔用 Secret 以目錄掛載 | 程式每次登入都重讀，kubelet 約一分鐘內更新：加減帳號不用重啟（subPath 不會更新，所以不用） |
+| 密碼放 Secret（建議 `existingSecret`） | 不寫進 Helm release；chart 自己建的 Secret 改了會帶 checksum 觸發重啟 |
+| 稽核備援檔可選 PVC | 資料庫寫不進去時事件存在這裡；用 emptyDir 的話 pod 換掉就沒了 |
+| 根目錄唯讀、drop 所有 capability、不掛 ServiceAccount token | 程式只需要寫 `/var/lib/doris-loader` 和 `/tmp`（Oracle client 的診斷檔），不呼叫 Kubernetes API |
+| startup / readiness / liveness 都打 `/healthz` | 啟動時連不上資料庫或 Oracle 會直接結束並在 log 寫原因，`kubectl logs` 就看得到 |
+
+PostgreSQL 版的 24 個月稽核保留要另外排程（見 `sql/schema_pg.sql`），因為 Doris Loader 的帳號不能 DELETE 稽核表。
+
+## 11. 檔案
 
 ```
 cdc-console/
@@ -181,4 +221,6 @@ cdc-console/
   static/                Bootstrap 5.3.8、app.css（企業風格樣式）、app.js、favicon.svg
   scripts/e2e.sh         端對端測試（curl）
   scripts/ui_check.js    瀏覽器檢查（Playwright）
+  Dockerfile             image（預設含 Instant Client；--target slim 不含）
+  deploy/helm/doris-loader/  Helm chart
 ```

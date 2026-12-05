@@ -142,7 +142,9 @@ ok "lang switch goes back"         "$(loc -H "Referer: $U/account" $U/lang/en)" 
 ok "lang switch no open redirect"  "$(loc -H 'Referer: http://evil.example/x' $U/lang/en)" "$U/"
 ok "cookie beats Accept-Language"  "$(curl -s -b 'lang=zh-TW' -H 'Accept-Language: en' $U/login | grep -c '系統登入')" "1"
 ok "English error page"            "$(curl -s -b viewer1.jar -b 'lang=en' $U/new | grep -c 'Your role is not allowed')" "1"
-ok "account page shows role"       "$(curl -s -b viewer1.jar $U/account | grep -c '檢視者')" "4"
+ok "account page shows own perms"   "$(curl -s -b viewer1.jar $U/account | grep -c '我的權限（檢視者）')" "1"
+ok "account: viewer sees no other roles" "$(curl -s -b viewer1.jar $U/account | grep -c '管理者\|編輯者')" "0"
+ok "account: admin sees every role" "$(curl -s -b admin1.jar $U/account | grep -o '<th class="text-center[^"]*">[^<]*' | sed 's/.*>//' | tr '\n' ' ')" "檢視者 編輯者 管理者 "
 ok "sidebar on pages"              "$(curl -s -b viewer1.jar $U/ | grep -c 'id="cc-sidebar"')" "1"
 
 curl -s -o /dev/null -b viewer1.jar -H "$O" -X POST $U/logout

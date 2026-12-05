@@ -17,36 +17,33 @@
   </div>
   <div class="col-xl-7">
     <div class="cc-panel">
+      {% if all_roles %}
       <div class="cc-panel-head">{{ t.sec_perms }}</div>
       <table class="table cc-table cc-perm align-middle">
         <thead>
-          <tr>
-            <th></th>
-            <th class="text-center{% if role_level == 0 %} cc-mine{% endif %}">{{ t.role_viewer }}</th>
-            <th class="text-center{% if role_level == 1 %} cc-mine{% endif %}">{{ t.role_editor }}</th>
-            <th class="text-center{% if role_level == 2 %} cc-mine{% endif %}">{{ t.role_admin }}</th>
-          </tr>
+          <tr><th></th>{% for c in cols %}<th class="text-center{% if c.mine %} cc-mine{% endif %}">{{ c.label }}</th>{% endfor %}</tr>
         </thead>
         <tbody>
-          <tr><td>{{ t.perm_view }}</td>
-            <td class="text-center{% if role_level == 0 %} cc-mine{% endif %}"><span class="cc-yes">✓</span></td>
-            <td class="text-center{% if role_level == 1 %} cc-mine{% endif %}"><span class="cc-yes">✓</span></td>
-            <td class="text-center{% if role_level == 2 %} cc-mine{% endif %}"><span class="cc-yes">✓</span></td></tr>
-          <tr><td>{{ t.perm_edit }}</td>
-            <td class="text-center{% if role_level == 0 %} cc-mine{% endif %}"><span class="cc-no">—</span></td>
-            <td class="text-center{% if role_level == 1 %} cc-mine{% endif %}"><span class="cc-yes">✓</span></td>
-            <td class="text-center{% if role_level == 2 %} cc-mine{% endif %}"><span class="cc-yes">✓</span></td></tr>
-          <tr><td>{{ t.perm_delete }}</td>
-            <td class="text-center{% if role_level == 0 %} cc-mine{% endif %}"><span class="cc-no">—</span></td>
-            <td class="text-center{% if role_level == 1 %} cc-mine{% endif %}"><span class="cc-no">—</span></td>
-            <td class="text-center{% if role_level == 2 %} cc-mine{% endif %}"><span class="cc-yes">✓</span></td></tr>
-          <tr><td>{{ t.perm_audit }}</td>
-            <td class="text-center{% if role_level == 0 %} cc-mine{% endif %}"><span class="cc-no">—</span></td>
-            <td class="text-center{% if role_level == 1 %} cc-mine{% endif %}"><span class="cc-no">—</span></td>
-            <td class="text-center{% if role_level == 2 %} cc-mine{% endif %}"><span class="cc-yes">✓</span></td></tr>
+        {% for r in rows %}
+          <tr><td>{{ r.label }}</td>
+            {% for ok in r.cells %}<td class="text-center{% if cols[loop.index0].mine %} cc-mine{% endif %}">{% if *ok %}<span class="cc-yes">✓</span>{% else %}<span class="cc-no">—</span>{% endif %}</td>{% endfor %}
+          </tr>
+        {% endfor %}
         </tbody>
       </table>
       <div class="cc-panel-body py-2 border-top cc-help"><span class="cc-mine-key"></span>{{ t.your_role }}：{{ role_label }}</div>
+      {% else %}
+      <div class="cc-panel-head">{{ t.sec_my_perms }}（{{ role_label }}）</div>
+      <table class="table cc-table cc-perm align-middle mb-0">
+        <tbody>
+        {% for r in rows %}
+          <tr><td>{{ r.label }}</td>
+            <td class="text-end text-nowrap">{% if r.mine %}<span class="cc-yes">✓</span> {{ t.perm_allowed }}{% else %}<span class="cc-no">—</span> <span class="cc-help">{{ t.perm_denied }}</span>{% endif %}</td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      {% endif %}
     </div>
   </div>
 </div>
