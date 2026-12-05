@@ -1,0 +1,36 @@
+[package]
+name = "cdc-console"
+version = "0.1.0"
+edition = "2024"
+description = "Web page to edit the CDC runner's table list, stored in Doris (cdc_meta.sync_table)"
+
+[dependencies]
+axum = { version = "0.8", default-features = false, features = ["http1", "tokio", "form", "query"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "signal", "sync", "time"] }
+askama = "0.14"
+# same Doris client as oradq (text protocol, no TLS)
+mysql = { version = "26", default-features = false, features = ["minimal"] }
+argon2 = "0.5"
+# OS random numbers for password salts and session tokens (same rand_core argon2 uses)
+rand_core = { version = "0.6", features = ["getrandom"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+lexopt = "0.3"
+# PostgreSQL backend (--backend pg), only in builds with --features pg
+postgres = { version = "0.19", optional = true }
+# Oracle metadata lookup (--oracle-dsn), only in builds with --features oracle; uses the OCI
+# layer of ora2doris (Oracle Instant Client loaded at run time)
+ora2doris = { path = "../ora2doris", optional = true }
+
+[features]
+pg = ["dep:postgres"]
+oracle = ["dep:ora2doris"]
+
+# argon2 unoptimized makes a debug-build login take ~0.2 s instead of ~0.015 s
+[profile.dev.package."*"]
+opt-level = 3
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 4

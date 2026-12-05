@@ -1,0 +1,50 @@
+{# Shared table pieces: a sortable header with its filter drop-down, and the active-filter chips. #}
+
+{% macro head(h, t, path) %}
+<th class="cc-sort" aria-sort="{{ h.aria }}">
+  <div class="cc-th">
+    <a href="{{ h.url }}" title="{{ t.sort_hint }}">{{ h.label }}<span class="cc-arrow">{{ h.arrow }}</span></a>
+    {% if let Some(f) = h.filter %}
+    <div class="dropdown">
+      <button type="button" class="cc-funnel{% if f.active %} active{% endif %}" data-bs-toggle="dropdown" data-bs-auto-close="outside"
+              data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" aria-label="{{ t.filter }}: {{ h.label }}" title="{{ t.filter }}">
+        <svg viewBox="0 0 16 16" fill="currentColor"><path d="M1.5 2h13l-5 6.2V13l-3 1.5V8.2z"/></svg>
+      </button>
+      <div class="dropdown-menu cc-filter-menu">
+        <form method="get" action="{{ path }}">
+          {% for (k, v) in f.hidden %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
+          <div class="cc-filter-title">{{ h.label }}</div>
+          {% if f.kind == "select" %}
+            <label class="cc-choice"><input type="radio" name="{{ f.name }}" value=""{% if f.value.is_empty() %} checked{% endif %} data-autosubmit> {{ t.all }}</label>
+            {% for (v, l) in f.choices %}
+            <label class="cc-choice"><input type="radio" name="{{ f.name }}" value="{{ v }}"{% if f.value == *v %} checked{% endif %} data-autosubmit> {{ l }}</label>
+            {% endfor %}
+          {% else if f.kind == "text" %}
+            <input class="form-control form-control-sm" name="{{ f.name }}" value="{{ f.value }}" placeholder="{{ t.filter_text }}" aria-label="{{ h.label }}">
+          {% else %}
+            <label class="cc-filter-sub">{{ t.f_from }}</label>
+            <input class="form-control form-control-sm mb-2" type="date" name="{{ f.name }}" value="{{ f.value }}">
+            <label class="cc-filter-sub">{{ t.f_to }}</label>
+            <input class="form-control form-control-sm" type="date" name="{{ f.name2 }}" value="{{ f.value2 }}">
+          {% endif %}
+          <div class="cc-filter-actions">
+            <a class="btn btn-sm btn-link px-0" href="{{ f.clear_url }}">{{ t.clear_one }}</a>
+            {% if f.kind != "select" %}<button class="btn btn-sm btn-primary">{{ t.apply }}</button>{% endif %}
+          </div>
+        </form>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+</th>
+{% endmacro %}
+
+{% macro chips(heads, t, clear_all) %}
+<span class="cc-chips">
+  <span class="cc-chips-label">{{ t.filters_label }}</span>
+  {% for h in heads %}{% if let Some(f) = h.filter %}{% if f.active %}
+  <a class="cc-chip" href="{{ f.clear_url }}" title="{{ t.clear_one }}">{{ h.label }}：{{ f.chip }}<span aria-hidden="true">×</span></a>
+  {% endif %}{% endif %}{% endfor %}
+  <a class="cc-chips-clear" href="{{ clear_all }}">{{ t.clear_filters }}</a>
+</span>
+{% endmacro %}

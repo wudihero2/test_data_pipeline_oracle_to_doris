@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% import "_table.html" as tbl %}
+{% block title %}{{ t.nav_audit }}{% endblock %}
+{% block content %}
+<div class="cc-panel">
+  <div class="cc-toolbar">
+    <span class="cc-help">{{ t.audit_note }}</span>
+    {% if filtered %}{% call tbl::chips(heads, t, clear_all) %}{% endif %}
+  </div>
+  <div class="table-responsive">
+  <table class="table cc-table align-middle">
+    <thead>
+      <tr>
+        {% for h in heads %}{% call tbl::head(h, t, "/audit") %}{% endfor %}
+        <th>{{ t.col_detail }}</th>
+      </tr>
+    </thead>
+    <tbody>
+    {% for r in rows %}
+      <tr>
+        <td class="cc-time">{{ r.time }}</td>
+        <td><span class="cc-tone {{ r.tone }}" title="{{ r.action }}">{{ r.action_label }}</span></td>
+        <td class="fw-semibold">{{ r.user }}{% if r.sso %} <span class="cc-help">SSO</span>{% endif %}</td>
+        <td class="cc-time">{{ r.ip }}</td>
+        <td class="cc-name">{% if !r.target.is_empty() %}<a href="/table?name={{ r.target|urlencode }}">{{ r.target }}</a>{% endif %}</td>
+        <td>
+          {% if !r.diff.is_empty() %}
+          <details class="cc-diff">
+            <summary>{{ t.show_changes }} <span class="cc-d-count-add">+{{ r.adds }}</span> <span class="cc-d-count-del">−{{ r.dels }}</span></summary>
+            <table class="cc-gitdiff">
+              <tbody>
+              {% for l in r.diff %}
+                <tr class="{{ l.class() }}"><td class="cc-d-no">{{ l.old_label() }}</td><td class="cc-d-no">{{ l.new_label() }}</td><td class="cc-d-sign">{{ l.sign() }}</td><td class="cc-d-text">{{ l.text }}</td></tr>
+              {% endfor %}
+              </tbody>
+            </table>
+          </details>
+          {% endif %}
+        </td>
+      </tr>
+    {% else %}
+      <tr><td colspan="6" class="text-center text-secondary py-5">{{ t.audit_empty }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <div class="cc-pager">
+    <span class="cc-help">{{ pager.range }}</span>
+    <form method="get" action="/audit" class="cc-pager-size">
+      {% for (k, v) in pager.hidden %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
+      <label class="cc-help">{{ t.per_page }}
+        <select class="form-select form-select-sm d-inline-block w-auto" name="size" data-autosubmit>
+          {% for (n, sel) in pager.sizes %}<option value="{{ n }}"{% if *sel %} selected{% endif %}>{{ n }}</option>{% endfor %}
+        </select>
+        {{ t.per_page_unit }}</label>
+    </form>
+    {% if pager.pages > 1 %}
+    <nav class="ms-auto" aria-label="pagination">
+      <ul class="pagination pagination-sm m-0">
+        <li class="page-item{% if pager.first_url.is_none() %} disabled{% endif %}"><a class="page-link" href="{% if let Some(u) = pager.first_url %}{{ u }}{% else %}#{% endif %}" title="{{ t.first }}" aria-label="{{ t.first }}">«</a></li>
+        <li class="page-item{% if pager.prev_url.is_none() %} disabled{% endif %}"><a class="page-link" href="{% if let Some(u) = pager.prev_url %}{{ u }}{% else %}#{% endif %}" title="{{ t.prev }}" aria-label="{{ t.prev }}">‹</a></li>
+        {% for l in pager.links %}
+          {% if l.current %}<li class="page-item active" aria-current="page"><span class="page-link">{{ l.label }}</span></li>
+          {% else if let Some(u) = l.url %}<li class="page-item"><a class="page-link" href="{{ u }}">{{ l.label }}</a></li>
+          {% else %}<li class="page-item disabled"><span class="page-link">{{ l.label }}</span></li>{% endif %}
+        {% endfor %}
+        <li class="page-item{% if pager.next_url.is_none() %} disabled{% endif %}"><a class="page-link" href="{% if let Some(u) = pager.next_url %}{{ u }}{% else %}#{% endif %}" title="{{ t.next }}" aria-label="{{ t.next }}">›</a></li>
+        <li class="page-item{% if pager.last_url.is_none() %} disabled{% endif %}"><a class="page-link" href="{% if let Some(u) = pager.last_url %}{{ u }}{% else %}#{% endif %}" title="{{ t.last }}" aria-label="{{ t.last }}">»</a></li>
+      </ul>
+    </nav>
+    <form method="get" action="/audit" class="cc-pager-go">
+      {% for (k, v) in pager.hidden %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
+      <input type="hidden" name="size" value="{{ pager.size }}">
+      <label class="cc-help">{{ t.go_to }}
+        <input class="form-control form-control-sm d-inline-block" type="number" name="page" min="1" max="{{ pager.pages }}" value="{{ pager.page }}" aria-label="{{ t.go_to }}">
+        {{ t.page_unit }}</label>
+      <button class="btn btn-sm btn-outline-primary">{{ t.go }}</button>
+    </form>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}{{ t.error_code }} {{ status }}{% endblock %}
+{% block content %}
+<div class="cc-panel cc-panel-danger cc-narrow">
+  <div class="cc-panel-head">{{ t.error_title }}</div>
+  <div class="cc-panel-body">
+    <pre class="mb-3 text-wrap cc-code p-2 border rounded-1">{{ msg }}</pre>
+    <a href="/" class="btn btn-outline-primary btn-sm">{{ t.back_to_list }}</a>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,79 @@
+{# Fragment for the edit page's "look up in Oracle" dialog (no page layout). #}
+{% if let Some(e) = error %}
+<div class="alert alert-warning mb-0"><span class="font-monospace">{{ name }}</span>：{{ e }}</div>
+{% endif %}
+{% if let Some(m) = m %}
+<div class="cc-meta">
+  <div class="cc-meta-head font-monospace">{{ m.owner }}.{{ m.table }}</div>
+
+  <section>
+    <h3>{{ t.meta_keys }}</h3>
+    {% if m.keys.is_empty() %}<p class="cc-meta-none">{{ t.meta_none }}</p>{% else %}
+    <table class="cc-meta-table">
+      <colgroup><col class="cc-w-kind"><col><col class="cc-w-name"><col class="cc-w-act"></colgroup>
+      <thead><tr><th></th><th>{{ t.meta_cols }}</th><th>{{ t.meta_name }}</th><th></th></tr></thead>
+      <tbody>
+      {% for k in m.keys %}
+        <tr>
+          <td><span class="cc-key cc-key-{{ k.kind }}">{{ k.kind }}</span></td>
+          <td class="font-monospace fw-semibold">{{ k.columns }}</td>
+          <td class="font-monospace cc-muted">{{ k.name }}{% if k.status != "ENABLED" %} <span class="cc-bad">{{ k.status }}</span>{% endif %}</td>
+          <td class="text-end">{% if can_fill %}<button type="button" class="btn btn-sm btn-outline-primary text-nowrap" data-fill-uk="{{ k.columns }}">{{ t.use_as_uk }}</button>{% endif %}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+  </section>
+
+  <section>
+    <h3>{{ t.meta_partitions }}</h3>
+    {% if let Some(p) = m.partitioning %}
+    <dl class="cc-meta-dl">
+      <dt>{{ t.meta_part_by }}</dt><dd>{{ p.by }}</dd>
+      <dt>{{ t.meta_part_key }}</dt><dd class="font-monospace">{{ p.key_columns }}</dd>
+      <dt>{{ t.meta_part_count }}</dt><dd>{{ p.count }}</dd>
+    </dl>
+    {% else %}<p class="cc-meta-none">{{ t.meta_not_partitioned }}</p>{% endif %}
+  </section>
+
+  <section>
+    <h3>{{ t.meta_indexes }} <span class="cc-meta-count">{{ m.indexes.len() }}</span></h3>
+    {% if m.indexes.is_empty() %}<p class="cc-meta-none">{{ t.meta_none }}</p>{% else %}
+    <table class="cc-meta-table">
+      <colgroup><col class="cc-w-kind"><col><col class="cc-w-name"></colgroup>
+      <thead><tr><th></th><th>{{ t.meta_cols }}</th><th>{{ t.meta_name }}</th></tr></thead>
+      <tbody>
+      {% for i in m.indexes %}
+        <tr>
+          <td>{% if i.unique %}<span class="cc-key cc-key-UQ">UNIQUE</span>{% endif %}</td>
+          <td class="font-monospace">{{ i.columns }}</td>
+          <td class="font-monospace cc-muted">{{ i.name }}{% if !i.usable() %} <span class="cc-bad">{{ i.status }}</span>{% endif %}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+  </section>
+
+  <section>
+    <h3>{{ t.meta_columns }} <span class="cc-meta-count">{{ m.columns.len() }}</span></h3>
+    <div class="cc-meta-scroll">
+    <table class="cc-meta-table">
+      <colgroup><col class="cc-w-num"><col><col><col class="cc-w-kind"></colgroup>
+      <thead><tr><th class="text-end">#</th><th>{{ t.meta_name }}</th><th>{{ t.meta_type }}</th><th></th></tr></thead>
+      <tbody>
+      {% for c in m.columns %}
+        <tr>
+          <td class="text-end cc-muted">{{ c.id }}</td>
+          <td class="font-monospace">{{ c.name }}</td>
+          <td class="font-monospace">{{ c.data_type }}{% if !c.nullable %} <span class="cc-notnull">NOT NULL</span>{% endif %}</td>
+          <td>{% if !c.key.is_empty() %}<span class="cc-key cc-key-{{ c.key }}">{{ c.key }}</span>{% endif %}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+  </section>
+</div>
+{% endif %}

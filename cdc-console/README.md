@@ -1,0 +1,184 @@
+# Doris Loader（cdc-console）
+
+CDC runner 要同步哪些表、怎麼同步，存在 Doris 的 `cdc_meta.sync_table`。Doris Loader 是管理這張表的網頁：帳號密碼登入、角色權限、左側導航、中英雙語。程式目錄和執行檔名稱是 `cdc-console`。
+
+```
+runner ──讀──▶ cdc_meta.sync_table ◀──增刪改── Doris Loader（網頁）
+```
+
+## 1. Doris 表（`sql/schema.sql`）
+
+| 欄位 | 型別 | 說明 |
+|---|---|---|
+| `name` | VARCHAR | 來源表，例如 `ERP.ORDERS`（主鍵） |
+| `enabled` | BOOLEAN | runner 只讀 `true` 的列 |
+| `cfg` | VARIANT | 這張表的同步選項，由網頁表單產生，例如 `{"ignore_delete":true}`（見下方「同步選項」） |
+| `_doris_updated_at` | DATETIME(6) | Doris 在每次 INSERT / UPDATE 自動填入；網頁也拿它當版本號，防止兩個人同時修改 |
+
+runner 每次執行開頭讀取：
+
+```sql
+SELECT name, cfg FROM cdc_meta.sync_table WHERE enabled ORDER BY name;
+```
+
+`cfg` 讀出來是 JSON 字串。runner 每次執行開頭讀一次，所以網頁上的修改下一輪生效。
+
+### 表單上的選項（存在 cfg）
+
+使用者在新增、編輯頁填表單，不需要寫 JSON。每個欄位旁的 ⓘ 滑過會顯示說明。
+
+| cfg 的鍵 | 畫面名稱 | 型別 | 意思 |
+|---|---|---|---|
+| `model` | （不顯示在畫面） | 固定 `"unique"` | 目前只支援 Doris UNIQUE KEY 表，每次存檔自動寫入 |
+| `uk_cols` | UK 欄位（必填） | 字串陣列，例如 `["ORDER_ID","LINE_NO"]` | Doris UNIQUE KEY 的欄位，依序。可按「查詢 Oracle」用 PK / UK 帶入 |
+| `retention_days` | 保留天數（必填） | 整數 1–365（最多一年） | Doris 表資料保留天數 |
+| `ignore_delete` | 忽略刪除 | 布林 | 開啟時，trigger 記錄的 D 不套用到 Doris |
+
+- **runner 讀取（Doris）：** VARIANT 會把 `true`/`false` 存成 `1`/`0`，要把 `true`、`1`、`"true"` 都當成開；沒有的鍵用預設值。例如 Python：`str(cfg.get("ignore_delete", False)).lower() in ("1", "true")`。PostgreSQL 版是 JSONB，布林保持 `true`/`false`。
+- **存檔只改表單上的選項：** `cfg` 裡其他既有的鍵會原封不動保留。
+- **加新選項：** 在 `src/options.rs` 的 `OPTIONS` 加一筆（鍵、種類 Bool / Columns / Days、所屬區塊、中英文名稱、說明、預設值）。表單、列表欄位（含排序與篩選）、存檔、驗證都會自動跟上。
+
+另外一張 `cdc_meta.audit_log` 是稽核紀錄，只有 Doris Loader 會寫入，見第 7 節。
+
+## 2. 後端資料庫：Doris 或 PostgreSQL
+
+| | Doris（預設） | PostgreSQL |
+|---|---|---|
+| 版本 | — | PostgreSQL 18（實測 18.7） |
+| 建表 | `sql/schema.sql` | `sql/schema_pg.sql` |
+| 啟動參數 | `--backend doris --doris-host ...`，密碼 `DORIS_PASSWORD` | `--backend pg --pg host:port --pg-db ... --pg-user ...`，密碼 `PG_PASSWORD` |
+| 編譯 | `cargo build --release` | `cargo build --release --features pg` |
+| cfg 型別 | VARIANT（布林讀回 1/0） | JSONB（布林保持 true/false） |
+| 稽核保留 | 動態分區，自動保留 24 個月 | 由排程刪除 24 個月前的資料（`schema_pg.sql` 有 pg_cron 範例） |
+| 稽核防竄改 | Doris 沒有只能 INSERT 的權限 | `doris_loader` 只有 SELECT、INSERT，改不了也刪不了稽核紀錄 |
+
+- 兩邊的程式碼、畫面、行為都相同：頁面只透過 `src/store/mod.rs` 的 `Store` trait 存取資料，實作分別在 `store/doris.rs` 和 `store/pg.rs`。
+- PostgreSQL 版的所有值都用 bind 參數傳入；時間用 `timestamptz`，`updated_at` 由 trigger 更新。
+- 不需要 PostgreSQL 的話，不加 `--features pg`，就不必下載 postgres 套件。
+
+## 3. 查詢 Oracle 表資訊（選用）
+
+新增、編輯頁的來源表旁有「查詢 Oracle」按鈕，跳出視窗顯示該表的 PK / UK、分區（方式、分區欄位、分區數）、索引、欄位與型別。PK / UK 那一列有「帶入為 UK 欄位」。
+
+- 編譯：`cargo build --release --features oracle`（可以和 `pg` 一起：`--features oracle,pg`）。使用 ora2doris 的 OCI，執行時需要 Oracle Instant Client（`LD_LIBRARY_PATH`）。
+- 啟動：`--oracle-dsn host:port/service --oracle-user USER`，密碼放 `ORACLE_PASSWORD`。沒給 `--oracle-dsn` 時按鈕顯示為灰色，滑鼠移上去會說明未設定 Oracle 連線。
+- 查的是 `ALL_*` 資料字典，帳號要看得到那些表：對表有 SELECT，或 `SELECT_CATALOG_ROLE` / `SELECT ANY DICTIONARY`。
+
+## 4. 執行
+
+```bash
+cargo build --release
+# 建帳號：格式見 users.example.txt，每行 user:role:hash，role = viewer | editor | admin
+cp users.example.txt users.txt && chmod 600 users.txt
+./target/release/cdc-console hash-password            # 輸入密碼（至少 12 字），印出 hash
+echo 'stan:admin:<貼上 hash>' >> users.txt
+
+DORIS_PASSWORD=... ./target/release/cdc-console \
+  --listen 127.0.0.1:8080 --doris-host doris-fe --doris-user doris_loader \
+  --users users.txt --env-label 正式環境 --default-time-zone Asia/Taipei
+```
+
+`--help` 會列出所有參數。注意：
+- 帳號檔每次登入都會重新讀，所以加人、改角色不用重啟。已經登入的人，要等 session 到期後才會套用新角色。
+- 時間一律以 UTC 存在 Doris：程式連線時固定 `SET time_zone = '+00:00'`，不受 Doris 伺服器時區設定影響。畫面依使用者選的時區顯示（左下角切換，記在 `tz` cookie），用 Doris 的 `CONVERT_TZ` 轉換，日光節約時間也正確。`--default-time-zone` 是使用者還沒選之前的預設，例如 `Asia/Taipei`；不指定就是 UTC。稽核紀錄的起迄日期也以使用者選的時區計算。
+- `--env-label` 會顯示在每頁頂端。內容含「正式」或 prod 時顯示紅色，其他顯示黃色，用來避免把測試環境和正式環境搞混。
+- 執行檔已經包含模板、Bootstrap、css 和 js，部署只要放這一個檔案，加上帳號檔。
+
+## 5. 角色
+
+| 角色 | 看列表和設定 | 新增、修改、啟用和停用 | 刪除 |
+|---|---|---|---|
+| viewer | ✓ | | |
+| editor | ✓ | ✓ | |
+| admin | ✓ | ✓ | ✓ |
+
+admin 另外可以看「稽核紀錄」頁。
+
+- 權限由伺服器檢查，不是只把按鈕藏起來。viewer 直接送 POST 也會收到 403。
+- 程式裡的權限檢查只看角色，例如 `me.require(Role::Editor)`，不會檢查帳號名稱。
+
+## 6. 介面與語言
+
+- 左側導航：同步表管理、新增同步表（editor 以上）、帳號資訊（目前身分與角色權限表）、稽核紀錄（admin）。左下角是使用者、登出、語言切換和時區切換。手機寬度時收進左上角選單。
+- 頁面沒有另外的大標題：你在哪一頁看左側高亮。只有單筆設定頁上方有麵包屑（帶表名）和「返回清單」。
+- 每張資料表格（同步表列表、稽核紀錄）都能排序和篩選：點欄位標題排序，再點一次反向；標題旁的漏斗圖示打開該欄的篩選（狀態和是/否選項是單選、文字欄位是「包含」、時間是起迄日期，依使用者時區），有篩選的欄位漏斗變金色，表格上方列出目前條件，按 × 拿掉單一條件。排序和篩選都放在網址上，可以分享或加入書籤；稽核紀錄的分頁會保留它們。
+- 稽核紀錄有分頁：顯示「第 51–100 筆，共 N 筆」、頁碼列（第一頁、前後兩頁、最後一頁）、每頁 25 / 50 / 100 / 200 筆、跳至第幾頁；換頁保留篩選與排序，超過最後一頁會顯示最後一頁。
+- 稽核紀錄的「差異」用 git diff 的樣式顯示修改前後：紅色 `-` 是刪掉的行、綠色 `+` 是新增的行，左邊是新舊行號。比對前會先排序鍵、把 VARIANT 的 1/0 還原成 true/false，避免只是格式不同也被當成變更。
+- 語言：繁體中文（預設）和英文。第一次進來看瀏覽器的語言偏好（第一順位是英文就用英文），切換後記在 `lang` cookie。
+- 所有文字在 `src/i18n.rs`：`Texts` struct 的每個欄位是一段文字，`ZH` 和 `EN` 各一份，漏翻任何一段都會編譯失敗。要加第三種語言，就再加一份 `Texts`，並在 `Lang` 加一個值。
+- 樣式在 `static/app.css`，開頭的顏色變數可以換成公司的標準色。
+
+## 7. 安全措施
+
+| 項目 | 做法 |
+|---|---|
+| 密碼 | argon2 雜湊。帳號不存在時也會跑一次雜湊，帳號錯和密碼錯的回應和花費時間都一樣 |
+| 暴力猜密碼 | 同一個帳號失敗 5 次，鎖這個帳號 15 分鐘；同一個 IP 失敗 30 次，鎖這個 IP 15 分鐘。IP 的門檻比較高，是因為很多人可能共用同一個 IP，不能讓一個人打錯密碼就鎖住所有人 |
+| session | 32 bytes 隨機 token，存在伺服器記憶體，登出時立即失效。閒置 30 分鐘、或登入後 8 小時，自動登出。重啟程式所有人要重新登入 |
+| cookie | `__Host-cdc_session`，設定 `HttpOnly; Secure; SameSite=Strict; Path=/` |
+| CSRF（其他網站冒用身分送請求） | 除了 SameSite=Strict，所有 POST 的 `Origin` header 都必須和 `Host` 相同 |
+| XSS（網頁被塞入惡意程式） | askama 預設跳脫 HTML；CSP 設定 `default-src 'self'`，頁面沒有 inline script |
+| SQL injection | 名稱只接受 `OWNER.TABLE` 格式和英數字加 `_ $ #`；cfg 由程式依表單選項產生（serde_json 輸出）後才跳脫寫入 |
+| 同時修改 | `UPDATE ... WHERE _doris_updated_at = <打開頁面時的值>`；回 0 列就提示「已經被別人修改」，不會蓋掉別人的修改 |
+| 稽核 | 每次登入（成功、失敗、被鎖）、登出和每次修改，都寫進 Doris 的 `cdc_meta.audit_log`（每月一個分區，保留 24 個月），內容有時間（以 UTC 存，依使用者時區顯示）、帳號、IP、動作、修改前後的完整設定。寫成功才回應。Doris 暫時寫不進去時，改寫到本機的備援檔（`--audit-log`，預設 `audit-fallback.log`），使用者的操作不會因此被擋住。管理者可以在「稽核紀錄」頁依帳號、動作、設定名稱、日期查詢 |
+| 其他 header | `X-Frame-Options: DENY`、`nosniff`、頁面設定 `Cache-Control: no-store` |
+
+### 部署時要做的事
+
+- **前面放 nginx 處理 HTTPS。** 沒有 HTTPS 時，Secure cookie 不會被送出，會登入不了。`--insecure-cookie` 只能在純 HTTP 的測試環境用。
+- **nginx 要保留 Host header，並傳真實 IP：**
+  ```nginx
+  proxy_set_header Host $host;
+  proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+  ```
+  加上 `--trust-proxy`，程式才會用真實 IP 做登入鎖定和稽核。沒加的話，所有人的 IP 都是 nginx 的，所有人的失敗次數會加在一起算，累積 30 次就會把大家一起鎖住。
+- **程式只監聽 127.0.0.1，** 讓外面只能經過 nginx 連進來。
+- **Doris 用專用帳號，只給 cdc_meta 的權限：**
+  ```sql
+  GRANT SELECT_PRIV, LOAD_PRIV ON cdc_meta.* TO 'doris_loader'@'%';   -- 完整的帳號建立見 sql/schema.sql 最後一節
+  ```
+- **`users.txt` 權限設成 600，** 不要放進 git。
+
+## 8. 預留 SSO（Keycloak OIDC）
+
+所有登入方式最後都只產生一個 `Identity { user, role, source }`，之後的 session 和權限檢查都一樣，不管是怎麼登入的。
+
+接 Keycloak 時只要：
+1. 在 `src/auth/oidc.rs` 實作。
+2. 加上 `/login/sso`、`/login/callback` 兩個路由。
+3. 把登入頁的 `sso_enabled` 打開。
+
+角色從 ID token 的 `roles`（Keycloak client role）對應到 `Role`。步驟寫在 `src/auth/oidc.rs` 開頭的註解裡。本機帳號要保留至少一個 admin，在 SSO 故障時使用。
+
+## 9. 測試
+
+- `cargo test`：單元測試，涵蓋名稱檢查、跳脫、選項讀寫（含 VARIANT 的 1/0）、cookie 解析、語言切換的返回路徑（不會被導到外部網站）。
+- `scripts/e2e.sh`：對執行中的程式跑 91 項檢查（`BACKEND=pg` 改測 PostgreSQL），包括登入、鎖定、三種角色的權限、CSRF、XSS、SQL injection、同時修改、選項讀寫與驗證、排序與篩選、稽核紀錄、diff 與分頁、時區、header、語言切換、登出。這個腳本會清空 `cdc_meta.sync_table`，並讓 editor1 被鎖 15 分鐘。
+- `scripts/ui_check.js`：用 Playwright 開真的 Chrome 檢查：三種角色登入時間、每一頁切換中英文後停在原頁、存檔失敗後切換語言、css 網址帶版本號、console 沒有錯誤。用法寫在檔案開頭。
+
+## 10. 檔案
+
+```
+cdc-console/
+  Cargo.toml
+  sql/schema.sql         Doris 建表
+  sql/schema_pg.sql      PostgreSQL 建表
+  src/main.rs            參數、啟動、hash-password 指令
+  src/web.rs             路由、登入檢查、角色檢查、安全 header、CSRF
+  src/store/mod.rs       Store trait 與共用型別
+  src/store/doris.rs     Doris 實作
+  src/store/pg.rs        PostgreSQL 實作（feature pg）
+  src/meta.rs            Oracle 表資訊的資料結構
+  src/oracle.rs          查 Oracle 資料字典（feature oracle）
+  src/audit.rs           稽核備援檔（Doris 寫不進去時）
+  src/i18n.rs            中英文字、語言與時區判斷
+  src/options.rs         表單上的同步選項（加選項改這裡）
+  src/diff.rs            稽核紀錄的 git 風格逐行差異
+  src/auth/mod.rs        Role、Identity、Session、登入失敗鎖定
+  src/auth/local.rs      帳號檔、argon2
+  src/auth/oidc.rs       （預留）Keycloak
+  templates/             base（頂欄＋左側導航）/ login / list / edit / account / audit / oracle_meta / _table（表頭排序篩選）/ error
+  static/                Bootstrap 5.3.8、app.css（企業風格樣式）、app.js、favicon.svg
+  scripts/e2e.sh         端對端測試（curl）
+  scripts/ui_check.js    瀏覽器檢查（Playwright）
+```

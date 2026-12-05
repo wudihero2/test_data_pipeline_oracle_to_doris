@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="{{ t.html_lang }}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}{{ t.nav_tables }}{% endblock %} ｜ {{ t.app_name }}</title>
+<link rel="stylesheet" href="/static/bootstrap.min.css?v={{ crate::web::asset_ver() }}">
+<link rel="stylesheet" href="/static/app.css?v={{ crate::web::asset_ver() }}">
+<link rel="icon" href="/static/favicon.svg?v={{ crate::web::asset_ver() }}" type="image/svg+xml">
+</head>
+<body>
+{% block body %}
+<header class="cc-header">
+  <div class="cc-header-inner d-flex align-items-center">
+    {% if nav.is_some() %}
+    <button class="btn cc-menu-btn d-lg-none me-2" type="button" data-bs-toggle="offcanvas" data-bs-target="#cc-sidebar" aria-controls="cc-sidebar" aria-label="{{ t.menu }}">
+      <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 5h14M3 10h14M3 15h14"/></svg>
+    </button>
+    {% endif %}
+    <a class="cc-brand" href="/">
+      <span class="cc-mark">DL</span>
+      <span><span class="cc-brand-title d-block">{{ t.app_name }}</span><span class="cc-brand-sub d-block">{{ t.app_sub }}</span></span>
+    </a>
+    {% if !crate::web::env_label().is_empty() %}
+    <span class="cc-env ms-3 {% if crate::web::env_is_prod() %}cc-env-prod{% else %}cc-env-other{% endif %}">{{ crate::web::env_label() }}</span>
+    {% endif %}
+  </div>
+</header>
+<div class="cc-shell">
+  {% if let Some(nav) = nav %}
+  <div class="cc-side">
+    <aside class="offcanvas-lg offcanvas-start cc-sidebar" tabindex="-1" id="cc-sidebar" aria-label="{{ t.menu }}">
+      <div class="offcanvas-header d-lg-none">
+        <span class="fw-semibold">{{ t.menu }}</span>
+        <button type="button" class="btn-close" data-bs-dismiss="offcanvas" data-bs-target="#cc-sidebar" aria-label="Close"></button>
+      </div>
+      <div class="offcanvas-body d-flex flex-column p-0">
+        <nav class="cc-nav">
+          <div class="cc-nav-section">{{ t.nav_sync }}</div>
+          <a class="cc-nav-link{% if active == "tables" %} active{% endif %}" href="/">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="3.5" width="14" height="13" rx="1"/><path d="M3 8h14M3 12.5h14M8 8v8.5"/></svg>{{ t.nav_tables }}</a>
+          {% if nav.can_edit %}
+          <a class="cc-nav-link{% if active == "new" %} active{% endif %}" href="/new">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="3" width="14" height="14" rx="1"/><path d="M10 6.5v7M6.5 10h7"/></svg>{{ t.nav_new }}</a>
+          {% endif %}
+          <div class="cc-nav-section">{{ t.nav_system }}</div>
+          <a class="cc-nav-link{% if active == "account" %} active{% endif %}" href="/account">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="10" cy="7" r="3.2"/><path d="M3.8 17c.8-3.2 3.2-5 6.2-5s5.4 1.8 6.2 5"/></svg>{{ t.nav_account }}</a>
+          {% if nav.is_admin %}
+          <a class="cc-nav-link{% if active == "audit" %} active{% endif %}" href="/audit">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M6 3h6l3 3v11H6z"/><path d="M12 3v3h3M8.5 10h4M8.5 13h4"/></svg>{{ t.nav_audit }}</a>
+          {% endif %}
+        </nav>
+        <div class="cc-foot mt-auto">
+          <div class="cc-me">
+            <a class="cc-me-who" href="/account" title="{{ t.nav_account }}">
+              <span class="cc-avatar">{{ nav.initial }}</span>
+              <span class="cc-me-text">
+                <span class="cc-me-name">{{ nav.user }}</span>
+                <span class="cc-me-role">{{ nav.role_label }}{% if nav.sso %} · SSO{% endif %}</span>
+              </span>
+            </a>
+            <form method="post" action="/logout" class="m-0">
+              <button class="cc-me-logout" title="{{ t.logout }}" aria-label="{{ t.logout }}">
+                <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M8 4H4.5v12H8M12.5 6.5 16 10l-3.5 3.5M16 10H7.5"/></svg>
+              </button>
+            </form>
+          </div>
+          <div class="cc-foot-meta">
+            <span class="cc-lang-links" aria-label="{{ t.language }}">
+              <a href="/lang/zh-TW"{% if t.html_lang == "zh-Hant" %} class="active" aria-current="true"{% endif %}>中文</a>
+              <span aria-hidden="true">·</span>
+              <a href="/lang/en"{% if t.html_lang == "en" %} class="active" aria-current="true"{% endif %}>English</a>
+            </span>
+            <form method="get" action="/tz" class="ms-auto m-0">
+              <select class="cc-tz" name="tz" data-autosubmit aria-label="{{ t.time_zone }}" title="{{ t.time_zone }}">
+                {% for z in crate::i18n::ZONES %}<option value="{{ z }}"{% if *z == nav.tz %} selected{% endif %}>{{ z }}</option>{% endfor %}
+              </select>
+              <noscript><button class="btn btn-sm btn-link p-0">OK</button></noscript>
+            </form>
+          </div>
+        </div>
+      </div>
+    </aside>
+  </div>
+  {% endif %}
+  <div class="cc-content">
+    {% block pagebar %}{% endblock %}
+    <main class="cc-main">
+{% block content %}{% endblock %}
+    </main>
+    <footer class="cc-footer">
+      <span>{{ t.app_name }} v{{ crate::web::VERSION }}</span>
+      <span class="ms-auto">{{ t.footer_notice }}</span>
+    </footer>
+  </div>
+</div>
+{% endblock %}
+<script src="/static/bootstrap.bundle.min.js?v={{ crate::web::asset_ver() }}"></script>
+<script src="/static/app.js?v={{ crate::web::asset_ver() }}"></script>
+</body>
+</html>

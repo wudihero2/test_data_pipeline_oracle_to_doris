@@ -1,0 +1,152 @@
+{% extends "base.html" %}
+{% block title %}{% if is_new %}{{ t.nav_new }}{% else %}{{ name }}{% endif %}{% endblock %}
+{% block pagebar %}{% if !is_new %}
+<div class="cc-pagebar">
+  <nav aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="/">{{ t.nav_tables }}</a></li><li class="breadcrumb-item active font-monospace">{{ name }}</li></ol></nav>
+  <div class="cc-pagebar-actions"><a class="btn btn-outline-secondary btn-sm" href="/">{{ t.back }}</a></div>
+</div>
+{% endif %}{% endblock %}
+{% block content %}
+{% if !can_edit %}<div class="alert alert-secondary py-2">{{ t.desc_view }}</div>{% endif %}
+{% if let Some(m) = msg %}<div class="alert alert-success py-2">{{ m }}</div>{% endif %}
+{% if let Some(e) = error %}<div class="alert alert-danger py-2">{{ e }}</div>{% endif %}
+<div class="row g-3">
+  <div class="col-xl-8">
+    <form method="post" action="/save" class="cc-panel">
+      <input type="hidden" name="is_new" value="{% if is_new %}1{% else %}0{% endif %}">
+      <input type="hidden" name="updated_at" value="{{ updated_at }}">
+      <div class="cc-panel-head">{{ t.sec_basic }}</div>
+      <div class="cc-form">
+        <div class="cc-row">
+          <div class="cc-row-label">
+            <label class="cc-req" for="name">{{ t.field_name }}</label>
+            <span class="cc-info" tabindex="0" role="img" data-bs-toggle="tooltip" data-bs-placement="top" data-bs-title="{% if is_new %}{{ t.name_help }}{% else %}{{ t.name_fixed_hint }}{% endif %}" aria-label="{% if is_new %}{{ t.name_help }}{% else %}{{ t.name_fixed_hint }}{% endif %}"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="7" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M8 7v4.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="8" cy="4.7" r=".95" fill="currentColor"/></svg></span>
+          </div>
+          <div class="cc-row-ctl">
+            <div class="cc-ctl-line">
+              <input class="form-control font-monospace cc-ctl" id="name" name="name" value="{{ name }}" required placeholder="{{ t.name_placeholder }}"
+                     pattern="[A-Za-z0-9_$#]+\.[A-Za-z0-9_$#]+" {% if !is_new %}readonly{% endif %}{% if !can_edit %} disabled{% endif %}>
+              {% if oracle_enabled %}<button type="button" class="btn btn-sm btn-outline-primary text-nowrap" data-oracle-lookup="name">{{ t.oracle_lookup }}</button>{% else %}<span class="d-inline-block" tabindex="0" data-bs-toggle="tooltip" data-bs-placement="top" data-bs-title="{{ t.oracle_off }}"><button type="button" class="btn btn-sm btn-outline-secondary text-nowrap" disabled aria-describedby="oracle-off">{{ t.oracle_lookup }}</button></span><span id="oracle-off" class="visually-hidden">{{ t.oracle_off }}</span>{% endif %}
+            </div>
+          </div>
+        </div>
+        <div class="cc-row">
+          <div class="cc-row-label">
+            <label for="enabled">{{ t.enabled_short }}</label>
+            <span class="cc-info" tabindex="0" role="img" data-bs-toggle="tooltip" data-bs-placement="top" data-bs-title="{{ t.enabled_help }}" aria-label="{{ t.enabled_help }}"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="7" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M8 7v4.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="8" cy="4.7" r=".95" fill="currentColor"/></svg></span>
+          </div>
+          <div class="cc-row-ctl">
+            <div class="form-check form-switch m-0">
+              <input class="form-check-input" type="checkbox" role="switch" id="enabled" name="enabled" value="1"{% if enabled %} checked{% endif %}{% if !can_edit %} disabled{% endif %}>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="cc-panel-head border-top">{{ t.sec_target }}</div>
+      <div class="cc-form">
+        {% for o in opts %}{% if o.target %}
+        <div class="cc-row">
+          <div class="cc-row-label">
+            <label{% if o.required %} class="cc-req"{% endif %} for="opt-{{ o.key }}">{{ o.label }}</label>
+            <span class="cc-info" tabindex="0" role="img" data-bs-toggle="tooltip" data-bs-placement="top" data-bs-title="{{ o.help }}" aria-label="{{ o.help }}"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="7" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M8 7v4.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="8" cy="4.7" r=".95" fill="currentColor"/></svg></span>
+          </div>
+          <div class="cc-row-ctl">
+            {% if o.kind == "bool" %}
+            <div class="form-check form-switch m-0">
+              <input class="form-check-input" type="checkbox" role="switch" id="opt-{{ o.key }}" name="opt_{{ o.key }}" value="1"{% if o.on %} checked{% endif %}{% if !can_edit %} disabled{% endif %}>
+            </div>
+            {% else if o.kind == "days" %}
+            <div class="cc-ctl-line">
+              <input class="form-control cc-ctl-num" type="number" min="1" max="365" step="1" id="opt-{{ o.key }}" name="opt_{{ o.key }}" value="{{ o.text }}" placeholder="{{ o.placeholder }}"{% if o.required %} required{% endif %}{% if !can_edit %} disabled{% endif %}>
+              <span class="cc-help">{{ t.days_unit }}</span>
+            </div>
+            {% else %}
+            <input class="form-control font-monospace cc-ctl" id="opt-{{ o.key }}" name="opt_{{ o.key }}" value="{{ o.text }}" placeholder="{{ o.placeholder }}"{% if o.required %} required{% endif %}{% if !can_edit %} disabled{% endif %}>
+            {% endif %}
+          </div>
+        </div>
+        {% endif %}{% endfor %}
+      </div>
+      <div class="cc-panel-head border-top">{{ t.sec_options }}</div>
+      <div class="cc-form">
+        {% for o in opts %}{% if !o.target %}
+        <div class="cc-row">
+          <div class="cc-row-label">
+            <label{% if o.required %} class="cc-req"{% endif %} for="opt-{{ o.key }}">{{ o.label }}</label>
+            <span class="cc-info" tabindex="0" role="img" data-bs-toggle="tooltip" data-bs-placement="top" data-bs-title="{{ o.help }}" aria-label="{{ o.help }}"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="7" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M8 7v4.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="8" cy="4.7" r=".95" fill="currentColor"/></svg></span>
+          </div>
+          <div class="cc-row-ctl">
+            {% if o.kind == "bool" %}
+            <div class="form-check form-switch m-0">
+              <input class="form-check-input" type="checkbox" role="switch" id="opt-{{ o.key }}" name="opt_{{ o.key }}" value="1"{% if o.on %} checked{% endif %}{% if !can_edit %} disabled{% endif %}>
+            </div>
+            {% else if o.kind == "days" %}
+            <div class="cc-ctl-line">
+              <input class="form-control cc-ctl-num" type="number" min="1" max="365" step="1" id="opt-{{ o.key }}" name="opt_{{ o.key }}" value="{{ o.text }}" placeholder="{{ o.placeholder }}"{% if o.required %} required{% endif %}{% if !can_edit %} disabled{% endif %}>
+              <span class="cc-help">{{ t.days_unit }}</span>
+            </div>
+            {% else %}
+            <input class="form-control font-monospace cc-ctl" id="opt-{{ o.key }}" name="opt_{{ o.key }}" value="{{ o.text }}" placeholder="{{ o.placeholder }}"{% if o.required %} required{% endif %}{% if !can_edit %} disabled{% endif %}>
+            {% endif %}
+          </div>
+        </div>
+        {% endif %}{% endfor %}
+      </div>
+      {% if can_edit %}
+      <div class="cc-panel-body border-top bg-light d-flex gap-2 justify-content-end">
+        <a class="btn btn-outline-secondary" href="/">{{ t.cancel }}</a>
+        <button class="btn btn-primary px-4">{{ t.save }}</button>
+      </div>
+      {% endif %}
+    </form>
+  </div>
+  <div class="col-xl-4">
+    {% if !is_new %}
+    <div class="cc-panel mb-3">
+      <div class="cc-panel-head">{{ t.sec_record }}</div>
+      <div class="cc-panel-body">
+        <dl class="cc-meta mb-0">
+          <dt>{{ t.field_status }}</dt><dd>{% if enabled %}<span class="cc-status cc-status-on">{{ t.status_on }}</span>{% else %}<span class="cc-status cc-status-off">{{ t.status_off }}</span>{% endif %}</dd>
+          <dt>{{ t.col_updated }}</dt><dd class="mb-0">{{ updated_at_shown }}</dd>
+        </dl>
+      </div>
+    </div>
+    {% endif %}
+    <div class="cc-panel mb-3">
+      <div class="cc-panel-head">{{ t.sec_help }}</div>
+      <div class="cc-panel-body">
+        <ul class="cc-help ps-3 mb-0">
+          <li>{{ t.help_options }}</li>
+          <li>{{ t.help_conflict }}</li>
+          <li>{{ t.help_audit }}</li>
+        </ul>
+      </div>
+    </div>
+    {% if can_delete %}
+    <div class="cc-panel cc-panel-danger">
+      <div class="cc-panel-head">{{ t.sec_delete }}</div>
+      <div class="cc-panel-body">
+        <p class="cc-help">{{ t.delete_hint }}</p>
+        <form method="post" action="/delete" data-confirm="{{ t.confirm_delete(name) }}">
+          <input type="hidden" name="name" value="{{ name }}">
+          <button class="btn btn-outline-danger btn-sm">{{ t.delete_button }}</button>
+        </form>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% if oracle_enabled %}
+<div class="modal fade" id="oracle-modal" tabindex="-1" aria-labelledby="oracle-modal-title" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header py-2">
+        <h2 class="modal-title fs-6 fw-semibold" id="oracle-modal-title">{{ t.oracle_title }}</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{ t.close }}"></button>
+      </div>
+      <div class="modal-body" id="oracle-modal-body" data-loading="{{ t.oracle_loading }}"></div>
+    </div>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

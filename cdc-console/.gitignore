@@ -1,0 +1,5 @@
+/target/
+users.txt
+audit.log
+*.jar
+/target-linux/
