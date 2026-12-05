@@ -38,7 +38,7 @@ CREATE TRIGGER sync_table_touch BEFORE UPDATE ON cdc_meta.sync_table
 CREATE TABLE IF NOT EXISTS cdc_meta.audit_log (
     id          bigint       GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     event_time  timestamptz  NOT NULL DEFAULT clock_timestamp(),
-    action      varchar(32)  NOT NULL,  -- login | login_failed | login_locked | logout | create | update | enable | disable | delete
+    action      varchar(32)  NOT NULL,  -- login | login_failed | login_locked | logout | create | update | enable | disable | delete | import
     user_name   varchar(128) NOT NULL,  -- local user name or SSO subject; for failed sign-ins whatever was typed
     client_ip   varchar(64)  NOT NULL,
     source      varchar(16)  NOT NULL,  -- local | oidc

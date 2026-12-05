@@ -1,0 +1,56 @@
+# AGENTS.md
+
+Instructions for coding agents (Claude Code, Codex, etc.) working in this repo.
+
+## Projects
+
+| Directory | What |
+|---|---|
+| `ora2doris/` | Rust: Oracle → Doris loader (OCI, Instant Client loaded at run time) |
+| `oradq/` | Rust: data-quality checks between Oracle and Doris |
+| `cdc-console/` | Rust (axum + askama): "Doris Loader" web console for the CDC runner's table list, stored in Doris or PostgreSQL 18 |
+| `tools/paste_bundle.py` | packs the sources into one copy-pasteable script, `dist/paste-bundle.sh` |
+| `bench/`, `results/`, `run_bench.sh` | benchmarks and their output |
+
+## Before every push: regenerate `dist/paste-bundle.sh`
+
+`dist/paste-bundle.sh` must always match the code on `main`: it is how the code reaches machines
+that cannot `git clone`. Never push code changes without the regenerated bundle.
+
+1. Commit the code changes (new files must be committed, or at least `git add`ed: the bundle only
+   packs files git tracks).
+2. Regenerate the bundle on the clean tree. Its header records the commit, and says
+   "+ uncommitted changes" if the tree is dirty:
+   ```sh
+   python3 tools/paste_bundle.py
+   ```
+3. Commit it separately: `git add dist/paste-bundle.sh && git commit -m "dist: regenerate paste-bundle.sh"`.
+4. Then push: `git push origin main`.
+
+When you add a new project directory, add it to `DEFAULT_PATHS` in `tools/paste_bundle.py`, and
+add its test-only paths to `TEST_PREFIXES`.
+
+## Git
+
+- Personal project: commit directly to `main`, with no feature branch and no PR.
+- Commit or push only when the user asks.
+- Never commit secrets (`.env`, passwords, Oracle Instant Client zips under `cdc-console/docker/`).
+
+## cdc-console checks
+
+Run these before saying a change works:
+
+```sh
+cd cdc-console
+cargo test --features oracle,pg
+cargo clippy --features oracle,pg          # must be clean
+# end to end, against a running server on 127.0.0.1:18080 (truncates its sync_table / audit_log)
+bash scripts/e2e.sh                        # Doris backend
+BACKEND=pg bash scripts/e2e.sh             # PostgreSQL backend
+```
+
+PostgreSQL is the main backend from now on, so design new features for PG first. The Doris
+backend runs as a single replica only.
+
+Docs for users (README, page texts) are written in Traditional Chinese, with English page texts in
+`src/i18n.rs`.

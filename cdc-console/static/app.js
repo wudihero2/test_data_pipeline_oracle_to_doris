@@ -32,3 +32,11 @@ document.addEventListener("click", function (e) {
     if (uk) uk.focus();
   }
 });
+// JSON import: read the chosen file into the text box (nothing is sent until "Preview")
+document.addEventListener("change", function (e) {
+  var target = e.target.getAttribute && e.target.getAttribute("data-json-file");
+  if (!target || !e.target.files || !e.target.files[0]) return;
+  var reader = new FileReader();
+  reader.onload = function () { document.getElementById(target).value = String(reader.result); };
+  reader.readAsText(e.target.files[0]);
+});

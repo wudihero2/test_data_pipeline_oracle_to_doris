@@ -7,6 +7,7 @@ use crate::store::{AUDIT_ACTIONS, AUDIT_SORTS, AuditFilter, AuditRow, Store, Syn
 use crate::i18n::{self, Lang, Texts, t};
 use crate::meta::{MetaSource, TableMeta};
 use crate::options::{self, Group, Kind, OPTIONS, Val};
+use crate::transfer::{self, Change};
 use askama::Template;
 use axum::extract::{ConnectInfo, FromRequestParts, Path, Query, Request, State};
 use axum::http::{HeaderMap, HeaderValue, Method, StatusCode, header, request::Parts};
@@ -63,6 +64,8 @@ pub fn router(app: Arc<App>) -> Router {
         .route("/delete", post(delete))
         .route("/account", get(account))
         .route("/audit", get(audit_page))
+        .route("/export", get(export_json))
+        .route("/import", get(import_page).post(import_post))
         .route("/oracle/meta", get(oracle_meta))
         .route("/lang/{code}", get(set_lang))
         .route("/tz", get(set_tz))
@@ -179,6 +182,10 @@ impl Me {
     }
     async fn audit(&self, app: &Arc<App>, action: &str, name: &str, before: Option<Value>, after: Option<Value>) {
         audit(app, Event { action, user: &self.id.user, ip: &self.ip, source: self.id.source, target: Some(name), before, after }).await;
+    }
+    /// one "import" event with the counts (the per-table changes are logged as create / update)
+    async fn audit_summary(&self, app: &Arc<App>, counts: Value) {
+        audit(app, Event { action: "import", user: &self.id.user, ip: &self.ip, source: self.id.source, target: None, before: None, after: Some(counts) }).await;
     }
 }
 
@@ -465,7 +472,7 @@ struct ListPage {
     t: &'static Texts,
     nav: Option<Nav>,
     active: &'static str,
-    msg: Option<&'static str>,
+    msg: Option<String>,
     rows: Vec<ListRow>,
     heads: Vec<Th>,
     /// the page with no filters (sort kept)
@@ -777,7 +784,12 @@ async fn list(State(app): St, me: Me, Query(q): Query<std::collections::HashMap<
         t,
         nav: Some(me.nav()),
         active: "tables",
-        msg: msg_text(q.get("msg").map(String::as_str)),
+        msg: if get("msg") == "imported" {
+            let n = |k: &str| get(k).parse::<usize>().unwrap_or(0);
+            Some(t.import_done(n("created"), n("updated")))
+        } else {
+            msg_text(q.get("msg").map(String::as_str)).map(String::from)
+        },
         heads: table_heads("/", &params, cols, &sort, asc),
         clear_all: format!("/?sort={sort}&dir={}", if asc { "asc" } else { "desc" }),
         rows,
@@ -1068,7 +1080,7 @@ async fn audit_page(State(app): St, me: Me, Query(q): Query<std::collections::Ha
                 action_label: t.action_label(&r.action).to_string(),
                 tone: match r.action.as_str() {
                     "delete" | "login_failed" | "login_locked" => "cc-tone-danger",
-                    "create" | "update" | "enable" | "disable" => "cc-tone-change",
+                    "create" | "update" | "enable" | "disable" | "import" => "cc-tone-change",
                     _ => "cc-tone-muted",
                 },
                 sso: r.source == "oidc",
@@ -1218,6 +1230,163 @@ async fn delete(State(app): St, me: Me, Form(f): Form<NameForm>) -> Result<Respo
     let before_v = serde_json::from_str::<Value>(&before.cfg).unwrap_or(Value::Null);
     me.audit(&app, "delete", &f.name, Some(with_enabled(&before_v, before.enabled)), None).await;
     Ok(Redirect::to("/?msg=deleted").into_response())
+}
+
+// ---------------------------------------------------------------------------------------------
+// JSON export / import (transfer.rs has the format and the checks)
+
+async fn export_json(State(app): St, me: Me) -> Result<Response, AppError> {
+    me.require(Role::Viewer)?;
+    let rows = {
+        let app = app.clone();
+        blocking(move || app.store.list("UTC")).await?
+    };
+    let (iso, short) = transfer::utc_now();
+    let body = transfer::export(&rows, &iso);
+    let disposition = format!("attachment; filename=\"doris-loader-{short}.json\"");
+    Ok((
+        [(header::CONTENT_TYPE, "application/json; charset=utf-8".to_string()), (header::CONTENT_DISPOSITION, disposition)],
+        body,
+    )
+        .into_response())
+}
+
+struct ImportItem {
+    name: String,
+    /// "new" | "update" | "same"
+    change: &'static str,
+    label: &'static str,
+    enabled: bool,
+    diff: Vec<diff::Line>,
+}
+
+#[derive(Template)]
+#[template(path = "import.html")]
+struct ImportPage {
+    t: &'static Texts,
+    nav: Option<Nav>,
+    active: &'static str,
+    /// the JSON as typed / uploaded
+    json: String,
+    /// true = show the comparison (step 2); false = the input form (step 1)
+    preview: bool,
+    errors: Vec<String>,
+    /// the preview was redone because the table changed after the first one
+    stale: bool,
+    token: String,
+    changes: Vec<ImportItem>,
+    same: Vec<String>,
+    n_new: usize,
+    n_update: usize,
+    example: String,
+}
+
+impl ImportPage {
+    fn new(me: &Me, json: String) -> ImportPage {
+        let example = serde_json::to_string_pretty(&serde_json::json!({
+            "format": transfer::FORMAT,
+            "tables": [{ "name": "ERP.ORDERS", "enabled": true, "cfg": { "uk_cols": ["ORDER_ID"], "retention_days": 30, "ignore_delete": false } }]
+        }))
+        .unwrap_or_default();
+        ImportPage { t: t(), nav: Some(me.nav()), active: "tables", json, preview: false, errors: vec![], stale: false, token: String::new(), changes: vec![], same: vec![], n_new: 0, n_update: 0, example }
+    }
+    /// step 2: the comparison with the current rows
+    fn with_plan(mut self, plan: &[transfer::Planned], token: String) -> ImportPage {
+        let t = t();
+        self.preview = true;
+        self.token = token;
+        for p in plan {
+            match p.change {
+                Change::Same => self.same.push(p.name.clone()),
+                c => self.changes.push(ImportItem {
+                    name: p.name.clone(),
+                    change: if c == Change::New { "new" } else { "update" },
+                    label: if c == Change::New { t.import_summary_new } else { t.import_summary_update },
+                    enabled: p.enabled,
+                    diff: p.diff(),
+                }),
+            }
+        }
+        self.n_new = plan.iter().filter(|p| p.change == Change::New).count();
+        self.n_update = plan.iter().filter(|p| p.change == Change::Update).count();
+        self
+    }
+}
+
+async fn import_page(me: Me) -> Result<Response, AppError> {
+    me.require(Role::Editor)?;
+    Ok(page(ImportPage::new(&me, String::new())))
+}
+
+/// The import form: step = "preview" (check + compare), "apply" (write) or "edit" (back to the
+/// text box). Apply recomputes everything under the write lock; it never trusts the preview.
+type ImportForm = std::collections::HashMap<String, String>;
+
+async fn import_post(State(app): St, me: Me, Form(f): Form<ImportForm>) -> Result<Response, AppError> {
+    me.require(Role::Editor)?;
+    let t = t();
+    let json = f.get("json").cloned().unwrap_or_default();
+    let step = f.get("step").map(String::as_str).unwrap_or("preview");
+    let bad = |mut p: ImportPage| {
+        let mut res = page({
+            p.preview = false;
+            p
+        });
+        *res.status_mut() = StatusCode::BAD_REQUEST;
+        Ok(res)
+    };
+    if step == "edit" {
+        return Ok(page(ImportPage::new(&me, json)));
+    }
+    let entries = match transfer::parse(&json) {
+        Ok(e) => e,
+        Err(errors) => return bad(ImportPage { errors, ..ImportPage::new(&me, json) }),
+    };
+    let _guard = if step == "apply" { Some(app.write_lock.lock().await) } else { None };
+    let current = {
+        let app = app.clone();
+        blocking(move || app.store.list("UTC")).await?
+    };
+    let token = transfer::version_token(&current);
+    let plan = transfer::plan(entries, &current);
+    if step != "apply" || f.get("token") != Some(&token) {
+        let stale = step == "apply";
+        let mut p = ImportPage::new(&me, json).with_plan(&plan, token);
+        p.stale = stale;
+        return Ok(page(p));
+    }
+    let (mut created, mut updated) = (0usize, 0usize);
+    for p in plan.iter().filter(|p| p.change != Change::Same) {
+        let cfg = Value::Object(p.cfg.clone()).to_string();
+        let (a, n, en) = (app.clone(), p.name.clone(), p.enabled);
+        let res = match &p.before {
+            None => blocking(move || a.store.insert(&n, en, &cfg).map(|()| true)).await,
+            Some(b) => {
+                let ts = b.updated_at.clone();
+                blocking(move || a.store.update(&n, en, &cfg, &ts)).await
+            }
+        };
+        let err = match res {
+            Ok(true) => None,
+            Ok(false) => Some(t.import_row_changed.to_string()),
+            Err(AppError::Internal(e)) => Some(e),
+            Err(_) => Some(String::from("?")),
+        };
+        if let Some(e) = err {
+            me.audit_summary(&app, serde_json::json!({ "created": created, "updated": updated, "failed": p.name, "error": e })).await;
+            return Err(AppError::Internal(t.import_partial(created + updated, &p.name, &e)));
+        }
+        if p.before.is_none() {
+            created += 1;
+            me.audit(&app, "create", &p.name, None, Some(p.after_snapshot())).await;
+        } else {
+            updated += 1;
+            me.audit(&app, "update", &p.name, p.before_snapshot(), Some(p.after_snapshot())).await;
+        }
+    }
+    let unchanged = plan.len() - created - updated;
+    me.audit_summary(&app, serde_json::json!({ "created": created, "updated": updated, "unchanged": unchanged })).await;
+    Ok(Redirect::to(&format!("/?msg=imported&created={created}&updated={updated}")).into_response())
 }
 
 // ---------------------------------------------------------------------------------------------

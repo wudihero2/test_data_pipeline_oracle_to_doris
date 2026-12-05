@@ -88,8 +88,8 @@ DORIS_PASSWORD=... ./target/release/cdc-console \
 
 | 角色 | 看列表和設定 | 新增、修改、啟用和停用 | 刪除 |
 |---|---|---|---|
-| viewer | ✓ | | |
-| editor | ✓ | ✓ | |
+| viewer | ✓（含匯出 JSON） | | |
+| editor | ✓ | ✓（含匯入 JSON） | |
 | admin | ✓ | ✓ | ✓ |
 
 admin 另外可以看「稽核紀錄」頁。
@@ -104,9 +104,30 @@ admin 另外可以看「稽核紀錄」頁。
 - 每張資料表格（同步表列表、稽核紀錄）都能排序和篩選：點欄位標題排序，再點一次反向；標題旁的漏斗圖示打開該欄的篩選（狀態和是/否選項是單選、文字欄位是「包含」、時間是起迄日期，依使用者時區），有篩選的欄位漏斗變金色，表格上方列出目前條件，按 × 拿掉單一條件。排序和篩選都放在網址上，可以分享或加入書籤；稽核紀錄的分頁會保留它們。
 - 稽核紀錄有分頁：顯示「第 51–100 筆，共 N 筆」、頁碼列（第一頁、前後兩頁、最後一頁）、每頁 25 / 50 / 100 / 200 筆、跳至第幾頁；換頁保留篩選與排序，超過最後一頁會顯示最後一頁。
 - 稽核紀錄的「差異」用 git diff 的樣式顯示修改前後：紅色 `-` 是刪掉的行、綠色 `+` 是新增的行，左邊是新舊行號。比對前會先排序鍵、把 VARIANT 的 1/0 還原成 true/false，避免只是格式不同也被當成變更。
+- 匯出 / 匯入 JSON：見下方「匯入與匯出」。
 - 語言：繁體中文（預設）和英文。第一次進來看瀏覽器的語言偏好（第一順位是英文就用英文），切換後記在 `lang` cookie。
 - 所有文字在 `src/i18n.rs`：`Texts` struct 的每個欄位是一段文字，`ZH` 和 `EN` 各一份，漏翻任何一段都會編譯失敗。要加第三種語言，就再加一份 `Texts`，並在 `Lang` 加一個值。
 - 樣式在 `static/app.css`，開頭的顏色變數可以換成公司的標準色。
+
+### 匯入與匯出
+
+同步表列表上方有「匯出 JSON」（所有角色）和「匯入 JSON」（editor 以上）。匯出的檔案可以直接匯入回去，用來搬環境、備份，或從舊的 YAML 轉過來（舊 YAML 先用一次性腳本轉成這個格式）。
+
+```json
+{"format": "doris-loader/v1",
+ "tables": [{"name": "ERP.ORDERS", "enabled": true,
+             "cfg": {"uk_cols": ["ORDER_ID"], "retention_days": 30, "ignore_delete": false}}]}
+```
+
+- **用 JSON，不用 YAML 或 CSV**：值的型別明確，跟 cfg 欄位的存法一樣。YAML 會把 `no` 變成 false、`1.10` 變成 1.1，縮排錯一格意思就變；CSV 有 Excel 的 BOM 和編碼問題，也分不出數字和字串。
+- **嚴格檢查**：不認得的鍵（例如打錯成 `uk_col`）、型別不對（`"30"` 加了引號、用 1 代替 true）都算錯誤，不會猜。必填、欄位名稱、1–365 天的檢查跟表單相同。
+- **只要有一個錯誤，整份都不套用**，頁面會列出每一筆的問題（第幾筆、哪張表、哪個欄位）。
+- **先預覽再寫入**：預覽列出新增、修改（git diff 樣式）和不變的表，按「確認匯入」才寫入。「不變」比的是值的意思：沒有 `ignore_delete` 等於 false，VARIANT 的 1 等於 true。
+- **檔案裡沒有的表不會被刪除或停用**。已存在的表只換掉表單管的選項，cfg 裡其他的鍵保留。
+- **防止覆蓋別人的修改**：預覽帶著整張表的版本指紋，確認時在寫入鎖內重算；預覽之後有人改過任何一張表，就不寫入，改為重新顯示最新的比對。
+- **稽核**：每張表各記一筆 `create` 或 `update`（含修改前後，之後可以據此還原），另外記一筆 `import` 摘要（新增、修改、不變的數量）。
+- 匯出只寫表單管的選項，不寫 `model` 和其他鍵；舊資料如果缺必填值，匯出時會省略該值，匯入時會被指出來。
+- 寫入是一張一張做的，中途資料庫出錯時，前面已寫入的表會保留，頁面會說明寫到哪一張、哪一張失敗（稽核也會記一筆）。
 
 ## 7. 安全措施
 
@@ -214,10 +235,11 @@ cdc-console/
   src/i18n.rs            中英文字、語言與時區判斷
   src/options.rs         表單上的同步選項（加選項改這裡）
   src/diff.rs            稽核紀錄的 git 風格逐行差異
+  src/transfer.rs        JSON 匯出、匯入的格式與檢查、預覽比對
   src/auth/mod.rs        Role、Identity、Session、登入失敗鎖定
   src/auth/local.rs      帳號檔、argon2
   src/auth/oidc.rs       （預留）Keycloak
-  templates/             base（頂欄＋左側導航）/ login / list / edit / account / audit / oracle_meta / _table（表頭排序篩選）/ error
+  templates/             base（頂欄＋左側導航）/ login / list / edit / account / audit / import / oracle_meta / _table（表頭排序篩選）/ error
   static/                Bootstrap 5.3.8、app.css（企業風格樣式）、app.js、favicon.svg
   scripts/e2e.sh         端對端測試（curl）
   scripts/ui_check.js    瀏覽器檢查（Playwright）

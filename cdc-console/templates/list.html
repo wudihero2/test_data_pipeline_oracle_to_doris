@@ -12,7 +12,9 @@
     <span class="cc-help">{{ t.shown(rows.len(), total) }}</span>
     {% if filtered %}{% call tbl::chips(heads, t, clear_all) %}{% endif %}
     <span class="me-auto"></span>
-    {% if can_edit %}<a class="btn btn-primary btn-sm text-nowrap" href="/new">{{ t.new_button }}</a>{% endif %}
+    <a class="btn btn-outline-secondary btn-sm text-nowrap" href="/export">{{ t.export_button }}</a>
+    {% if can_edit %}<a class="btn btn-outline-secondary btn-sm text-nowrap" href="/import">{{ t.import_button }}</a>
+    <a class="btn btn-primary btn-sm text-nowrap" href="/new">{{ t.new_button }}</a>{% endif %}
   </div>
   <div class="table-responsive">
   <table class="table cc-table align-middle">

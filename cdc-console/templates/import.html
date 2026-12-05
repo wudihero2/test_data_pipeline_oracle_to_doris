@@ -1,0 +1,106 @@
+{% extends "base.html" %}
+{% block title %}{{ t.import_title }}{% endblock %}
+{% block pagebar %}
+<div class="cc-pagebar">
+  <nav aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="/">{{ t.nav_tables }}</a></li><li class="breadcrumb-item active">{{ t.import_title }}</li></ol></nav>
+  <div class="cc-pagebar-actions"><a class="btn btn-outline-secondary btn-sm" href="/">{{ t.back }}</a></div>
+</div>
+{% endblock %}
+{% block content %}
+{% if !errors.is_empty() %}
+<div class="alert alert-danger cc-import-errors">
+  <div class="fw-semibold mb-1">{{ t.import_errors }}</div>
+  <ul class="mb-0">{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul>
+</div>
+{% endif %}
+{% if stale %}<div class="alert alert-warning py-2">{{ t.import_stale }}</div>{% endif %}
+
+{% if preview %}
+<div class="row g-3 mb-3">
+  <div class="col-4"><div class="cc-stat cc-stat-on"><div class="cc-stat-label">{{ t.import_summary_new }}</div><div class="cc-stat-value">{{ n_new }}</div></div></div>
+  <div class="col-4"><div class="cc-stat cc-stat-warn"><div class="cc-stat-label">{{ t.import_summary_update }}</div><div class="cc-stat-value">{{ n_update }}</div></div></div>
+  <div class="col-4"><div class="cc-stat cc-stat-off"><div class="cc-stat-label">{{ t.import_summary_same }}</div><div class="cc-stat-value">{{ same.len() }}</div></div></div>
+</div>
+<div class="cc-panel">
+  {% if changes.is_empty() %}
+  <p class="text-secondary text-center py-4 mb-0">{{ t.import_nothing }}</p>
+  {% else %}
+  <div class="table-responsive">
+  <table class="table cc-table align-middle cc-import-table">
+    <thead><tr><th class="cc-w-idx">#</th><th>{{ t.col_name }}</th><th>{{ t.col_status }}</th><th>{{ t.col_detail }}</th></tr></thead>
+    <tbody>
+    {% for c in changes %}
+      <tr>
+        <td class="cc-time">{{ loop.index }}</td>
+        <td class="cc-name"><span class="cc-tone {% if c.change == "new" %}cc-tone-new{% else %}cc-tone-change{% endif %}">{{ c.label }}</span> {{ c.name }}</td>
+        <td>{% if c.enabled %}<span class="cc-status cc-status-on">{{ t.status_on }}</span>{% else %}<span class="cc-status cc-status-off">{{ t.status_off }}</span>{% endif %}</td>
+        <td>
+          <table class="cc-gitdiff">
+            <tbody>
+            {% for l in c.diff %}{% if l.kind != crate::diff::Kind::Same || c.change == "new" %}
+              <tr class="{{ l.class() }}"><td class="cc-d-sign">{{ l.sign() }}</td><td class="cc-d-text">{{ l.text }}</td></tr>
+            {% endif %}{% endfor %}
+            </tbody>
+          </table>
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% endif %}
+  {% if !same.is_empty() %}
+  <details class="cc-import-same">
+    <summary>{{ t.import_show_same }}（{{ same.len() }}）</summary>
+    <p class="font-monospace mb-0">{% for n in same %}{{ n }}{% if !loop.last %}, {% endif %}{% endfor %}</p>
+  </details>
+  {% endif %}
+  <div class="cc-import-actions">
+    <form method="post" action="/import" class="m-0">
+      <input type="hidden" name="step" value="edit">
+      <textarea name="json" hidden>{{ json }}</textarea>
+      <button class="btn btn-outline-secondary">{{ t.import_back }}</button>
+    </form>
+    {% if !changes.is_empty() %}
+    <form method="post" action="/import" class="m-0" data-confirm="{{ t.import_confirm }}">
+      <input type="hidden" name="step" value="apply">
+      <input type="hidden" name="token" value="{{ token }}">
+      <textarea name="json" hidden>{{ json }}</textarea>
+      <button class="btn btn-primary" id="import-apply">{{ t.import_apply }}</button>
+    </form>
+    {% endif %}
+  </div>
+</div>
+
+{% else %}
+<div class="row g-3">
+  <div class="col-xl-8">
+    <form method="post" action="/import" class="cc-panel">
+      <input type="hidden" name="step" value="preview">
+      <div class="cc-panel-head">{{ t.import_title }}</div>
+      <div class="cc-import-form">
+        <p class="cc-help mb-3">{{ t.import_help }}</p>
+        <div class="mb-3">
+          <label class="form-label" for="json-file">{{ t.import_file }}</label>
+          <input class="form-control" type="file" id="json-file" accept=".json,application/json" data-json-file="json">
+        </div>
+        <div class="mb-3">
+          <label class="form-label" for="json">{{ t.import_paste }}</label>
+          <textarea class="form-control font-monospace cc-import-text" id="json" name="json" rows="16" spellcheck="false" required>{{ json }}</textarea>
+        </div>
+        <div class="d-flex gap-2">
+          <button class="btn btn-primary" id="import-preview">{{ t.import_preview }}</button>
+          <a class="btn btn-outline-secondary" href="/export">{{ t.export_button }}</a>
+        </div>
+      </div>
+    </form>
+  </div>
+  <div class="col-xl-4">
+    <div class="cc-panel">
+      <div class="cc-panel-head">{{ t.import_format }}</div>
+      <pre class="cc-import-example mb-0">{{ example }}</pre>
+    </div>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

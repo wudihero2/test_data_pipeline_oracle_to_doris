@@ -39,7 +39,7 @@ PROPERTIES ("enable_unique_key_merge_on_write" = "true");
 --   ALTER TABLE cdc_meta.audit_log SET ("dynamic_partition.start" = "-36");
 CREATE TABLE IF NOT EXISTS cdc_meta.audit_log (
     event_time  DATETIME(6)   NOT NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT 'UTC, filled by Doris (Doris Loader connects with time_zone +00:00)',
-    action      VARCHAR(32)   NOT NULL COMMENT 'login | login_failed | login_locked | logout | create | update | enable | disable | delete',
+    action      VARCHAR(32)   NOT NULL COMMENT 'login | login_failed | login_locked | logout | create | update | enable | disable | delete | import',
     user_name   VARCHAR(128)  NOT NULL COMMENT 'local user name or SSO subject; for failed sign-ins whatever was typed',
     client_ip   VARCHAR(64)   NOT NULL,
     source      VARCHAR(16)   NOT NULL COMMENT 'local | oidc',

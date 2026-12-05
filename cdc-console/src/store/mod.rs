@@ -114,7 +114,7 @@ pub const AUDIT_SORTS: &[(&str, &str)] =
     &[("time", "event_time"), ("action", "action"), ("user", "user_name"), ("ip", "client_ip"), ("target", "target")];
 
 pub const AUDIT_ACTIONS: &[&str] =
-    &["login", "login_failed", "login_locked", "logout", "create", "update", "enable", "disable", "delete"];
+    &["login", "login_failed", "login_locked", "logout", "create", "update", "enable", "disable", "delete", "import"];
 
 /// YYYY-MM-DD
 pub fn valid_date(s: &str) -> bool {

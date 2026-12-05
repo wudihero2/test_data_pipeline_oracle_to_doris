@@ -7,6 +7,7 @@ mod meta;
 #[cfg(feature = "oracle")]
 mod oracle;
 mod options;
+mod transfer;
 mod web;
 
 use std::io::{BufRead, IsTerminal, Write};

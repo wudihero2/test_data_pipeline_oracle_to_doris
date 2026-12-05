@@ -135,6 +135,40 @@ TSL=$(sql "$(B "SELECT CAST(CONVERT_TZ(max(event_time), '+00:00', 'Asia/Tokyo') 
 ok "page shows chosen zone"        "$(curl -s -b admin1.jar -b 'tz=Asia%2FTokyo' "$U/audit?action=delete" | grep -c "${TSL:0:19}")" "1"
 ok "UTC zone shows stored value"   "$(curl -s -b admin1.jar -b 'tz=UTC' "$U/audit?action=delete" | grep -c "${TSU:0:19}")" "1"
 
+# JSON export / import (rows now: AAA.OFF without UK or days, ERP.ITEMS, HR.EMP with an extra key, ZZZ.ON)
+EXP=$(curl -s -D exp.hdr -b viewer1.jar $U/export)
+ok "export: viewer may download"    "$(grep -ci '^content-disposition: attachment; filename="doris-loader-' exp.hdr)" "1"
+ok "export: every table, format tag" "$(python3 -c 'import json,sys; d=json.load(sys.stdin); print(d["format"], len(d["tables"]))' <<<"$EXP")" "doris-loader/v1 4"
+ok "export: no keys the page does not own" "$(grep -c 'extra\|model' <<<"$EXP")" "0"
+imp() { curl -s -o imp.html -w '%{http_code}' -b "$1.jar" -H "$O" --data-urlencode "step=$2" --data-urlencode "json@$3" ${4:+--data-urlencode "token=$4"} $U/import; }
+printf '%s' "$EXP" > exp.json
+ok "import: viewer refused"         "$(imp viewer1 preview exp.json)"               "403"
+ok "import: viewer has no page"     "$(code -b viewer1.jar $U/import)"              "403"
+ok "import: row without UK reported" "$(imp editor1 preview exp.json)|$(grep -o '第 1 筆（AAA.OFF）' imp.html | wc -l | tr -d ' ')" "400|2"
+# drop AAA.OFF, change ZZZ.ON to 14 days, add NEW.T1; ERP.ITEMS and HR.EMP stay the same
+python3 -c '
+import json,sys
+d=json.load(open("exp.json")); d["tables"]=[t for t in d["tables"] if t["name"]!="AAA.OFF"]
+for t in d["tables"]:
+    if t["name"]=="ZZZ.ON": t["cfg"]["retention_days"]=14
+d["tables"].append({"name":"NEW.T1","enabled":False,"cfg":{"uk_cols":["K1","K2"],"retention_days":90,"ignore_delete":True}})
+json.dump(d,open("imp.json","w"))'
+ok "import: preview"                "$(imp editor1 preview imp.json)|$(grep -o 'cc-stat-value">[0-9]*' imp.html | sed 's/.*>//' | tr '\n' ' ')" "200|1 1 2 "
+ok "import: preview writes nothing" "$(sql "SELECT count(*) FROM sync_table WHERE name='NEW.T1'")" "0"
+TOKEN=$(grep -o 'name="token" value="[0-9a-f]*"' imp.html | sed 's/.*value="//; s/"//')
+ok "import: stale token re-previews" "$(imp editor1 apply imp.json 0000000000000000)|$(grep -c 'alert-warning' imp.html)|$(sql "SELECT count(*) FROM sync_table WHERE name='NEW.T1'")" "200|1|0"
+ok "import: apply"                  "$(curl -s -o /dev/null -w '%{redirect_url}' -b editor1.jar -H "$O" --data-urlencode step=apply --data-urlencode json@imp.json --data-urlencode "token=$TOKEN" $U/import)" "$U/?msg=imported&created=1&updated=1"
+ok "import: new row stored"         "$(jv retention_days NEW.T1)|$(jv uk_cols NEW.T1 | tr -d ' ')|$(jv model NEW.T1)|$(sql "SELECT $EN FROM sync_table WHERE name='NEW.T1'")" '90|["K1","K2"]|unique|0'
+ok "import: changed row stored"     "$(jv retention_days ZZZ.ON)"                   "14"
+ok "import: extra key kept, others untouched" "$(jv extra HR.EMP)|$(sql "SELECT count(*) FROM sync_table WHERE name='AAA.OFF'")" "<script>alert(1)</script>|1"
+ok "import: audit per table + summary" "$(sql "SELECT action FROM audit_log WHERE user_name='editor1' AND (target IN ('NEW.T1','ZZZ.ON') OR action='import') ORDER BY action, target" | tr '\n' ' ')" "create import update "
+ok "import: done message"           "$(curl -s -b editor1.jar "$U/?msg=imported&created=1&updated=1" | grep -c '匯入完成：新增 1 張、修改 1 張')" "1"
+ok "import: same file again = nothing to do" "$(imp editor1 preview imp.json)|$(grep -c 'import-apply' imp.html)" "200|0"
+printf '%s' '{"tables":[{"name":"A.B","enabled":"true","cfg":{"uk_cols":"ID","retention_days":"30","uk_col":1}}]}' > bad.json
+ok "import: wrong types + typo all reported" "$(imp editor1 preview bad.json)|$(grep -o '<li>第 1 筆' imp.html | wc -l | tr -d ' ')" "400|4"
+printf '{"tables": [' > bad.json
+ok "import: broken JSON"            "$(imp editor1 preview bad.json)|$(grep -c '不是合法的 JSON' imp.html)" "400|1"
+
 ok "default language Chinese"      "$(curl -s $U/login | grep -c '系統登入')"            "1"
 ok "Accept-Language en -> English" "$(curl -s -H 'Accept-Language: en-US,en;q=0.9' $U/login | grep -c '<h2>Sign in</h2>')" "1"
 ok "lang switch sets cookie"       "$(curl -s -D - -o /dev/null -H "Referer: $U/account" $U/lang/en | grep -ci '^set-cookie: lang=en')" "1"

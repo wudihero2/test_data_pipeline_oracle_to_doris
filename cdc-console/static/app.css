@@ -96,6 +96,7 @@ body { background: var(--cc-bg); min-height: 100vh; }
 .cc-tone-change { background: #e8eef5; color: var(--cc-navy-2); }
 .cc-tone-danger { background: #fbeaea; color: #a61b1b; }
 .cc-tone-muted { background: #f1f3f5; color: #5f6b7a; }
+.cc-tone-new { background: #e6f4ea; color: #1e6b3a; }
 .cc-diff summary { cursor: pointer; color: var(--cc-navy-2); font-size: .8rem; white-space: nowrap; }
 .cc-d-count-add { color: #1a7f37; font-weight: 600; }
 .cc-d-count-del { color: #cf222e; font-weight: 600; }
@@ -148,6 +149,7 @@ body { background: var(--cc-bg); min-height: 100vh; }
 .cc-stat .cc-stat-value { font-size: 1.5rem; font-weight: 600; line-height: 1.2; font-variant-numeric: tabular-nums; }
 .cc-stat.cc-stat-on { border-top-color: #2e7d4f; }
 .cc-stat.cc-stat-off { border-top-color: #8a96a3; }
+.cc-stat.cc-stat-warn { border-top-color: #b7791f; }
 
 /* data table */
 .cc-table { margin: 0; font-size: .85rem; }
@@ -301,3 +303,13 @@ body { background: var(--cc-bg); min-height: 100vh; }
   .cc-panel-head form { width: 100%; }
   .cc-search { width: auto; flex: 1; }
 }
+
+/* JSON import */
+.cc-import-form { padding: 1rem 1.25rem 1.25rem; }
+.cc-import-text { font-size: .8rem; min-height: 18rem; }
+.cc-import-example { font-size: .76rem; padding: .8rem 1rem; background: #f6f8fa; white-space: pre; overflow-x: auto; }
+.cc-import-errors ul { padding-left: 1.2rem; font-size: .85rem; }
+.cc-import-table .cc-gitdiff { margin-top: 0; }
+.cc-import-same { padding: .6rem 1rem; border-top: 1px solid var(--cc-border); font-size: .85rem; }
+.cc-import-same summary { cursor: pointer; color: var(--cc-muted); }
+.cc-import-actions { display: flex; gap: .5rem; justify-content: flex-end; padding: .8rem 1rem; border-top: 1px solid var(--cc-border); }
