@@ -308,7 +308,6 @@ body { background: var(--cc-bg); min-height: 100vh; }
 .cc-req-decide { padding: 1rem 1.25rem; }
 
 /* single-column pages (edit, import): forms read better narrow */
-.cc-narrow { max-width: 52rem; }
 /* history: restore buttons sit under the diff they belong to */
 /* request page: one line instead of a details card */
 .cc-req-line { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem 1rem; margin-bottom: .75rem; }
@@ -327,3 +326,23 @@ body { background: var(--cc-bg); min-height: 100vh; }
 .cc-tour-text { margin: 0 1.2rem .8rem 0; line-height: 1.55; }
 .cc-tour-foot { display: flex; align-items: center; gap: .5rem; }
 .cc-tour-count { margin-right: auto; color: var(--cc-muted); font-size: .85rem; }
+
+/* our dialogs (static/app.js): sub-pages, confirm questions, Oracle lookup. Never the browser's own. */
+.cc-dialog { border: 0; border-radius: 8px; padding: 0; color: inherit; box-shadow: 0 20px 50px rgba(0,0,0,.3); max-height: calc(100vh - 3rem); }
+.cc-dialog::backdrop { background: rgba(15, 23, 42, .5); }
+.cc-dialog[open] { display: flex; flex-direction: column; }
+.cc-dialog-page { width: min(1100px, calc(100vw - 2rem)); }
+.cc-dialog-md { width: min(800px, calc(100vw - 2rem)); }
+.cc-dialog-confirm { width: min(420px, calc(100vw - 2rem)); }
+.cc-dlg-head { display: flex; align-items: center; gap: .5rem; padding: .7rem 1rem; border-bottom: 1px solid var(--cc-border); background: #fff; flex-wrap: wrap; }
+.cc-dlg-title { font-size: 1rem; font-weight: 600; margin: 0 auto 0 0; }
+.cc-dlg-actions { display: flex; align-items: center; gap: .5rem; }
+.cc-dlg-actions:empty { display: none; }
+.cc-dlg-head .btn-close { font-size: .75rem; margin-left: .25rem; }
+.cc-dlg-body { padding: 1rem; overflow: auto; background: var(--cc-bg); flex: 1; }
+.cc-dlg-body[aria-busy="true"] { opacity: .6; }
+.cc-dialog-md .cc-dlg-body { background: #fff; }
+.cc-confirm-text { padding: 1.4rem 1.4rem .4rem; margin: 0; line-height: 1.6; font-size: .95rem; }
+.cc-confirm-foot { display: flex; justify-content: flex-end; gap: .5rem; padding: 1rem 1.4rem 1.2rem; }
+.cc-dlg-body .cc-narrow { max-width: none; }
+.cc-dlg-title:focus { outline: none; }

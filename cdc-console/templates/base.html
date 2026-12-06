@@ -8,7 +8,8 @@
 <link rel="stylesheet" href="/static/app.css?v={{ crate::web::asset_ver() }}">
 <link rel="icon" href="/static/favicon.svg?v={{ crate::web::asset_ver() }}" type="image/svg+xml">
 </head>
-<body>
+<body data-ok="{{ t.confirm_ok }}" data-cancel="{{ t.cancel }}" data-close="{{ t.close }}" data-back="{{ t.dlg_back }}" data-loading="{{ t.loading }}"
+      data-tour-label="{{ t.tour_button }}" data-tour-prev="{{ t.tour_prev }}" data-tour-next="{{ t.tour_next }}" data-tour-done="{{ t.tour_done }}" data-tour-close="{{ t.tour_close }}">
 {% block body %}
 <header class="cc-header">
   <div class="cc-header-inner d-flex align-items-center">
@@ -25,8 +26,7 @@
     <span class="cc-env ms-3 {% if crate::web::env_is_prod() %}cc-env-prod{% else %}cc-env-other{% endif %}">{{ crate::web::env_label() }}</span>
     {% endif %}
     {% if nav.is_some() %}
-    <button type="button" class="btn btn-sm cc-tour-btn ms-3" data-tour-start hidden
-            data-prev="{{ t.tour_prev }}" data-next="{{ t.tour_next }}" data-done="{{ t.tour_done }}" data-close="{{ t.tour_close }}">
+    <button type="button" class="btn btn-sm cc-tour-btn ms-3" data-tour-start hidden>
       <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="10" cy="10" r="7.5"/><path d="M7.8 7.8a2.3 2.3 0 1 1 3.2 2.1c-.6.3-1 .8-1 1.5v.4"/><circle cx="10" cy="14.3" r=".6" fill="currentColor"/></svg>
       {{ t.tour_button }}</button>
     {% endif %}

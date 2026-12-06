@@ -49,6 +49,8 @@ cargo clippy --features oracle,pg          # must be clean
 # end to end, against a running server on 127.0.0.1:18080 (truncates its sync_table / audit_log)
 bash scripts/e2e.sh                        # Doris backend
 BACKEND=pg bash scripts/e2e.sh             # PostgreSQL backend
+# the page rules in a real browser (playwright-core + Chrome; adds one table UI.T<random>)
+NODE_PATH=<dir with playwright-core>/node_modules node scripts/e2e_ui.js
 ```
 
 PostgreSQL is the main backend from now on, so design new features for PG first. The Doris
@@ -68,6 +70,19 @@ backend runs as a single replica only.
   header's 導覽 button walks through them (`static/app.js`). When you add a button or section,
   add its tour step too.
 - One way to each thing is enough: do not add a second link to a page that a button already opens.
+- A button that does not go to another page of the sidebar opens in a **dialog** over the current
+  page (edit, new, change history, import, a change request's review / view): mark the link
+  `data-modal`. POST forms on sidebar pages carry `data-modal` too, so their result (the change
+  request) shows in a dialog. Inside the dialog, forms and `data-modal` links stay in it, with a
+  ← 返回 button; closing it after a change reloads the page underneath.
+- Never the browser's own popups (`confirm()`, `alert()`, `prompt()`): questions use our dialog,
+  `data-confirm="..."` on a form or `data-confirm-click="..."` on a button (`data-danger` makes
+  the OK button red). Any other popup is a `<dialog class="cc-dialog">` too.
+
+These rules are tests, so every front-end change is checked automatically:
+`tests/ui_rules.rs` (part of `cargo test`) reads the templates and `static/app.js`, and
+`scripts/e2e_ui.js` clicks through the pages in Chrome. When the user names something else they
+dislike on the pages, add it to the rules above and a check to `tests/ui_rules.rs`.
 
 Docs for users (README, page texts) are written in Traditional Chinese, with English page texts in
 `src/i18n.rs`.

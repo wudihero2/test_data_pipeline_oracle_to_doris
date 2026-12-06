@@ -10,8 +10,8 @@
     {% if filtered %}{% call tbl::chips(heads, t, clear_all) %}{% endif %}
     <span class="me-auto"></span>
     <a class="btn btn-outline-secondary btn-sm text-nowrap" href="/export" data-tour="2" data-tour-text="{{ t.tour_list_export }}">{{ t.export_button }}</a>
-    {% if can_edit %}<a class="btn btn-outline-secondary btn-sm text-nowrap" href="/import" data-tour="3" data-tour-text="{{ t.tour_list_import }}">{{ t.import_button }}</a>
-    <a class="btn btn-primary btn-sm text-nowrap" href="/new" data-tour="4" data-tour-text="{{ t.tour_list_new }}">{{ t.new_button }}</a>{% endif %}
+    {% if can_edit %}<a class="btn btn-outline-secondary btn-sm text-nowrap" href="/import" data-modal data-tour="3" data-tour-text="{{ t.tour_list_import }}">{{ t.import_button }}</a>
+    <a class="btn btn-primary btn-sm text-nowrap" href="/new" data-modal data-tour="4" data-tour-text="{{ t.tour_list_new }}">{{ t.new_button }}</a>{% endif %}
   </div>
   <div class="table-responsive">
   <table class="table cc-table align-middle">
@@ -29,15 +29,15 @@
         {% for c in r.opts %}{% if c.is_bool %}<td class="text-center">{% if c.on %}<span class="cc-yes-pill">{{ c.text }}</span>{% else %}<span class="cc-no-text">{{ c.text }}</span>{% endif %}</td>{% else %}<td class="cc-opt-text">{{ c.text }}</td>{% endif %}{% endfor %}
         <td class="cc-time cc-updated">{{ r.updated_at }}</td>
         <td class="text-end text-nowrap" data-tour="5" data-tour-text="{{ t.tour_list_row }}">
-          <a class="btn btn-sm btn-outline-primary" href="/table?name={{ r.name|urlencode }}">{% if can_edit %}{{ t.edit }}{% else %}{{ t.view }}{% endif %}</a>
+          <a class="btn btn-sm btn-outline-primary" href="/table?name={{ r.name|urlencode }}" data-modal>{% if can_edit %}{{ t.edit }}{% else %}{{ t.view }}{% endif %}</a>
           {% if can_edit %}
-          <form method="post" action="/toggle" class="d-inline" data-confirm="{{ t.confirm_toggle(!r.enabled, r.name) }}">
+          <form method="post" action="/toggle" class="d-inline" data-modal data-confirm="{{ t.confirm_toggle(!r.enabled, r.name) }}">
             <input type="hidden" name="name" value="{{ r.name }}">
             <input type="hidden" name="enabled" value="{% if r.enabled %}0{% else %}1{% endif %}">
             <button class="btn btn-sm {% if r.enabled %}btn-outline-secondary{% else %}btn-outline-success{% endif %}">{% if r.enabled %}{{ t.disable }}{% else %}{{ t.enable }}{% endif %}</button>
           </form>
           {% endif %}
-          <a class="btn btn-sm btn-outline-secondary" href="/table/history?name={{ r.name|urlencode }}">{{ t.history }}</a>
+          <a class="btn btn-sm btn-outline-secondary" href="/table/history?name={{ r.name|urlencode }}" data-modal>{{ t.history }}</a>
         </td>
       </tr>
     {% else %}

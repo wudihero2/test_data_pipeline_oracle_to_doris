@@ -3,7 +3,7 @@
 {% block pagebar %}{% if !is_new %}
 <div class="cc-pagebar">
   <nav aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="/">{{ t.nav_tables }}</a></li><li class="breadcrumb-item active font-monospace">{{ name }}</li></ol></nav>
-  <div class="cc-pagebar-actions"><span class="cc-help me-2" title="{{ t.col_updated }}">{{ t.col_updated }} {{ updated_at_shown }}</span><a class="btn btn-outline-secondary btn-sm" href="/table/history?name={{ name|urlencode }}" data-tour="6" data-tour-text="{{ t.tour_edit_history }}">{{ t.history }}</a></div>
+  <div class="cc-pagebar-actions"><span class="cc-help me-2" title="{{ t.col_updated }}">{{ t.col_updated }} {{ updated_at_shown }}</span><a class="btn btn-outline-secondary btn-sm" href="/table/history?name={{ name|urlencode }}" data-modal data-tour="6" data-tour-text="{{ t.tour_edit_history }}">{{ t.history }}</a></div>
 </div>
 {% endif %}{% endblock %}
 {% block content %}
@@ -99,22 +99,18 @@
       {% endif %}
     </form>
     {% if can_delete %}
-    <form method="post" action="/delete" id="delete-form" data-confirm="{{ t.confirm_delete(name) }}">
+    <form method="post" action="/delete" id="delete-form" data-danger data-confirm="{{ t.confirm_delete(name) }}">
       <input type="hidden" name="name" value="{{ name }}">
     </form>
     {% endif %}
 </div>
 {% if oracle_enabled %}
-<div class="modal fade" id="oracle-modal" tabindex="-1" aria-labelledby="oracle-modal-title" aria-hidden="true">
-  <div class="modal-dialog modal-lg modal-dialog-scrollable">
-    <div class="modal-content">
-      <div class="modal-header py-2">
-        <h2 class="modal-title fs-6 fw-semibold" id="oracle-modal-title">{{ t.oracle_title }}</h2>
-        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{ t.close }}"></button>
-      </div>
-      <div class="modal-body" id="oracle-modal-body" data-loading="{{ t.oracle_loading }}"></div>
-    </div>
+<dialog class="cc-dialog cc-dialog-md" id="oracle-modal" aria-labelledby="oracle-modal-title">
+  <div class="cc-dlg-head">
+    <h2 class="cc-dlg-title" id="oracle-modal-title">{{ t.oracle_title }}</h2>
+    <form method="dialog" class="m-0"><button class="btn-close" aria-label="{{ t.close }}" title="{{ t.close }}"></button></form>
   </div>
-</div>
+  <div class="cc-dlg-body" id="oracle-modal-body" data-loading="{{ t.oracle_loading }}"></div>
+</dialog>
 {% endif %}
 {% endblock %}

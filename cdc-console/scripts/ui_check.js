@@ -32,7 +32,10 @@ const U = 'http://127.0.0.1:18080';
     report(ms < 1000, `${user}: sign-in + first page ${ms} ms`);
     report((await page.textContent('.cc-nav-link.active')).trim() === 'Sync tables', `${user}: list in English after sign-in`);
     // switch language on each page and check we stay on it
-    const pages = ['/', '/table?name=ERP.ORDERS', '/account'].concat(role === 'viewer' ? [] : ['/new']);
+    // a table that exists (any: the first in the list)
+    const first = await page.$eval('a[href^="/table?name="]', a => a.getAttribute('href')).catch(() => null);
+    const existing = first ? decodeURIComponent(first.split('name=')[1]) : null;
+    const pages = ['/', '/account'].concat(first ? [first] : [], role === 'viewer' ? [] : ['/new']);
     for (const path of pages) {
       for (const [label, lang] of [['中文', 'zh-Hant'], ['English', 'en']]) {
         await page.goto(U + path);
@@ -47,10 +50,10 @@ const U = 'http://127.0.0.1:18080';
     if (role !== 'viewer') {
       await page.goto(U + '/new');
       // an existing name: the server refuses it and shows the form again at /save
-      await page.fill('#name', 'ERP.ORDERS');
+      await page.fill('#name', existing || 'ERP.ORDERS');
       await page.fill('#opt-uk_cols', 'ORDER_ID');
       await page.fill('#opt-retention_days', '30');
-      await page.click('button:has-text("Save")');
+      await page.click('button:has-text("Send request")');
       await page.waitForLoadState();
       report(page.url() === U + '/save', `${user}: failed save shows the form at /save`);
       await page.click('.cc-lang-links >> text=中文');

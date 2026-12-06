@@ -35,7 +35,7 @@ ok "viewer: no requests page"       "$(code -b viewer1.jar $U/requests)" "403"
 R1=$(save editor1 1 ERP.A 30 "" | rid)
 ok "create becomes a request"       "$([ -n "$R1" ] && echo y)|$(rows ERP.A)|$(status $R1)" "y|0|pending"
 ok "requests list shows it"         "$(curl -s -b approver1.jar $U/requests | grep -c "href=\"/requests/$R1\"")" "1"
-ok "approver gets a review button"   "$(curl -s -b approver1.jar $U/requests | grep -c "btn-primary\" href=\"/requests/$R1\">審核")|$(curl -s -b editor1.jar $U/requests | grep -c "btn-outline-primary\" href=\"/requests/$R1\">檢視")" "1|1"
+ok "approver gets a review button"   "$(curl -s -b approver1.jar $U/requests | grep -c "btn-primary\" href=\"/requests/$R1\" data-modal>審核")|$(curl -s -b editor1.jar $U/requests | grep -c "btn-outline-primary\" href=\"/requests/$R1\" data-modal>檢視")" "1|1"
 ok "request page shows the diff"    "$(curl -s -b approver1.jar $U/requests/$R1 | grep -c 'class="cc-d-add"')" "11"
 ok "editor cannot approve"          "$(decide editor1 $R1 approve | cut -c1-3)" "403"
 ok "viewer cannot approve"          "$(decide viewer1 $R1 approve | cut -c1-3)" "403"

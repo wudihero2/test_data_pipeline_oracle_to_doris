@@ -35,7 +35,7 @@
           </details>
           {% endif %}
         </td>
-        <td class="text-end">{% if !r.target.is_empty() %}<a data-tour="3" data-tour-text="{{ t.tour_audit_history }}" class="btn btn-sm btn-outline-secondary text-nowrap" href="/table/history?name={{ r.target|urlencode }}">{{ t.history }}</a>{% endif %}</td>
+        <td class="text-end">{% if !r.target.is_empty() %}<a data-tour="3" data-tour-text="{{ t.tour_audit_history }}" class="btn btn-sm btn-outline-secondary text-nowrap" href="/table/history?name={{ r.target|urlencode }}" data-modal>{{ t.history }}</a>{% endif %}</td>
       </tr>
     {% else %}
       <tr><td colspan="7" class="text-center text-secondary py-5">{{ t.audit_empty }}</td></tr>

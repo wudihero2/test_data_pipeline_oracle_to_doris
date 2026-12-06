@@ -18,7 +18,7 @@
         <td>{{ r.kind_label }}</td>
         <td class="cc-name">{{ r.summary }}</td>
         <td><span class="cc-req-status cc-req-{{ r.status }}">{{ r.status_label }}</span></td>
-        <td class="text-end" data-tour="2" data-tour-text="{{ t.tour_req_action }}">{% if r.can_decide %}<a class="btn btn-sm btn-primary" href="/requests/{{ r.id }}">{{ t.review }}</a>{% else %}<a class="btn btn-sm btn-outline-primary" href="/requests/{{ r.id }}">{{ t.view }}</a>{% endif %}</td>
+        <td class="text-end" data-tour="2" data-tour-text="{{ t.tour_req_action }}">{% if r.can_decide %}<a class="btn btn-sm btn-primary" href="/requests/{{ r.id }}" data-modal>{{ t.review }}</a>{% else %}<a class="btn btn-sm btn-outline-primary" href="/requests/{{ r.id }}" data-modal>{{ t.view }}</a>{% endif %}</td>
       </tr>
     {% else %}
       <tr><td colspan="7" class="text-center text-secondary py-5">{{ t.requests_empty }}</td></tr>
