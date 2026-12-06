@@ -9,26 +9,28 @@ Instructions for coding agents (Claude Code, Codex, etc.) working in this repo.
 | `ora2doris/` | Rust: Oracle → Doris loader (OCI, Instant Client loaded at run time) |
 | `oradq/` | Rust: data-quality checks between Oracle and Doris |
 | `cdc-console/` | Rust (axum + askama): "Doris Loader" web console for the CDC runner's table list, stored in Doris or PostgreSQL 18 |
-| `tools/paste_bundle.py` | packs the sources into one copy-pasteable script, `dist/paste-bundle.sh` |
+| `tools/paste_bundle.py` | packs each project into a copy-pasteable script: `dist/ora2doris.sh`, `dist/oradq.sh`, `dist/cdc-console.sh` |
 | `bench/`, `results/`, `run_bench.sh` | benchmarks and their output |
 
-## Before every push: regenerate `dist/paste-bundle.sh`
+## Before every push: regenerate the bundles in `dist/`
 
-`dist/paste-bundle.sh` must always match the code on `main`: it is how the code reaches machines
-that cannot `git clone`. Never push code changes without the regenerated bundle.
+`dist/ora2doris.sh`, `dist/oradq.sh` and `dist/cdc-console.sh` must always match the code on
+`main`: they are how the code reaches machines that cannot `git clone`. Never push code changes
+without regenerating them. oradq and cdc-console build against `../ora2doris`, so people extract
+`ora2doris.sh` next to them.
 
 1. Commit the code changes (new files must be committed, or at least `git add`ed: the bundle only
    packs files git tracks).
-2. Regenerate the bundle on the clean tree. Its header records the commit, and says
+2. Regenerate all three bundles on the clean tree. Each header records the commit, and says
    "+ uncommitted changes" if the tree is dirty:
    ```sh
    python3 tools/paste_bundle.py
    ```
-3. Commit it separately: `git add dist/paste-bundle.sh && git commit -m "dist: regenerate paste-bundle.sh"`.
+3. Commit them separately: `git add dist && git commit -m "dist: regenerate bundles"`.
 4. Then push: `git push origin main`.
 
-When you add a new project directory, add it to `DEFAULT_PATHS` in `tools/paste_bundle.py`, and
-add its test-only paths to `TEST_PREFIXES`.
+When you add a new project directory, add it to `BUNDLES` in `tools/paste_bundle.py` (with the
+projects it needs next to it), and add its test-only paths to `TEST_PREFIXES`.
 
 ## Git
 

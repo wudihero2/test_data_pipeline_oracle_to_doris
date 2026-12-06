@@ -478,23 +478,34 @@ EOF
 - **還沒有連過真正的舊版資料庫：** 本機 Mac 上，Oracle 11g XE 在 x86 模擬下無法啟動（`ORA-00443: PMON did not start`）。
 - 推到 S3、再同步到 pod 的注意事項請看 `../docs/BUILD_AND_DEPLOY.md`。
 
-### 不能 git clone 時：整包貼一次就好
+### 不能 git clone 時：每個專案貼一個檔案
 
-公司環境不能 clone GitHub 的話，不用一個檔案一個檔案複製。`../tools/paste_bundle.py` 會把 ora2doris 和 oradq 的原始碼打包成**一個純文字的 shell script**（`../dist/paste-bundle.sh`）。每個檔案都是一段可以直接閱讀的 heredoc，最後會用 SHA-256 檢查每個檔案；只要貼的過程漏掉或改到任何一個字元，就會失敗並告訴你是哪個檔案。
+公司環境不能 clone GitHub 的話，不用一個檔案一個檔案複製。`../tools/paste_bundle.py` 會把每個專案的原始碼各打包成**一個純文字的 shell script**，放在 `../dist/`：
+
+| 檔案 | 內容 | 大約大小 |
+|---|---|---|
+| `dist/ora2doris.sh` | ora2doris（含 `tools/paste_bundle.py`） | 450 KB |
+| `dist/oradq.sh` | oradq | 240 KB |
+| `dist/cdc-console.sh` | cdc-console（Doris Loader） | 810 KB |
+
+oradq 和 cdc-console 編譯時要用到旁邊的 `ora2doris` 目錄（Cargo 的 path 相依，cdc-console 不開 oracle 功能也一樣），所以要用它們的話，**同一個目錄也要解 `ora2doris.sh`**；沒解的話，解完會印出提醒。
+
+每個檔案都是一段可以直接閱讀的 heredoc，最後會用 SHA-256 檢查每個檔案；只要貼的過程漏掉或改到任何一個字元，就會失敗並告訴你是哪個檔案。
 
 ```bash
 # 在這邊產生（commit 後 push，就能在 GitHub 網頁上打開）
-python3 tools/paste_bundle.py                    # 全部，約 660 KB
-python3 tools/paste_bundle.py --no-tests         # 不含測試資料和測試腳本，約 440 KB
-python3 tools/paste_bundle.py --max-kb 200       # 太大貼不進去時，切成好幾份
+python3 tools/paste_bundle.py                    # 三個專案各一個檔
+python3 tools/paste_bundle.py cdc-console        # 只產生某一個
+python3 tools/paste_bundle.py --no-tests         # 不含測試資料和測試腳本
+python3 tools/paste_bundle.py --max-kb 200       # 太大貼不進去時，每個再切成好幾份
 python3 tools/paste_bundle.py --since <commit>   # 只打包某個 commit 之後改過的檔案（刪掉的檔案也會刪）
 ```
 
 在公司那邊：
 
-1. 在 GitHub 網頁上打開 `dist/paste-bundle.sh`，按 **Raw**，全選、複製。
-2. 貼到編輯器，存成 `paste-bundle.sh`。
-3. 執行 `bash paste-bundle.sh 目標目錄`，看到 `OK: N file(s) written and verified` 就完成了。
+1. 在 GitHub 網頁上打開 `dist/ora2doris.sh`，按 **Raw**，全選、複製。
+2. 貼到編輯器，存成 `ora2doris.sh`。需要 oradq 或 cdc-console 的話，對 `dist/oradq.sh`、`dist/cdc-console.sh` 做一樣的事。
+3. 在同一個目錄執行 `bash ora2doris.sh 目標目錄`（再 `bash cdc-console.sh 目標目錄`），每個都看到 `OK: N file(s) written and verified` 就完成了。
 
 - 解開時會覆蓋同路徑的檔案。如果公司那份有自己改過，先解到新的目錄，再用 `diff -r` 比對。
 - 編譯還需要從 crates.io 下載相依套件（`Cargo.lock` 已經鎖定版本）。如果公司連不到 crates.io，要用公司內部的鏡像（Artifactory、Nexus 等），或直接帶編譯好的 binary 過去。

@@ -1,24 +1,33 @@
 #!/usr/bin/env python3
-"""Pack the source tree into ONE plain-text shell script you can copy-paste into a machine
-that cannot `git clone` (e.g. open the bundle on github.com -> Raw -> select all -> paste
-into an editor -> save as bundle.sh -> `bash bundle.sh`).
+"""Pack each project into a plain-text shell script you can copy-paste into a machine that
+cannot `git clone` (e.g. open dist/<project>.sh on github.com -> Raw -> select all -> paste
+into an editor -> save it -> `bash <project>.sh`).
 
 The bundle is readable text (every file is a quoted heredoc), recreates the directories,
 and checks every file's SHA-256 afterwards, so a truncated or mangled paste is caught.
 
-  tools/paste_bundle.py                         # ora2doris + oradq + cdc-console -> dist/paste-bundle.sh
+  tools/paste_bundle.py                         # dist/ora2doris.sh, dist/oradq.sh, dist/cdc-console.sh
+  tools/paste_bundle.py cdc-console             # only that project's bundle
   tools/paste_bundle.py --since 44649a9         # only files changed since that commit
-  tools/paste_bundle.py --max-kb 200            # split into parts of ~200 KB each
+  tools/paste_bundle.py --max-kb 200            # split each bundle into parts of ~200 KB
   tools/paste_bundle.py --no-tests              # leave out test data and benchmark scripts
 
-Extract on the target:  bash paste-bundle.sh [target-dir]   (default: current directory)
+oradq and cdc-console build against ../ora2doris (a Cargo path dependency), so extract
+ora2doris.sh into the same directory as well.
+
+Extract on the target:  bash <project>.sh [target-dir]   (default: current directory)
 Needs bash and sha256sum (or shasum). Existing files with the same path are overwritten,
 so extract into a fresh directory and diff it against your copy if yours has local changes.
 """
 import argparse, hashlib, os, subprocess, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-DEFAULT_PATHS = ["ora2doris", "oradq", "cdc-console", "tools/paste_bundle.py"]
+# one bundle per project: name -> (paths, projects it needs next to it)
+BUNDLES = {
+    "ora2doris": (["ora2doris", "tools/paste_bundle.py"], []),
+    "oradq": (["oradq"], ["ora2doris"]),
+    "cdc-console": (["cdc-console"], ["ora2doris"]),
+}
 # generated output, benchmark logs and HTML reports are not needed to build or run
 EXCLUDE_PREFIXES = ("ora2doris/results/", "ora2doris/report")
 TEST_PREFIXES = ("ora2doris/test_case.json", "ora2doris/scripts/", "ora2doris/sql/",
@@ -84,23 +93,16 @@ __ORA2DORIS_SUMS__
   exit 1
 fi
 echo "OK: {nfiles} file(s) written and verified in $(pwd){part}"
-"""
+{needs}"""
 
 
-def main():
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("paths", nargs="*", default=DEFAULT_PATHS)
-    ap.add_argument("--since", help="only files changed since this git commit (deleted files are removed)")
-    ap.add_argument("--max-kb", type=int, default=0, help="split into parts of about this size")
-    ap.add_argument("--no-tests", action="store_true", help="leave out test data and benchmark scripts")
-    ap.add_argument("-o", "--out", default=os.path.join(ROOT, "dist", "paste-bundle.sh"))
-    a = ap.parse_args()
-
-    files, deleted = file_list(a.paths, a.since, a.no_tests)
+def build(name, paths, needs, a):
+    """Write one project's bundle (or its parts); returns [(file, bytes, files)], [] if empty."""
+    files, deleted = file_list(paths, a.since, a.no_tests)
     if not files and not deleted:
-        sys.exit("nothing to bundle")
+        return [], 0
     rev = git("rev-parse", "--short", "HEAD").strip()
-    dirty = " + uncommitted changes" if git("status", "--porcelain", "--", *a.paths).strip() else ""
+    dirty = " + uncommitted changes" if git("status", "--porcelain", "--", *paths).strip() else ""
     entries = [entry(f) for f in files]
 
     parts, cur, size = [], [], 0
@@ -110,29 +112,62 @@ def main():
         cur.append(e); size += e[2]
     parts.append(cur)
 
-    os.makedirs(os.path.dirname(a.out), exist_ok=True)
-    base, ext = os.path.splitext(a.out)
+    out_base = os.path.join(a.out_dir, name + ".sh")
+    os.makedirs(a.out_dir, exist_ok=True)
+    base, ext = os.path.splitext(out_base)
+    need_note = "".join(
+        f'[ -d {sh_quote(n)} ] || echo "note: {name} builds against ./{n}: extract {n}.sh into $(pwd) too"\n'
+        for n in needs)
     outs = []
     for i, part in enumerate(parts):
-        out = a.out if len(parts) == 1 else f"{base}.part{i + 1}of{len(parts)}{ext}"
-        name = os.path.basename(out)
+        out = out_base if len(parts) == 1 else f"{base}.part{i + 1}of{len(parts)}{ext}"
+        fname = os.path.basename(out)
         rm = deleted if i == 0 else []
-        title = "ora2doris / oradq / cdc-console source bundle" + (f", only changes since {a.since}" if a.since else "") + \
+        title = f"{name} source bundle" + (f", only changes since {a.since}" if a.since else "") + \
             (f", part {i + 1} of {len(parts)} (extract every part into the same directory)" if len(parts) > 1 else "")
-        s = HEADER.format(title=title, rev=rev, dirty=dirty, nfiles=len(part), name=name,
+        if needs:
+            title += "\n# Needs " + ", ".join(f"{n} ({n}.sh)" for n in needs) + " extracted into the same directory."
+        s = HEADER.format(title=title, rev=rev, dirty=dirty, nfiles=len(part), name=fname,
                           deleted=f", {len(rm)} deleted" if rm else "")
         for f in rm:
             s += f"rm -f {sh_quote(f)}\n"
         s += "".join(e[0] for e in part)
         s += FOOTER.format(sums="\n".join(e[1] for e in part), nfiles=len(part),
-                           part=f" (part {i + 1} of {len(parts)})" if len(parts) > 1 else "")
+                           part=f" (part {i + 1} of {len(parts)})" if len(parts) > 1 else "",
+                           needs=need_note if i == len(parts) - 1 else "")
         with open(out, "w", newline="\n") as fh:
             fh.write(s)
         outs.append((out, len(s.encode()), len(part)))
-    for out, n, k in outs:
-        print(f"{os.path.relpath(out, ROOT)}: {k} files, {n / 1024:.0f} KB")
-    if deleted:
-        print(f"removes {len(deleted)} deleted file(s)")
+    return outs, len(deleted)
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("projects", nargs="*", metavar="project",
+                    help="which bundles to write: " + ", ".join(BUNDLES) + " (default: all)")
+    ap.add_argument("--since", help="only files changed since this git commit (deleted files are removed)")
+    ap.add_argument("--max-kb", type=int, default=0, help="split each bundle into parts of about this size")
+    ap.add_argument("--no-tests", action="store_true", help="leave out test data and benchmark scripts")
+    ap.add_argument("-o", "--out-dir", default=os.path.join(ROOT, "dist"))
+    a = ap.parse_args()
+    for name in a.projects:
+        if name not in BUNDLES:
+            ap.error(f"unknown project {name!r}; choose from {', '.join(BUNDLES)}")
+
+    wrote = False
+    for name in a.projects or list(BUNDLES):
+        paths, needs = BUNDLES[name]
+        outs, ndel = build(name, paths, needs, a)
+        if not outs:
+            print(f"{name}: nothing to bundle")
+            continue
+        wrote = True
+        for out, n, k in outs:
+            print(f"{os.path.relpath(out, ROOT)}: {k} files, {n / 1024:.0f} KB")
+        if ndel:
+            print(f"  removes {ndel} deleted file(s)")
+    if not wrote:
+        sys.exit("nothing to bundle")
 
 
 if __name__ == "__main__":
