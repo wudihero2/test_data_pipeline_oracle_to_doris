@@ -111,8 +111,6 @@ pub fn router(app: Arc<App>) -> Router {
         .with_state(app)
 }
 
-pub const VERSION: &str = env!("CARGO_PKG_VERSION");
-
 /// set at start-up when an Oracle connection for the metadata lookup is configured
 pub static ORACLE_ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
 

@@ -271,7 +271,6 @@ body { background: var(--cc-bg); min-height: 100vh; }
 .alert { border-radius: 3px; font-size: .85rem; border-left-width: 4px; }
 
 /* footer */
-.cc-footer { color: #7b8794; font-size: .75rem; border-top: 1px solid var(--cc-border); background: #fff; padding: .7rem 1.75rem; margin-top: 2rem; display: flex; flex-wrap: wrap; gap: .5rem; }
 
 /* login */
 .cc-login { min-height: 100vh; display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 4fr); }
@@ -279,7 +278,6 @@ body { background: var(--cc-bg); min-height: 100vh; }
 .cc-login-side h1 { font-size: 1.9rem; font-weight: 600; letter-spacing: .08em; margin: auto 0 .6rem; }
 .cc-login-side .cc-lead { opacity: .8; max-width: 30rem; line-height: 1.8; }
 .cc-login-side .cc-rule { width: 56px; height: 3px; background: var(--cc-gold); margin: 1.2rem 0; }
-.cc-login-side small { margin-top: auto; opacity: .55; font-size: .75rem; }
 .cc-login-main { background: #fff; display: flex; align-items: center; justify-content: center; padding: 2rem; position: relative; }
 .cc-login-lang { position: absolute; top: 1.25rem; right: 1.5rem; }
 .cc-login-form { width: 100%; max-width: 340px; }
