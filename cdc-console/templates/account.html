@@ -16,7 +16,7 @@
     </div>
   </div>
   <div class="col-xl-7">
-    <div class="cc-panel">
+    <div class="cc-panel" data-tour="1" data-tour-text="{{ t.tour_acct_perm }}">
       {% if all_roles %}
       <div class="cc-panel-head">{{ t.sec_perms }}</div>
       <table class="table cc-table cc-perm align-middle">
@@ -31,7 +31,6 @@
         {% endfor %}
         </tbody>
       </table>
-      <div class="cc-panel-body py-2 border-top cc-help"><span class="cc-mine-key"></span>{{ t.your_role }}：{{ role_label }}</div>
       {% else %}
       <div class="cc-panel-head">{{ t.sec_my_perms }}（{{ role_label }}）</div>
       <table class="table cc-table cc-perm align-middle mb-0">

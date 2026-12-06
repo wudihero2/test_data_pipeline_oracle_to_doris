@@ -220,7 +220,7 @@ impl Me {
     }
     fn nav(&self) -> Nav {
         let initial = self.id.user.chars().next().map(|c| c.to_uppercase().collect()).unwrap_or_default();
-        Nav { tz: i18n::tz(), user: self.id.user.clone(), initial, role_label: t().role(self.id.role), sso: matches!(self.id.source, AuthSource::Oidc), can_edit: self.can(Role::Editor), is_admin: self.can(Role::Admin), approvals: self.can(Role::Editor) }
+        Nav { tz: i18n::tz(), user: self.id.user.clone(), initial, role_label: t().role(self.id.role), sso: matches!(self.id.source, AuthSource::Oidc), is_admin: self.can(Role::Admin), approvals: self.can(Role::Editor) }
     }
     fn source(&self) -> &'static str {
         match self.id.source {
@@ -375,7 +375,6 @@ pub struct Nav {
     initial: String,
     role_label: &'static str,
     sso: bool,
-    can_edit: bool,
     is_admin: bool,
     /// show "Change requests" (approval on and editor or above)
     approvals: bool,
@@ -541,7 +540,6 @@ struct ListPage {
     clear_all: String,
     filtered: bool,
     total: usize,
-    enabled_count: usize,
     can_edit: bool,
 }
 
@@ -844,7 +842,6 @@ async fn list(State(app): St, me: Me, Query(q): Query<std::collections::HashMap<
         blocking(move || app.store.list(tz)).await?
     };
     let total = rows.len();
-    let enabled_count = rows.iter().filter(|r| r.enabled).count();
 
     let f_name: String = get("name").chars().take(256).collect();
     let f_status = match get("status").as_str() { "on" => "on", "off" => "off", _ => "" }.to_string();
@@ -922,7 +919,6 @@ async fn list(State(app): St, me: Me, Query(q): Query<std::collections::HashMap<
         rows,
         filtered,
         total,
-        enabled_count,
         can_edit: me.can(Role::Editor),
     }))
 }
@@ -1493,6 +1489,8 @@ struct RequestRow {
     kind_label: &'static str,
     summary: String,
     decided_by: String,
+    /// the person looking may approve or reject it (list page button)
+    can_decide: bool,
 }
 
 fn request_row(t: &Texts, r: &crate::store::Request) -> RequestRow {
@@ -1505,6 +1503,7 @@ fn request_row(t: &Texts, r: &crate::store::Request) -> RequestRow {
         kind_label: t.request_kind(&r.kind),
         summary: r.summary.clone(),
         decided_by: r.decided_by.clone(),
+        can_decide: false,
     }
 }
 
@@ -1533,7 +1532,10 @@ async fn requests_page(State(app): St, me: Me, Query(q): Query<RequestsQuery>) -
         let tz = i18n::tz();
         blocking(move || a.store.list_requests(if tab == "all" { None } else { Some("pending") }, tz, 500)).await?
     };
-    Ok(page(RequestsPage { t, nav: Some(me.nav()), active: "requests", tab, rows: rows.iter().map(|r| request_row(t, r)).collect() }))
+    Ok(page(RequestsPage { t, nav: Some(me.nav()), active: "requests", tab, rows: rows
+            .iter()
+            .map(|r| RequestRow { can_decide: r.status == "pending" && me.can(Role::Approver) && r.requester != me.id.user, ..request_row(t, r) })
+            .collect() }))
 }
 
 struct OpView {

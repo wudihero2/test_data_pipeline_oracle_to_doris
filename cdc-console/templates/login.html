@@ -3,14 +3,13 @@
 {% block body %}
 <div class="cc-login">
   <section class="cc-login-side">
-    <div class="cc-brand"><span class="cc-mark">DL</span><span class="cc-brand-sub">{{ t.app_sub }}</span>
+    <div class="cc-brand"><span class="cc-mark">DL</span>
       {% if !crate::web::env_label().is_empty() %}
       <span class="cc-env ms-2 {% if crate::web::env_is_prod() %}cc-env-prod{% else %}cc-env-other{% endif %}">{{ crate::web::env_label() }}</span>
       {% endif %}
     </div>
     <h1>{{ t.app_name }}</h1>
     <div class="cc-rule"></div>
-    <p class="cc-lead">{{ t.login_lead }}</p>
   </section>
   <section class="cc-login-main">
     <div class="cc-lang cc-login-lang">
@@ -18,8 +17,7 @@
       <a href="/lang/en"{% if t.html_lang == "en" %} class="active" aria-current="true"{% endif %}>English</a>
     </div>
     <div class="cc-login-form">
-      <h2>{{ t.login_title }}</h2>
-      <p class="cc-help mb-4">{{ t.login_hint }}</p>
+      <h2 class="mb-4">{{ t.login_title }}</h2>
       {% if let Some(e) = error %}<div class="alert alert-danger py-2">{{ e }}</div>{% endif %}
       <form method="post" action="/login">
         <div class="mb-3">

@@ -3,7 +3,6 @@
 {% block pagebar %}
 <div class="cc-pagebar">
   <nav aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="/">{{ t.nav_tables }}</a></li><li class="breadcrumb-item active">{{ t.import_title }}</li></ol></nav>
-  <div class="cc-pagebar-actions"><a class="btn btn-outline-secondary btn-sm" href="/">{{ t.back }}</a></div>
 </div>
 {% endblock %}
 {% block content %}
@@ -16,11 +15,7 @@
 {% if stale %}<div class="alert alert-warning py-2">{{ t.import_stale }}</div>{% endif %}
 
 {% if preview %}
-<div class="row g-3 mb-3">
-  <div class="col-4"><div class="cc-stat cc-stat-on"><div class="cc-stat-label">{{ t.import_summary_new }}</div><div class="cc-stat-value">{{ n_new }}</div></div></div>
-  <div class="col-4"><div class="cc-stat cc-stat-warn"><div class="cc-stat-label">{{ t.import_summary_update }}</div><div class="cc-stat-value">{{ n_update }}</div></div></div>
-  <div class="col-4"><div class="cc-stat cc-stat-off"><div class="cc-stat-label">{{ t.import_summary_same }}</div><div class="cc-stat-value">{{ same.len() }}</div></div></div>
-</div>
+<p class="cc-import-counts" data-tour="1" data-tour-text="{{ t.tour_imp_counts }}">{{ t.import_summary_new }} <span class="cc-stat-value">{{ n_new }}</span> · {{ t.import_summary_update }} <span class="cc-stat-value">{{ n_update }}</span> · {{ t.import_summary_same }} <span class="cc-stat-value">{{ same.len() }}</span></p>
 <div class="cc-panel">
   {% if changes.is_empty() %}
   <p class="text-secondary text-center py-4 mb-0">{{ t.import_nothing }}</p>
@@ -66,41 +61,34 @@
       <input type="hidden" name="step" value="apply">
       <input type="hidden" name="token" value="{{ token }}">
       <textarea name="json" hidden>{{ json }}</textarea>
-      <button class="btn btn-primary" id="import-apply">{{ t.import_apply }}</button>
+      <button class="btn btn-primary" id="import-apply" data-tour="2" data-tour-text="{{ t.tour_imp_apply }}">{{ t.import_apply }}</button>
     </form>
     {% endif %}
   </div>
 </div>
 
 {% else %}
-<div class="row g-3">
-  <div class="col-xl-8">
-    <form method="post" action="/import" class="cc-panel">
-      <input type="hidden" name="step" value="preview">
-      <div class="cc-panel-head">{{ t.import_title }}</div>
-      <div class="cc-import-form">
-        <p class="cc-help mb-3">{{ t.import_help }}</p>
-        <div class="mb-3">
-          <label class="form-label" for="json-file">{{ t.import_file }}</label>
-          <input class="form-control" type="file" id="json-file" accept=".json,application/json" data-json-file="json">
-        </div>
-        <div class="mb-3">
-          <label class="form-label" for="json">{{ t.import_paste }}</label>
-          <textarea class="form-control font-monospace cc-import-text" id="json" name="json" rows="16" spellcheck="false" required>{{ json }}</textarea>
-        </div>
-        <div class="d-flex gap-2">
-          <button class="btn btn-primary" id="import-preview">{{ t.import_preview }}</button>
-          <a class="btn btn-outline-secondary" href="/export">{{ t.export_button }}</a>
-        </div>
-      </div>
-    </form>
-  </div>
-  <div class="col-xl-4">
-    <div class="cc-panel">
-      <div class="cc-panel-head">{{ t.import_format }}</div>
+<form method="post" action="/import" class="cc-panel cc-narrow">
+  <input type="hidden" name="step" value="preview">
+  <div class="cc-import-form">
+    <p class="cc-help mb-3">{{ t.import_help }}</p>
+    <div class="mb-3" data-tour="1" data-tour-text="{{ t.tour_imp_file }}">
+      <label class="form-label" for="json-file">{{ t.import_file }}</label>
+      <input class="form-control" type="file" id="json-file" accept=".json,application/json" data-json-file="json">
+    </div>
+    <div class="mb-2" data-tour="2" data-tour-text="{{ t.tour_imp_paste }}">
+      <label class="form-label" for="json">{{ t.import_paste }}</label>
+      <textarea class="form-control font-monospace cc-import-text" id="json" name="json" rows="12" spellcheck="false" required>{{ json }}</textarea>
+    </div>
+    <details class="cc-diff mb-3" data-tour="3" data-tour-text="{{ t.tour_imp_format }}">
+      <summary>{{ t.import_format }}</summary>
       <pre class="cc-import-example mb-0">{{ example }}</pre>
+    </details>
+    <div class="d-flex gap-2">
+      <button class="btn btn-primary" id="import-preview" data-tour="4" data-tour-text="{{ t.tour_imp_preview }}">{{ t.import_preview }}</button>
+      <a class="btn btn-outline-secondary" href="/export">{{ t.export_button }}</a>
     </div>
   </div>
-</div>
+</form>
 {% endif %}
 {% endblock %}

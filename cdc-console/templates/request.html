@@ -3,34 +3,25 @@
 {% block pagebar %}
 <div class="cc-pagebar">
   <nav aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="/requests">{{ t.nav_requests }}</a></li><li class="breadcrumb-item active">#{{ r.id }}</li></ol></nav>
-  <div class="cc-pagebar-actions"><a class="btn btn-outline-secondary btn-sm" href="/requests">{{ t.back }}</a></div>
 </div>
 {% endblock %}
 {% block content %}
 {% if let Some(m) = msg %}<div class="alert alert-success py-2">{{ m }}</div>{% endif %}
 {% if r.status == "failed" %}<div class="alert alert-danger py-2">{{ result }}</div>{% endif %}
-<div class="cc-panel mb-3">
-  <dl class="cc-req-meta">
-    <dt>{{ t.col_status }}</dt><dd><span class="cc-req-status cc-req-{{ r.status }}">{{ r.status_label }}</span></dd>
-    <dt>{{ t.col_kind }}</dt><dd>{{ r.kind_label }}</dd>
-    <dt>{{ t.col_requester }}</dt><dd class="fw-semibold">{{ r.requester }}</dd>
-    <dt>{{ t.col_time }}</dt><dd class="cc-time">{{ r.created }}</dd>
-    {% if !r.decided_by.is_empty() %}
-    <dt>{{ t.col_decided_by }}</dt><dd>{{ r.decided_by }}</dd>
-    <dt>{{ t.request_decided }}</dt><dd class="cc-time">{{ decided }}</dd>
-    {% endif %}
-    {% if !note.is_empty() %}<dt>{{ t.request_note }}</dt><dd>{{ note }}</dd>{% endif %}
-    {% if !result.is_empty() && r.status != "failed" %}<dt>{{ t.request_result }}</dt><dd>{{ result }}</dd>{% endif %}
-  </dl>
+<div class="cc-req-line" data-tour="1" data-tour-text="{{ t.tour_req_status }}">
+  <span class="cc-req-status cc-req-{{ r.status }}">{{ r.status_label }}</span>
+  <span>{{ r.kind_label }}</span>
+  <span class="cc-help">{{ t.request_by(r.requester, r.created) }}</span>
+  {% if !r.decided_by.is_empty() %}<span class="cc-help">{{ t.request_decided_by(r.decided_by, decided) }}</span>{% endif %}
 </div>
-<div class="cc-panel mb-3">
+{% if !note.is_empty() %}<p class="cc-req-note"><span class="cc-help">{{ t.request_note }}：</span>{{ note }}</p>{% endif %}
+<div class="cc-panel mb-3" data-tour="2" data-tour-text="{{ t.tour_req_diff }}">
   <div class="table-responsive">
   <table class="table cc-table align-middle">
-    <thead><tr><th class="cc-w-idx">#</th><th>{{ t.col_name }}</th><th>{{ t.col_detail }}</th></tr></thead>
+    <thead><tr><th>{{ t.col_name }}</th><th>{{ t.col_detail }}</th></tr></thead>
     <tbody>
     {% for o in ops %}
       <tr>
-        <td class="cc-time">{{ loop.index }}</td>
         <td class="cc-name"><span class="cc-tone {{ o.tone }}">{{ o.action_label }}</span> {{ o.name }}</td>
         <td>
           <table class="cc-gitdiff">
@@ -49,7 +40,7 @@
 </div>
 {% if own %}<div class="alert alert-secondary py-2">{{ t.own_request }}</div>{% endif %}
 {% if can_decide || can_withdraw %}
-<form method="post" action="/requests/{{ r.id }}/decide" class="cc-panel cc-req-decide">
+<form method="post" action="/requests/{{ r.id }}/decide" class="cc-panel cc-req-decide" data-tour="3" data-tour-text="{{ t.tour_req_decide }}">
   {% if can_decide %}
   <label class="form-label" for="note">{{ t.note_label }}</label>
   <textarea class="form-control mb-2" id="note" name="note" rows="2" maxlength="1000"></textarea>

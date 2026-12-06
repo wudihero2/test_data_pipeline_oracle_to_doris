@@ -3,16 +3,14 @@
 {% block title %}{{ t.nav_audit }}{% endblock %}
 {% block content %}
 <div class="cc-panel">
-  <div class="cc-toolbar">
-    <span class="cc-help">{{ t.audit_note }}</span>
-    {% if filtered %}{% call tbl::chips(heads, t, clear_all) %}{% endif %}
-  </div>
+  {% if filtered %}<div class="cc-toolbar">{% call tbl::chips(heads, t, clear_all) %}</div>{% endif %}
   <div class="table-responsive">
   <table class="table cc-table align-middle">
-    <thead>
+    <thead data-tour="1" data-tour-text="{{ t.tour_audit_head }}">
       <tr>
         {% for h in heads %}{% call tbl::head(h, t, "/audit") %}{% endfor %}
         <th>{{ t.col_detail }}</th>
+        <th></th>
       </tr>
     </thead>
     <tbody>
@@ -22,11 +20,11 @@
         <td><span class="cc-tone {{ r.tone }}" title="{{ r.action }}">{{ r.action_label }}</span></td>
         <td class="fw-semibold">{{ r.user }}{% if r.sso %} <span class="cc-help">SSO</span>{% endif %}</td>
         <td class="cc-time">{{ r.ip }}</td>
-        <td class="cc-name">{% if !r.target.is_empty() %}<a href="/table/history?name={{ r.target|urlencode }}">{{ r.target }}</a>{% endif %}</td>
+        <td class="cc-name">{{ r.target }}</td>
         <td>
           {% if !r.diff.is_empty() %}
           <details class="cc-diff">
-            <summary>{{ t.show_changes }} <span class="cc-d-count-add">+{{ r.adds }}</span> <span class="cc-d-count-del">−{{ r.dels }}</span></summary>
+            <summary data-tour="2" data-tour-text="{{ t.tour_diff }}">{{ t.show_changes }} <span class="cc-d-count-add">+{{ r.adds }}</span> <span class="cc-d-count-del">−{{ r.dels }}</span></summary>
             <table class="cc-gitdiff">
               <tbody>
               {% for l in r.diff %}
@@ -37,9 +35,10 @@
           </details>
           {% endif %}
         </td>
+        <td class="text-end">{% if !r.target.is_empty() %}<a data-tour="3" data-tour-text="{{ t.tour_audit_history }}" class="btn btn-sm btn-outline-secondary text-nowrap" href="/table/history?name={{ r.target|urlencode }}">{{ t.history }}</a>{% endif %}</td>
       </tr>
     {% else %}
-      <tr><td colspan="6" class="text-center text-secondary py-5">{{ t.audit_empty }}</td></tr>
+      <tr><td colspan="7" class="text-center text-secondary py-5">{{ t.audit_empty }}</td></tr>
     {% endfor %}
     </tbody>
   </table>

@@ -1,39 +1,34 @@
 {% extends "base.html" %}
 {% import "_table.html" as tbl %}
+{% block tour_nav %} data-tour="0" data-tour-text="{{ t.tour_nav }}"{% endblock %}
+{% block tour_requests %} data-tour="9" data-tour-text="{{ t.tour_approval }}"{% endblock %}
 {% block content %}
 {% if let Some(m) = msg %}<div class="alert alert-success py-2">{{ m }}</div>{% endif %}
-<div class="row g-3 mb-3">
-  <div class="col-4"><div class="cc-stat"><div class="cc-stat-label">{{ t.stat_total }}</div><div class="cc-stat-value">{{ total }}</div></div></div>
-  <div class="col-4"><div class="cc-stat cc-stat-on"><div class="cc-stat-label">{{ t.stat_enabled }}</div><div class="cc-stat-value">{{ enabled_count }}</div></div></div>
-  <div class="col-4"><div class="cc-stat cc-stat-off"><div class="cc-stat-label">{{ t.stat_disabled }}</div><div class="cc-stat-value">{{ total - enabled_count }}</div></div></div>
-</div>
 <div class="cc-panel">
   <div class="cc-toolbar">
     <span class="cc-help">{{ t.shown(rows.len(), total) }}</span>
     {% if filtered %}{% call tbl::chips(heads, t, clear_all) %}{% endif %}
     <span class="me-auto"></span>
-    <a class="btn btn-outline-secondary btn-sm text-nowrap" href="/export">{{ t.export_button }}</a>
-    {% if can_edit %}<a class="btn btn-outline-secondary btn-sm text-nowrap" href="/import">{{ t.import_button }}</a>
-    <a class="btn btn-primary btn-sm text-nowrap" href="/new">{{ t.new_button }}</a>{% endif %}
+    <a class="btn btn-outline-secondary btn-sm text-nowrap" href="/export" data-tour="2" data-tour-text="{{ t.tour_list_export }}">{{ t.export_button }}</a>
+    {% if can_edit %}<a class="btn btn-outline-secondary btn-sm text-nowrap" href="/import" data-tour="3" data-tour-text="{{ t.tour_list_import }}">{{ t.import_button }}</a>
+    <a class="btn btn-primary btn-sm text-nowrap" href="/new" data-tour="4" data-tour-text="{{ t.tour_list_new }}">{{ t.new_button }}</a>{% endif %}
   </div>
   <div class="table-responsive">
   <table class="table cc-table align-middle">
-    <thead>
+    <thead data-tour="1" data-tour-text="{{ t.tour_list_head }}">
       <tr>
-        <th class="cc-w-idx">#</th>
         {% for h in heads %}{% call tbl::head(h, t, "/") %}{% endfor %}
-        <th class="text-end {% if can_edit %}cc-w-act{% else %}cc-w-act-sm{% endif %}">{{ t.col_actions }}</th>
+        <th class="text-end">{{ t.col_actions }}</th>
       </tr>
     </thead>
     <tbody>
     {% for r in rows %}
       <tr{% if !r.enabled %} class="cc-off"{% endif %}>
-        <td class="cc-time">{{ loop.index }}</td>
         <td>{% if r.enabled %}<span class="cc-status cc-status-on">{{ t.status_on }}</span>{% else %}<span class="cc-status cc-status-off">{{ t.status_off }}</span>{% endif %}</td>
-        <td class="cc-name"><a href="/table?name={{ r.name|urlencode }}">{{ r.name }}</a></td>
+        <td class="cc-name">{{ r.name }}</td>
         {% for c in r.opts %}{% if c.is_bool %}<td class="text-center">{% if c.on %}<span class="cc-yes-pill">{{ c.text }}</span>{% else %}<span class="cc-no-text">{{ c.text }}</span>{% endif %}</td>{% else %}<td class="cc-opt-text">{{ c.text }}</td>{% endif %}{% endfor %}
         <td class="cc-time cc-updated">{{ r.updated_at }}</td>
-        <td class="text-end text-nowrap">
+        <td class="text-end text-nowrap" data-tour="5" data-tour-text="{{ t.tour_list_row }}">
           <a class="btn btn-sm btn-outline-primary" href="/table?name={{ r.name|urlencode }}">{% if can_edit %}{{ t.edit }}{% else %}{{ t.view }}{% endif %}</a>
           {% if can_edit %}
           <form method="post" action="/toggle" class="d-inline" data-confirm="{{ t.confirm_toggle(!r.enabled, r.name) }}">
@@ -42,10 +37,11 @@
             <button class="btn btn-sm {% if r.enabled %}btn-outline-secondary{% else %}btn-outline-success{% endif %}">{% if r.enabled %}{{ t.disable }}{% else %}{{ t.enable }}{% endif %}</button>
           </form>
           {% endif %}
+          <a class="btn btn-sm btn-outline-secondary" href="/table/history?name={{ r.name|urlencode }}">{{ t.history }}</a>
         </td>
       </tr>
     {% else %}
-      <tr><td colspan="{{ heads.len() + 2 }}" class="text-center text-secondary py-5">{% if filtered %}{{ t.audit_empty }}{% else %}{{ t.empty }}{% endif %}</td></tr>
+      <tr><td colspan="{{ heads.len() + 1 }}" class="text-center text-secondary py-5">{% if filtered %}{{ t.audit_empty }}{% else %}{{ t.empty }}{% endif %}</td></tr>
     {% endfor %}
     </tbody>
   </table>

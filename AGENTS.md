@@ -52,5 +52,20 @@ BACKEND=pg bash scripts/e2e.sh             # PostgreSQL backend
 PostgreSQL is the main backend from now on, so design new features for PG first. The Doris
 backend runs as a single replica only.
 
+### cdc-console page design (the user's rules)
+
+- Few words: no intro paragraphs, banners or explanatory side cards. Details people rarely need
+  (diffs, format examples) stay collapsed behind a visible `▶` toggle.
+- Every action is a visible **button**. Never make plain text clickable: no links on table names,
+  request numbers, summaries, user names or the logo. Put a button in the row's last column
+  instead (e.g. 編輯 / 停用 / 變更歷史, 審核 / 檢視, 還原成這一版), and do not hide actions in
+  "⋯" menus or inside collapsed sections. Standard controls stay as they are: the sidebar menu,
+  breadcrumbs, sortable column headers, filter chips and the language switch.
+- Explanations live in the page tour, not on the page: every page's buttons and sections carry
+  `data-tour="<order>" data-tour-text="{{ t.tour_... }}"` (texts in `src/i18n.rs`), and the
+  header's 導覽 button walks through them (`static/app.js`). When you add a button or section,
+  add its tour step too.
+- One way to each thing is enough: do not add a second link to a page that a button already opens.
+
 Docs for users (README, page texts) are written in Traditional Chinese, with English page texts in
 `src/i18n.rs`.

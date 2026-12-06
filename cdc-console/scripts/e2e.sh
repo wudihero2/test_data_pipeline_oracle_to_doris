@@ -74,7 +74,7 @@ ok "list shows option as yes"       "$(curl -s -b viewer1.jar $U/ | grep -c 'cc-
 ok "edit page switch is on"         "$(grep -c 'name="opt_ignore_delete" value="1" checked' <<<"$PAGE")" "1"
 ok "viewer sees no save button"     "$(grep -c '>儲存<' <<<"$PAGE")"                 "0"
 ok "viewer list has no new button"        "$(curl -s -b viewer1.jar $U/ | grep -c 'href="/new"')" "0"
-ok "editor list has new button + menu" "$(curl -s -b editor1.jar $U/ | grep -c 'href="/new"')" "2"
+ok "editor list has the new button"   "$(curl -s -b editor1.jar $U/ | grep -c 'href="/new"')" "1"
 
 TS=$(sql "SELECT $UPD FROM sync_table WHERE name='HR.EMP'")
 upd() { curl -s -o /dev/null -w '%{http_code} %{redirect_url}' -b editor1.jar -H "$O" --data-urlencode is_new=0 --data-urlencode name=HR.EMP --data-urlencode opt_uk_cols=EMP_ID --data-urlencode opt_retention_days=30 $1 --data-urlencode "updated_at=$2" $U/save; }
@@ -102,7 +102,7 @@ ok "unknown static 404"             "$(code $U/static/..%2Fsrc%2Fmain.rs)"      
 
 # list: filter and sort (rows now: ERP.ITEMS on/no, HR.EMP on/no -- after the update above)
 sql "INSERT INTO sync_table (name, enabled, cfg) VALUES ('AAA.OFF', false, '{\"ignore_delete\":true}'), ('ZZZ.ON', true, '{\"ignore_delete\":false}')"
-names() { curl -s -b viewer1.jar "$U/$1" | grep -o 'class="cc-name"><a href="/table?name=[^"]*' | sed 's/.*name=//' | tr '\n' ' '; }
+names() { curl -s -b viewer1.jar "$U/$1" | grep -o 'class="cc-name">[^<]*' | sed 's/.*>//' | tr '\n' ' '; }
 ok "list: default sort by name"     "$(names '')"                                   "AAA.OFF ERP.ITEMS HR.EMP ZZZ.ON "
 ok "list: sort name desc"           "$(names '?sort=name&dir=desc')"                "ZZZ.ON HR.EMP ERP.ITEMS AAA.OFF "
 ok "list: filter status off"        "$(names '?status=off')"                         "AAA.OFF "
@@ -204,7 +204,7 @@ ok "restore: version failing today's checks" "$(rst editor1 HR.EMP update "$ATH"
 ok "audit page links to history"    "$(curl -s -b admin1.jar "$U/audit?action=restore" | grep -c 'href="/table/history?name=')" "3"
 
 ok "default language Chinese"      "$(curl -s $U/login | grep -c '系統登入')"            "1"
-ok "Accept-Language en -> English" "$(curl -s -H 'Accept-Language: en-US,en;q=0.9' $U/login | grep -c '<h2>Sign in</h2>')" "1"
+ok "Accept-Language en -> English" "$(curl -s -H 'Accept-Language: en-US,en;q=0.9' $U/login | grep -c '>Sign in</h2>')" "1"
 ok "lang switch sets cookie"       "$(curl -s -D - -o /dev/null -H "Referer: $U/account" $U/lang/en | grep -ci '^set-cookie: lang=en')" "1"
 ok "lang switch goes back"         "$(loc -H "Referer: $U/account" $U/lang/en)"   "$U/account"
 ok "lang switch no open redirect"  "$(loc -H 'Referer: http://evil.example/x' $U/lang/en)" "$U/"
@@ -214,6 +214,7 @@ ok "account page shows own perms"   "$(curl -s -b viewer1.jar $U/account | grep 
 ok "account: viewer sees no other roles" "$(curl -s -b viewer1.jar $U/account | grep -c '管理者\|編輯者')" "0"
 ok "account: admin sees every role" "$(curl -s -b admin1.jar $U/account | grep -o '<th class="text-center[^"]*">[^<]*' | sed 's/.*>//' | tr '\n' ' ')" "檢視者 編輯者 核准者 管理者 "
 ok "sidebar on pages"              "$(curl -s -b viewer1.jar $U/ | grep -c 'id="cc-sidebar"')" "1"
+ok "tour button and steps"        "$(curl -s -b editor1.jar $U/ | grep -c 'data-tour-start')|$(curl -s -b editor1.jar $U/ | grep -o 'data-tour="[0-9]*"' | sort -u | wc -l | tr -d ' ')|$(curl -s $U/login | grep -c 'data-tour-start')" "1|7|0"
 
 curl -s -o /dev/null -b viewer1.jar -H "$O" -X POST $U/logout
 ok "old cookie after logout"        "$(loc -b viewer1.jar $U/)"                     "$U/login"

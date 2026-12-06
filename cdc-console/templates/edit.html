@@ -3,25 +3,22 @@
 {% block pagebar %}{% if !is_new %}
 <div class="cc-pagebar">
   <nav aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="/">{{ t.nav_tables }}</a></li><li class="breadcrumb-item active font-monospace">{{ name }}</li></ol></nav>
-  <div class="cc-pagebar-actions"><a class="btn btn-outline-secondary btn-sm" href="/table/history?name={{ name|urlencode }}">{{ t.history }}</a> <a class="btn btn-outline-secondary btn-sm" href="/">{{ t.back }}</a></div>
+  <div class="cc-pagebar-actions"><span class="cc-help me-2" title="{{ t.col_updated }}">{{ t.col_updated }} {{ updated_at_shown }}</span><a class="btn btn-outline-secondary btn-sm" href="/table/history?name={{ name|urlencode }}" data-tour="6" data-tour-text="{{ t.tour_edit_history }}">{{ t.history }}</a></div>
 </div>
 {% endif %}{% endblock %}
 {% block content %}
-{% if !can_edit %}<div class="alert alert-secondary py-2">{{ t.desc_view }}</div>{% endif %}
 {% if let Some(m) = msg %}<div class="alert alert-success py-2">{{ m }}</div>{% endif %}
 {% if let Some(e) = error %}<div class="alert alert-danger py-2">{{ e }}</div>{% endif %}
-{% if can_edit %}<div class="alert alert-info py-2 cc-approval-banner">{{ t.approval_banner }} <a href="/requests">{{ t.nav_requests }}</a></div>{% endif %}
-<div class="row g-3">
-  <div class="col-xl-8">
+<div class="cc-narrow">
     <form method="post" action="/save" class="cc-panel">
       <input type="hidden" name="is_new" value="{% if is_new %}1{% else %}0{% endif %}">
       <input type="hidden" name="updated_at" value="{{ updated_at }}">
       <div class="cc-panel-head">{{ t.sec_basic }}</div>
       <div class="cc-form">
-        <div class="cc-row">
+        <div class="cc-row" data-tour="1" data-tour-text="{{ t.tour_edit_name }}">
           <div class="cc-row-label">
             <label class="cc-req" for="name">{{ t.field_name }}</label>
-            <span class="cc-info" tabindex="0" role="img" data-bs-toggle="tooltip" data-bs-placement="top" data-bs-title="{% if is_new %}{{ t.name_help }}{% else %}{{ t.name_fixed_hint }}{% endif %}" aria-label="{% if is_new %}{{ t.name_help }}{% else %}{{ t.name_fixed_hint }}{% endif %}"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="7" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M8 7v4.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="8" cy="4.7" r=".95" fill="currentColor"/></svg></span>
+            <span class="cc-info" data-tour="3" data-tour-text="{{ t.tour_edit_info }}" tabindex="0" role="img" data-bs-toggle="tooltip" data-bs-placement="top" data-bs-title="{% if is_new %}{{ t.name_help }}{% else %}{{ t.name_fixed_hint }}{% endif %}" aria-label="{% if is_new %}{{ t.name_help }}{% else %}{{ t.name_fixed_hint }}{% endif %}"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="7" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M8 7v4.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="8" cy="4.7" r=".95" fill="currentColor"/></svg></span>
           </div>
           <div class="cc-row-ctl">
             <div class="cc-ctl-line">
@@ -31,7 +28,7 @@
             </div>
           </div>
         </div>
-        <div class="cc-row">
+        <div class="cc-row" data-tour="2" data-tour-text="{{ t.tour_edit_enabled }}">
           <div class="cc-row-label">
             <label for="enabled">{{ t.enabled_short }}</label>
             <span class="cc-info" tabindex="0" role="img" data-bs-toggle="tooltip" data-bs-placement="top" data-bs-title="{{ t.enabled_help }}" aria-label="{{ t.enabled_help }}"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="7" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M8 7v4.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="8" cy="4.7" r=".95" fill="currentColor"/></svg></span>
@@ -95,47 +92,17 @@
       </div>
       {% if can_edit %}
       <div class="cc-panel-body border-top bg-light d-flex gap-2 justify-content-end">
+        {% if can_delete %}<button class="btn btn-outline-danger me-auto" form="delete-form" data-tour="5" data-tour-text="{{ t.tour_edit_delete }}">{{ t.delete_button }}</button>{% endif %}
         <a class="btn btn-outline-secondary" href="/">{{ t.cancel }}</a>
-        <button class="btn btn-primary px-4">{{ t.submit_request }}</button>
+        <button class="btn btn-primary px-4" data-tour="4" data-tour-text="{{ t.tour_edit_submit }}">{{ t.submit_request }}</button>
       </div>
       {% endif %}
     </form>
-  </div>
-  <div class="col-xl-4">
-    {% if !is_new %}
-    <div class="cc-panel mb-3">
-      <div class="cc-panel-head">{{ t.sec_record }}</div>
-      <div class="cc-panel-body">
-        <dl class="cc-meta mb-0">
-          <dt>{{ t.field_status }}</dt><dd>{% if enabled %}<span class="cc-status cc-status-on">{{ t.status_on }}</span>{% else %}<span class="cc-status cc-status-off">{{ t.status_off }}</span>{% endif %}</dd>
-          <dt>{{ t.col_updated }}</dt><dd class="mb-0">{{ updated_at_shown }}</dd>
-        </dl>
-      </div>
-    </div>
-    {% endif %}
-    <div class="cc-panel mb-3">
-      <div class="cc-panel-head">{{ t.sec_help }}</div>
-      <div class="cc-panel-body">
-        <ul class="cc-help ps-3 mb-0">
-          <li>{{ t.help_options }}</li>
-          <li>{{ t.help_conflict }}</li>
-          <li>{{ t.help_audit }}</li>
-        </ul>
-      </div>
-    </div>
     {% if can_delete %}
-    <div class="cc-panel cc-panel-danger">
-      <div class="cc-panel-head">{{ t.sec_delete }}</div>
-      <div class="cc-panel-body">
-        <p class="cc-help">{{ t.delete_hint }}</p>
-        <form method="post" action="/delete" data-confirm="{{ t.confirm_delete(name) }}">
-          <input type="hidden" name="name" value="{{ name }}">
-          <button class="btn btn-outline-danger btn-sm">{{ t.delete_button }}</button>
-        </form>
-      </div>
-    </div>
+    <form method="post" action="/delete" id="delete-form" data-confirm="{{ t.confirm_delete(name) }}">
+      <input type="hidden" name="name" value="{{ name }}">
+    </form>
     {% endif %}
-  </div>
 </div>
 {% if oracle_enabled %}
 <div class="modal fade" id="oracle-modal" tabindex="-1" aria-labelledby="oracle-modal-title" aria-hidden="true">

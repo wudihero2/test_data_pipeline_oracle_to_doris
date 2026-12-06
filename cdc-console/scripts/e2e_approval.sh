@@ -29,12 +29,13 @@ decide() { curl -s -o /dev/null -w '%{http_code} %{redirect_url}' -b "$1.jar" -H
 status() { sql "SELECT status FROM change_request WHERE id = $1"; }
 rows() { sql "SELECT count(*) FROM sync_table WHERE name='$1'"; }
 
-ok "edit page says approval needed" "$(curl -s -b editor1.jar $U/new | grep -c 'cc-approval-banner')" "1"
+ok "edit page button sends a request" "$(curl -s -b editor1.jar $U/new | grep -c '>送出申請</button>')" "1"
 ok "menu has change requests"       "$(curl -s -b editor1.jar $U/ | grep -c 'href="/requests"')" "1"
 ok "viewer: no requests page"       "$(code -b viewer1.jar $U/requests)" "403"
 R1=$(save editor1 1 ERP.A 30 "" | rid)
 ok "create becomes a request"       "$([ -n "$R1" ] && echo y)|$(rows ERP.A)|$(status $R1)" "y|0|pending"
-ok "requests list shows it"         "$(curl -s -b approver1.jar $U/requests | grep -c "href=\"/requests/$R1\"")" "2"
+ok "requests list shows it"         "$(curl -s -b approver1.jar $U/requests | grep -c "href=\"/requests/$R1\"")" "1"
+ok "approver gets a review button"   "$(curl -s -b approver1.jar $U/requests | grep -c "btn-primary\" href=\"/requests/$R1\">審核")|$(curl -s -b editor1.jar $U/requests | grep -c "btn-outline-primary\" href=\"/requests/$R1\">檢視")" "1|1"
 ok "request page shows the diff"    "$(curl -s -b approver1.jar $U/requests/$R1 | grep -c 'class="cc-d-add"')" "11"
 ok "editor cannot approve"          "$(decide editor1 $R1 approve | cut -c1-3)" "403"
 ok "viewer cannot approve"          "$(decide viewer1 $R1 approve | cut -c1-3)" "403"
@@ -80,7 +81,7 @@ AT=$(sql "SELECT $(if [ "$BACKEND" = pg ]; then echo "to_char(event_time AT TIME
 R9=$(curl -s -o /dev/null -w '%{redirect_url}' -b editor1.jar -H "$O" --data-urlencode name=ERP.A --data-urlencode action=delete --data-urlencode "at=$AT" --data-urlencode side=before $U/restore | rid)
 ok "restore request applied"         "$(rows ERP.A)|$(decide approver1 $R9 approve | cut -c1-3)|$(jv retention_days ERP.A)" "0|303|90"
 ok "pending tab empty at the end"    "$(curl -s -b approver1.jar $U/requests | grep -c 'href="/requests/[0-9]')" "0"
-ok "all tab lists every request"     "$(curl -s -b approver1.jar "$U/requests?status=all" | grep -o 'href="/requests/[0-9]*">#' | wc -l | tr -d ' ')" "9"
+ok "all tab lists every request"     "$(curl -s -b approver1.jar "$U/requests?status=all" | grep -o 'primary" href="/requests/[0-9]*"' | wc -l | tr -d ' ')" "9"
 ok "account page: approver role"     "$(curl -s -b approver1.jar $U/account | grep -c '我的權限（核准者）')" "1"
 
 echo "== $pass passed, $failn failed"

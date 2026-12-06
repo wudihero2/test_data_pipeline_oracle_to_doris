@@ -3,17 +3,15 @@
 {% block pagebar %}
 <div class="cc-pagebar">
   <nav aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="/">{{ t.nav_tables }}</a></li>{% if exists %}<li class="breadcrumb-item font-monospace"><a href="/table?name={{ name|urlencode }}">{{ name }}</a></li>{% else %}<li class="breadcrumb-item font-monospace">{{ name }}</li>{% endif %}<li class="breadcrumb-item active">{{ t.history }}</li></ol></nav>
-  <div class="cc-pagebar-actions"><a class="btn btn-outline-secondary btn-sm" href="/">{{ t.back }}</a></div>
 </div>
 {% endblock %}
 {% block content %}
 {% if let Some(e) = error %}<div class="alert alert-danger py-2">{{ e }}</div>{% endif %}
 {% if !exists %}<div class="alert alert-warning py-2">{{ t.history_gone }}</div>{% endif %}
-<p class="cc-help">{{ t.history_note }}</p>
 <div class="cc-panel">
   <div class="table-responsive">
   <table class="table cc-table align-middle cc-history">
-    <thead><tr><th class="cc-w-time">{{ t.col_time }}</th><th>{{ t.f_action }}</th><th>{{ t.col_by }}</th><th>{{ t.col_detail }}</th>{% if can_edit %}<th class="text-end">{{ t.col_actions }}</th>{% endif %}</tr></thead>
+    <thead><tr><th class="cc-w-time">{{ t.col_time }}</th><th>{{ t.f_action }}</th><th>{{ t.col_by }}</th><th>{{ t.col_detail }}</th>{% if can_edit %}<th></th>{% endif %}</tr></thead>
     <tbody>
     {% for r in rows %}
       <tr>
@@ -22,17 +20,20 @@
         <td class="fw-semibold">{{ r.user }}{% if r.sso %} <span class="cc-help">SSO</span>{% endif %}</td>
         <td>
           {% if !r.diff.is_empty() %}
-          <table class="cc-gitdiff">
-            <tbody>
-            {% for l in r.diff %}{% if l.kind != crate::diff::Kind::Same %}
-              <tr class="{{ l.class() }}"><td class="cc-d-sign">{{ l.sign() }}</td><td class="cc-d-text">{{ l.text }}</td></tr>
-            {% endif %}{% endfor %}
-            </tbody>
-          </table>
+          <details class="cc-diff">
+            <summary data-tour="1" data-tour-text="{{ t.tour_diff }}">{{ t.show_changes }} <span class="cc-d-count-add">+{{ r.adds }}</span> <span class="cc-d-count-del">−{{ r.dels }}</span></summary>
+            <table class="cc-gitdiff">
+              <tbody>
+              {% for l in r.diff %}{% if l.kind != crate::diff::Kind::Same %}
+                <tr class="{{ l.class() }}"><td class="cc-d-sign">{{ l.sign() }}</td><td class="cc-d-text">{{ l.text }}</td></tr>
+              {% endif %}{% endfor %}
+              </tbody>
+            </table>
+          </details>
           {% endif %}
         </td>
         {% if can_edit %}
-        <td class="text-end text-nowrap">
+        <td class="text-end text-nowrap" data-tour="2" data-tour-text="{{ t.tour_hist_restore }}">
           {% if r.restore_before %}
           <form method="post" action="/restore" class="d-inline" data-confirm="{{ t.restore_confirm }}">
             <input type="hidden" name="name" value="{{ name }}"><input type="hidden" name="action" value="{{ r.action }}">
