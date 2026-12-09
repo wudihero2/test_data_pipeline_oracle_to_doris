@@ -1,0 +1,850 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Oracle 中文亂碼圖解</title>
+<meta name="claude:search" content="從 bit、byte、十六進位講起，說明程式語言為何分開位元組與文字，圖解為什麼 US7ASCII 的 Oracle 資料庫裡存的 Big5 中文，用 python-oracledb 或 Rust 讀出來會變成問號。動畫顯示位元組從資料庫經過字元集轉換到程式的路線，並可切換舊 AP、UTF-8 套件、CAST_TO_RAW、OCI 四種走法。還有從 ASCII、C、Big5 到 UTF-8 的歷史時間軸動畫，位元組解碼實驗室、RAW 與 HEX 大小比較、各語言套件對照表。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&family=Overpass+Mono:wght@500;700&family=Noto+Sans+TC:wght@400;500;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday learning, calm and exact; one engineer explaining to another
+   IDEA a transit route map: bytes ride a line through stations (DB → Oracle 轉換 → driver → 你的程式)
+   PICTURE the live route with a byte packet travelling, changing (or breaking) at the conversion station
+   COLOUR land #fbfbf2 ground, sea #bfe3ee hero band, ink #13242e, route magenta #d6127e, byte brown #a8551b
+   TYPE Overpass 800 + Noto Sans TC, Overpass Mono for byte tiles
+   LAYOUT title over full-width route band, step list under it; below, one reading column with wide figures */
+:root{color-scheme:light dark;--bg:light-dark(#fbfbf2,#0d1c24);--ink:light-dark(#13242e,#e4eee9);--sea:light-dark(#bfe3ee,#12313d);--mut:light-dark(#4d6470,#9db3bb);--mag:light-dark(#d6127e,#ff4fa8);--brn:light-dark(#a8551b,#e39a5f);--card:light-dark(#ffffff,#132a34);--line:light-dark(#d9dccf,#24414d);--ok:light-dark(#13242e,#e4eee9)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.7 Overpass,"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1080px;margin:0 auto}
+h1{font-weight:800;font-size:clamp(30px,4.6vw,48px);line-height:1.12;letter-spacing:-.02em;margin:0 0 12px;text-wrap:balance}
+h2{font-weight:800;font-size:clamp(24px,3vw,32px);line-height:1.2;letter-spacing:-.01em;margin:0 0 14px;text-wrap:balance}
+h3{font-size:18px;margin:0 0 6px}
+p{margin:0 0 12px;max-width:68ch}
+.lead{font-size:18px;color:var(--mut);max-width:60ch}
+code,.mono,i.t{font-family:"Overpass Mono",ui-monospace,Menlo,monospace}
+code{background:color-mix(in srgb,var(--sea) 55%,transparent);padding:1px 6px;border-radius:5px;font-size:.92em;overflow-wrap:anywhere}
+pre{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin:0;font-size:14px;line-height:1.6}
+pre code{background:none;padding:0}
+nav.scroll{display:flex;gap:6px;overflow-x:auto;padding:10px max(5vw,16px);border-bottom:1px solid var(--line);background:var(--bg)}
+nav.scroll a{flex:none;color:var(--ink);text-decoration:none;font-size:14px;padding:6px 12px;border-radius:999px;border:1px solid var(--line)}
+nav.scroll a:hover{border-color:var(--mag);color:var(--mag)}
+@media(min-width:900px){nav.scroll{position:sticky;top:0;z-index:5}}
+.hero{background:var(--sea)}
+.tabs{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0 8px}
+button{font:inherit;cursor:pointer}
+.tab{min-height:44px;padding:8px 16px;border-radius:999px;border:2px solid var(--ink);background:transparent;color:var(--ink);font-weight:600;font-size:15px}
+.tab[aria-pressed=true]{background:var(--ink);color:var(--sea)}
+.tab:focus-visible,.btn:focus-visible,.dec:focus-visible{outline:3px solid var(--mag);outline-offset:2px}
+.map{position:relative;background:var(--card);border-radius:16px;padding:26px 0 18px;margin-top:10px;box-shadow:0 1px 0 var(--line)}
+.track{position:relative;height:150px}
+.rail{position:absolute;left:12.5%;right:12.5%;top:96px;height:8px;border-radius:4px;background:var(--mag)}
+.rail.bad::after{content:"";position:absolute;left:33.3%;right:0;top:0;bottom:0;background:repeating-linear-gradient(90deg,var(--mag) 0 10px,transparent 10px 18px)}
+.stn{position:absolute;top:84px;width:32px;height:32px;margin-left:-16px;border-radius:50%;background:var(--card);border:6px solid var(--ink);transition:transform .3s,border-color .3s}
+.stn.on{transform:scale(1.25);border-color:var(--mag)}
+.stn.gate{border-radius:8px}
+.lbl{position:absolute;top:124px;width:25%;margin-left:-12.5%;text-align:center;font-size:13.5px;font-weight:600;line-height:1.3;color:var(--mut)}
+.pk{position:absolute;top:8px;transform:translateX(-50%);transition:left .9s cubic-bezier(.6,0,.3,1);display:flex;gap:4px;align-items:center;white-space:nowrap}
+.pk i{font-style:normal;font-family:"Overpass Mono",monospace;font-weight:700;font-size:clamp(14px,2.4vw,20px);background:var(--brn);color:#fff;border-radius:7px;padding:6px 8px 4px;box-shadow:0 3px 0 color-mix(in srgb,var(--brn) 60%,#000)}
+.pk i.q{background:var(--mag);box-shadow:0 3px 0 color-mix(in srgb,var(--mag) 60%,#000)}
+.pk i.s{background:var(--ink);color:var(--card);box-shadow:none}
+.pk b{font-size:clamp(34px,6vw,52px);line-height:1;font-weight:800;padding:2px 6px}
+.pk b.bad{color:var(--mag)}
+.pk.pop{animation:pop .45s}
+@keyframes pop{40%{transform:translateX(-50%) scale(1.18)}}
+.steps{list-style:none;margin:16px 0 0;padding:0 18px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.steps li{font-size:14.5px;line-height:1.5;padding:10px 12px;border-radius:10px;border:1px solid var(--line);opacity:.35;transition:opacity .4s}
+.steps li.seen{opacity:1}
+.steps li.now{border-color:var(--mag);box-shadow:inset 0 0 0 1px var(--mag)}
+.steps li span{display:block;font-weight:800;font-size:13px;color:var(--mut)}
+.verdict{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin-top:14px}
+.verdict strong{font-size:18px}
+.btn{min-height:44px;padding:8px 16px;border-radius:10px;border:1px solid var(--ink);background:var(--card);color:var(--ink);font-size:15px}
+@media(max-width:760px){.steps{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+@media(max-width:460px){.steps{grid-template-columns:minmax(0,1fr)}.lbl{font-size:12.5px}}
+section.band{border-top:1px solid var(--line)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px;align-items:start}
+@media(max-width:760px){.two{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px}
+.bytes{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 10px}
+.bytes i{font-style:normal;font-family:"Overpass Mono",monospace;font-weight:700;font-size:18px;background:var(--brn);color:#fff;border-radius:7px;padding:5px 8px 3px}
+.bytes i.hi{background:var(--mag)}
+.bytes i.dim{background:color-mix(in srgb,var(--brn) 35%,var(--card));color:var(--ink)}
+.decs{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.dec{min-height:44px;padding:6px 14px;border-radius:10px;border:2px solid var(--line);background:var(--bg);color:var(--ink);font-size:15px;font-weight:600}
+.dec[aria-pressed=true]{border-color:var(--mag);color:var(--mag)}
+.out{display:flex;align-items:baseline;gap:16px;flex-wrap:wrap;min-height:84px}
+.out b{font-size:clamp(44px,8vw,64px);line-height:1.1;font-weight:800}
+.out small{color:var(--mut);font-size:14px}
+label{font-size:14px;font-weight:600;display:block;margin-top:6px}
+input[type=text]{font:16px "Overpass Mono",monospace;width:100%;min-height:44px;padding:8px 12px;border-radius:10px;border:1px solid var(--mut);background:var(--bg);color:var(--ink)}
+input[type=text]:focus{outline:3px solid var(--mag);outline-offset:1px}
+.flow{display:grid;grid-template-columns:auto auto auto;gap:10px 14px;align-items:center;justify-content:start;margin:14px 0}
+.flow .arr{color:var(--mag);font-weight:800;font-size:15px;white-space:nowrap}
+.flow .str{font-size:30px;font-weight:800}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:10px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:13.5px;color:var(--mut);font-weight:600}
+td.y{color:var(--ink);font-weight:700;white-space:nowrap}
+td.n{color:var(--mag);font-weight:700;white-space:nowrap}
+.bars{display:grid;gap:10px;margin:12px 0 4px}
+.bar{display:grid;grid-template-columns:11em minmax(0,1fr) 5.5em;gap:10px;align-items:center;font-size:14.5px}
+.bar .fill{height:26px;border-radius:6px;background:var(--brn)}
+.bar .fill.m{background:var(--mag)}
+.bar .v{font-family:"Overpass Mono",monospace;font-weight:700;text-align:right;white-space:nowrap}
+@media(max-width:520px){.bar{grid-template-columns:minmax(0,1fr) 4.5em}.bar .fill{grid-column:1/-1;grid-row:2}}
+.why{counter-reset:w;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px;margin-top:6px}
+.why div{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.why p{font-size:15.5px;margin:0}
+.opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px}
+.opt{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;display:flex;flex-direction:column;gap:10px}
+.opt .tag{align-self:flex-start;font-size:13px;font-weight:700;padding:2px 10px;border-radius:999px;background:var(--sea)}
+.opt.best{border:2px solid var(--mag)}
+.opt.best .tag{background:var(--mag);color:#fff}
+.opt p{font-size:15.5px;margin:0}
+.copy{align-self:flex-end;min-height:36px;padding:4px 12px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-size:13.5px}
+.note{font-size:14px;color:var(--mut)}
+footer{padding:28px max(5vw,16px);border-top:1px solid var(--line);font-size:14px;color:var(--mut)}
+.tl{position:relative;height:96px;margin:20px 0 8px}
+.eras{position:absolute;left:0;right:0;top:10px;height:44px;border-radius:10px;overflow:hidden}
+.era{position:absolute;top:0;bottom:0;display:flex;align-items:center;padding:0 10px;font-size:13.5px;font-weight:700;white-space:nowrap;overflow:hidden}
+.era.a{background:var(--sea);color:var(--ink)}
+.era.b{background:var(--brn);color:#fff}
+.era.c{background:var(--mag);color:#fff}
+.ticks{position:absolute;left:0;right:0;top:62px;height:24px}
+.ticks span{position:absolute;transform:translateX(-50%);font-size:13px;color:var(--mut);font-family:"Overpass Mono",monospace}
+.ticks span::before{content:"";position:absolute;left:50%;top:-6px;height:5px;border-left:1px solid var(--mut)}
+.mk{position:absolute;top:0;width:4px;height:64px;margin-left:-2px;background:var(--ink);border-radius:2px;transition:left .8s cubic-bezier(.6,0,.3,1)}
+.mk::before{content:"";position:absolute;top:-6px;left:-6px;width:16px;height:16px;border-radius:50%;background:var(--ink)}
+.years{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 14px}
+.yr{min-height:40px;padding:4px 12px;border-radius:999px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:600 14px "Overpass Mono",monospace}
+.yr[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.yr:focus-visible{outline:3px solid var(--mag);outline-offset:2px}
+.ev{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:20px;align-items:center;min-height:210px}
+.evy{font:800 clamp(30px,4vw,40px)/1 Overpass,sans-serif;color:var(--mag)}
+.evtxt h3{font-size:20px;margin:8px 0}
+.evtxt p{margin:0}
+.evdemo{display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;background:var(--bg);border-radius:12px;padding:16px}
+.evglyph{font-size:clamp(40px,6vw,56px);font-weight:800;line-height:1.1}
+.evdemo .bytes{justify-content:center}
+.ev.fade .evtxt,.ev.fade .evdemo{animation:fade .5s}
+@keyframes fade{from{opacity:0;transform:translateY(6px)}}
+.tlbtns{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+@media(max-width:640px){.ev{grid-template-columns:minmax(0,1fr)}.era{font-size:12px;padding:0 6px}}
+.rng{display:grid;gap:12px;margin-top:10px}
+.rr{display:grid;grid-template-columns:8.5em minmax(0,1fr);gap:10px;align-items:center;font-size:14px}
+.rb{position:relative;height:26px;border-radius:6px;background:color-mix(in srgb,var(--line) 70%,transparent)}
+.rb i{position:absolute;top:0;bottom:0;border-radius:4px;background:var(--brn)}
+.rb i.o{background:var(--mag)}
+.rb i.a{background:var(--ink)}
+.rax{display:flex;justify-content:space-between;font:13px "Overpass Mono",monospace;color:var(--mut);margin-left:calc(8.5em + 10px)}
+@media(max-width:420px){.rr{grid-template-columns:minmax(0,1fr)}.rax{margin-left:0}}
+.basics .st{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px 32px;padding:24px 0;border-top:1px solid var(--line);align-items:start}
+.basics .st:first-of-type{border-top:0}
+.basics h3{font-size:20px;margin:0 0 8px}
+.basics p{font-size:16px}
+.bitrow{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:6px 0}
+.bitrow>span{font-size:14px;color:var(--mut);min-width:5.5em}
+.bits{display:inline-flex;flex-wrap:wrap;gap:3px}
+.bits b{font:700 16px "Overpass Mono",monospace;width:24px;height:30px;display:grid;place-items:center;border-radius:5px;border:1px solid var(--line);background:var(--card);color:var(--mut)}
+.bits b.on{background:var(--ink);border-color:var(--ink);color:var(--card)}
+.bits b.hl{background:var(--mag);border-color:var(--mag);color:#fff}
+.bits b.xx{background:transparent;border-style:dashed;color:var(--mag)}
+.bits i.sp{width:10px}
+.fig2{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;overflow-x:auto}
+.fig2 table{font-size:15px}
+.fig2 td,.fig2 th{padding:6px 8px}
+.pv{font-family:"Overpass Mono",monospace;text-align:center}
+.eq{font:700 18px "Overpass Mono",monospace}
+.punch{font-size:17px;font-weight:700}
+@media(max-width:760px){.basics .st{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:420px){.bits b{width:20px;height:26px;font-size:14px}}
+@media(prefers-reduced-motion:reduce){.mk{transition:none}.ev.fade .evtxt,.ev.fade .evdemo{animation:none}.pk,.stn,.steps li{transition:none}.pk.pop{animation:none}}
+</style>
+</head>
+<body>
+
+<header class="hero band">
+  <div class="wrap">
+    <h1>Oracle 裡的中文，為什麼換了新套件就變成「??」</h1>
+    <p class="lead">資料庫標成 US7ASCII，裡面卻存著 Big5 位元組。新套件固定要 UTF-8，Oracle 一轉換就把中文毀了。選一條路線看位元組怎麼走：</p>
+    <div class="tabs" role="group" aria-label="路線">
+      <button class="tab" data-r="legacy" aria-pressed="false">舊 AP（NLS_LANG 同字元集）</button>
+      <button class="tab" data-r="utf8" aria-pressed="true">python-oracledb / Rust</button>
+      <button class="tab" data-r="raw" aria-pressed="false">CAST_TO_RAW</button>
+      <button class="tab" data-r="oci" aria-pressed="false">OCI 同字元集（ora2doris）</button>
+    </div>
+    <div class="map">
+      <div class="track" id="track">
+        <div class="rail" id="rail"></div>
+        <div class="stn" style="left:12.5%"></div>
+        <div class="stn gate" style="left:37.5%"></div>
+        <div class="stn" style="left:62.5%"></div>
+        <div class="stn" style="left:87.5%"></div>
+        <div class="lbl" style="left:12.5%">資料庫<br>US7ASCII</div>
+        <div class="lbl" style="left:37.5%">Oracle<br>字元集轉換</div>
+        <div class="lbl" style="left:62.5%">driver</div>
+        <div class="lbl" style="left:87.5%">你的程式</div>
+        <div class="pk" id="pk"></div>
+      </div>
+      <ol class="steps" id="steps"></ol>
+      <div class="verdict" style="padding:0 18px">
+        <strong id="verdict"></strong>
+        <button class="btn" id="replay">↻ 重播</button>
+      </div>
+    </div>
+  </div>
+</header>
+
+<nav class="scroll" aria-label="章節">
+  <a href="#basics">從 bit 開始</a>
+  <a href="#split">為何要分開</a>
+  <a href="#bytes">位元組與編碼</a>
+  <a href="#strings">字串型別是 Unicode</a>
+  <a href="#history">C 的歷史</a>
+  <a href="#legacy">以前為何沒出錯</a>
+  <a href="#rawhex">RAW 還是 HEX</a>
+  <a href="#why">為何套件不開放設定</a>
+  <a href="#langs">各語言套件</a>
+  <a href="#fix">你能怎麼做</a>
+</nav>
+
+<main>
+<section class="band basics" id="basics">
+  <div class="wrap">
+    <h2>從 bit 開始：一步一步疊到「中」為什麼會變成「??」</h2>
+
+    <div class="st">
+      <div>
+        <h3>第 1 步：bit，一個開關</h3>
+        <p>電腦裡最小的東西叫 <strong>bit（位元）</strong>，像一個開關，只有兩種狀態：關 = 0，開 = 1。一個 bit 只能表示兩種情況，例如「是」或「否」。</p>
+      </div>
+      <div class="fig2">
+        <div class="bitrow"><span>關</span><span class="bits" data-b="0"></span></div>
+        <div class="bitrow"><span>開</span><span class="bits" data-b="1"></span></div>
+      </div>
+    </div>
+
+    <div class="st">
+      <div>
+        <h3>第 2 步：8 個 bit 排在一起 = 1 個 byte</h3>
+        <p>每多一個 bit，能表示的種類就翻倍。<strong>8 個 bit 合起來叫 1 個 byte（位元組）</strong>，有 256 種組合，剛好代表 0～255。</p>
+        <p class="punch">一個 byte 就是「一格」，裡面只能放 0～255 的數字。</p>
+      </div>
+      <div class="fig2">
+        <table>
+          <thead><tr><th>幾個 bit</th><th>所有可能</th><th style="text-align:right">種類</th></tr></thead>
+          <tbody>
+            <tr><td>1</td><td class="mono">0、1</td><td style="text-align:right">2</td></tr>
+            <tr><td>2</td><td class="mono">00、01、10、11</td><td style="text-align:right">4</td></tr>
+            <tr><td>3</td><td class="mono">000 … 111</td><td style="text-align:right">8</td></tr>
+            <tr><td><strong>8</strong></td><td class="mono">00000000 … 11111111</td><td style="text-align:right"><strong>256</strong></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="st">
+      <div>
+        <h3>第 3 步：一串 0 和 1 怎麼變成數字</h3>
+        <p>就是二進位。十進位每一位是個、十、百；二進位每一位是 1、2、4、8、16……。把是 1 的那幾位加起來，就是這個 byte 的數字。</p>
+        <p><code>01000001</code> = 64 + 1 = <strong>65</strong>。</p>
+      </div>
+      <div class="fig2">
+        <table>
+          <tbody>
+            <tr><th>位值</th><td class="pv">128</td><td class="pv">64</td><td class="pv">32</td><td class="pv">16</td><td class="pv">8</td><td class="pv">4</td><td class="pv">2</td><td class="pv">1</td></tr>
+            <tr><th>bit</th><td class="pv">0</td><td class="pv"><strong style="color:var(--mag)">1</strong></td><td class="pv">0</td><td class="pv">0</td><td class="pv">0</td><td class="pv">0</td><td class="pv">0</td><td class="pv"><strong style="color:var(--mag)">1</strong></td></tr>
+          </tbody>
+        </table>
+        <p class="eq" style="margin:10px 0 0">64 + 1 = 65</p>
+      </div>
+    </div>
+
+    <div class="st">
+      <div>
+        <h3>第 4 步：十六進位，只是比較短的寫法</h3>
+        <p>8 個 0 和 1 太長，於是切成兩半，<strong>每 4 個 bit 用一個符號</strong>表示。4 個 bit 有 16 種，用 0～9 再加 A～F（A=10 … F=15）。所以 1 個 byte 剛好寫成 2 個字元。</p>
+        <p>本頁出現的 <code>A4</code>、<code>41</code>、<code>E4</code>，都只是一個 byte 的簡寫，裡面還是 8 個 0 和 1。</p>
+      </div>
+      <div class="fig2">
+        <div class="bitrow"><span>65</span><span class="bits" data-b="0100 0001"></span><span class="eq">= 4 1 → 41</span></div>
+        <div class="bitrow"><span>164</span><span class="bits" data-b="1010 0100"></span><span class="eq">= A 4 → A4</span></div>
+      </div>
+    </div>
+
+    <div class="st">
+      <div>
+        <h3>第 5 步：編碼，數字跟字的對照表</h3>
+        <p>格子裡只有數字。要存字，就得約定「哪個數字代表哪個字」，這本對照表就叫<strong>編碼</strong>。最早的 <strong>ASCII</strong>（美國，1963）只收英文、數字和符號，共 128 個。</p>
+        <p class="punch">ASCII 只用到 128 個，所以每個 ASCII 字的第一個 bit 都是 0。</p>
+      </div>
+      <div class="fig2">
+        <div class="bitrow"><span>A（41）</span><span class="bits" data-b="[0]100 0001"></span></div>
+        <div class="bitrow"><span>B（42）</span><span class="bits" data-b="[0]100 0010"></span></div>
+        <div class="bitrow"><span>a（61）</span><span class="bits" data-b="[0]110 0001"></span></div>
+        <div class="bitrow"><span>?（3F）</span><span class="bits" data-b="[0]011 1111"></span></div>
+      </div>
+    </div>
+
+    <div class="st">
+      <div>
+        <h3>第 6 步：中文太多，一格裝不下</h3>
+        <p>一格只有 256 種，中文有幾萬字。台灣的 <strong>Big5</strong> 用<strong>兩格</strong>表示一個中文字（16 個 bit，65,536 種）。</p>
+        <p>Big5 靠第一個 bit 分辨：是 0 就是英文（跟 ASCII 一樣），是 1 就代表「中文字開頭，連下一格一起讀」。</p>
+      </div>
+      <div class="fig2">
+        <div class="bitrow"><span>「中」Big5</span><span class="bits" data-b="[1]010 0100"></span><span class="bits" data-b="1010 0100"></span></div>
+        <p class="eq" style="margin:8px 0 0">A4 A4</p>
+      </div>
+    </div>
+
+    <div class="st">
+      <div>
+        <h3>第 7 步：Unicode，全世界的大字典</h3>
+        <p>每個國家都有自己的對照表，交換資料很麻煩。<strong>Unicode</strong> 是一本收錄全世界所有字的大字典，每個字一個編號。</p>
+        <p>但這只是「編號」，還沒說要怎麼放進格子。</p>
+      </div>
+      <div class="fig2">
+        <div class="bitrow"><span>「中」</span><span class="eq">第 20013 號 = 4E2D</span></div>
+        <div class="bitrow"><span>二進位</span><span class="bits" data-b="0100 1110 0010 1101"></span></div>
+      </div>
+    </div>
+
+    <div class="st">
+      <div>
+        <h3>第 8 步：UTF-8，把編號塞進格子的規則</h3>
+        <p>編號最大到一百多萬，一格放不下，要拆成幾格。UTF-8 用<strong>模板</strong>：英文用 1 格 <code>0xxxxxxx</code>（跟 ASCII 一模一樣），中文用 3 格 <code>1110xxxx 10xxxxxx 10xxxxxx</code>。</p>
+        <p>把「中」的 16 個 bit 切成 4、6、6 個，依序填進 x 的位置，就得到 <code>E4 B8 AD</code>。</p>
+        <p>好處：英文跟 ASCII 完全一樣；中文每一格第一個 bit 都是 1，永遠不會被誤認成英文字母或符號。</p>
+      </div>
+      <div class="fig2">
+        <div class="bitrow"><span>編號的 bit</span><span class="bits" data-b="[0100] [111000] [101101]"></span></div>
+        <div class="bitrow"><span>模板</span><span class="bits" data-b="1110xxxx 10xxxxxx 10xxxxxx"></span></div>
+        <div class="bitrow"><span>填進去</span><span class="bits" data-b="1110[0100] 10[111000] 10[101101]"></span></div>
+        <p class="eq" style="margin:8px 0 0">E4 B8 AD</p>
+      </div>
+    </div>
+
+    <div class="st">
+      <div>
+        <h3>第 9 步：回到你們公司的問題</h3>
+        <p>資料庫裡存的是 Big5 的「中」，但資料庫<strong>宣稱</strong>自己是 ASCII。新套件要 UTF-8，Oracle 就照 ASCII 轉換：ASCII 只認識第一個 bit 是 0 的 byte，<code>10100100</code> 開頭是 1，不認識，就換成 <code>?</code>（<code>00111111</code>）。</p>
+        <p class="punch">原本的 bit 被整個蓋掉，所以救不回來。</p>
+        <p><code>CAST_TO_RAW</code> 的意思是「這些 bit 不要當文字，原樣給我」。你拿到 <code>10100100 10100100</code>，自己用 Big5 查，就是「中」。</p>
+      </div>
+      <div class="fig2">
+        <div class="bitrow"><span>原本</span><span class="bits" data-b="[1]010 0100"></span><span class="bits" data-b="[1]010 0100"></span></div>
+        <p class="note" style="margin:2px 0 8px">Big5 的「中」，開頭是 1，ASCII 不認識</p>
+        <div class="bitrow"><span>轉完</span><span class="bits" data-b="0011 1111"></span><span class="bits" data-b="0011 1111"></span></div>
+        <p class="note" style="margin:2px 0 8px">"??"，原本的 bit 不見了</p>
+        <div class="bitrow"><span>CAST_TO_RAW</span><span class="bits" data-b="1010 0100"></span><span class="bits" data-b="1010 0100"></span></div>
+        <p class="note" style="margin:2px 0 0">原樣到你手上，用 Big5 解碼 → 「中」</p>
+      </div>
+    </div>
+  </div>
+</section>
+<section class="band basics" id="split">
+  <div class="wrap">
+    <h2>程式語言為什麼把「位元組」和「文字」分成兩種型別</h2>
+
+    <div class="st">
+      <div>
+        <h3>第 1 步：同一串 bit 可以是任何東西</h3>
+        <p>格子裡只有 0 和 1，<strong>不會寫「我是什麼」</strong>。同樣這 16 個 bit，看你怎麼解讀，可以是中文字、一個數字、圖片的一點顏色，或壓縮檔的一小段。</p>
+      </div>
+      <div class="fig2">
+        <div class="bitrow"><span>同一串</span><span class="bits" data-b="1010 0100"></span><span class="bits" data-b="1010 0100"></span></div>
+        <table style="margin-top:8px"><tbody>
+          <tr><td>當 Big5 文字</td><td><strong>中</strong></td></tr>
+          <tr><td>當整數</td><td class="mono">42148</td></tr>
+          <tr><td>當圖片</td><td>某個像素的顏色</td></tr>
+          <tr><td>當壓縮檔</td><td>沒有意義的一小段</td></tr>
+        </tbody></table>
+      </div>
+    </div>
+
+    <div class="st">
+      <div>
+        <h3>第 2 步：「位元組」型別就是一排格子</h3>
+        <p>Python 的 <code>bytes</code>、Rust 的 <code>Vec&lt;u8&gt;</code>、Java 的 <code>byte[]</code>，意思都是「一排格子，我不知道它代表什麼」。能做的事只有搬運、比對、存檔，不會去解讀。</p>
+        <p class="note">右邊的 A4、5C 是十六進位寫法（見上面「從 bit 開始」第 4 步）。Java 的 byte 帶正負號，A4 印出來會是 -92，但裡面的 8 個 bit 一樣。</p>
+      </div>
+      <div class="fig2">
+        <div class="bitrow"><span>bytes</span><span class="bytes" style="margin:0"><i>A4</i><i>A4</i><i>B3</i><i>5C</i></span></div>
+        <p class="note" style="margin:6px 0 0">只是 4 格，沒人知道是什麼</p>
+      </div>
+    </div>
+
+    <div class="st">
+      <div>
+        <h3>第 3 步：文字操作得知道「哪幾格是一個字」</h3>
+        <p>算長度、切字串、轉大寫、搜尋，都要以「字」為單位。如果字串只是格子，程式就只能一格當一個字，Big5 和 UTF-8 的中文都會被切壞。</p>
+      </div>
+      <div class="fig2">
+        <div class="bitrow"><span>「中許」Big5</span><span class="bytes" style="margin:0"><i>A4</i><i>A4</i><i>B3</i><i class="dim">5C</i></span></div>
+        <table style="margin-top:8px"><thead><tr><th>操作</th><th>當格子</th><th>當文字</th></tr></thead><tbody>
+          <tr><td>長度</td><td>4</td><td>2</td></tr>
+          <tr><td>取前 3 個</td><td id="sp3"></td><td>中許</td></tr>
+        </tbody></table>
+      </div>
+    </div>
+
+    <div class="st">
+      <div>
+        <h3>第 4 步：不分開的話，混到不同編碼也不會報錯</h3>
+        <p>C 和 Python 2 的字串就是格子。把一段 Big5 和一段 UTF-8 接起來，程式照接不誤，<strong>不會報錯</strong>。等到顯示時才發現，不管用哪本表讀，都有一半是亂碼，而且很難查出是哪裡混進來的。</p>
+      </div>
+      <div class="fig2">
+        <div class="bitrow"><span>Big5「中」</span><span class="bytes" style="margin:0"><i>A4</i><i>A4</i></span></div>
+        <div class="bitrow"><span>+ UTF-8「中」</span><span class="bytes" style="margin:0"><i class="hi">E4</i><i class="hi">B8</i><i class="hi">AD</i></span></div>
+        <div class="bitrow"><span>接起來</span><span class="bytes" style="margin:0"><i>A4</i><i>A4</i><i class="hi">E4</i><i class="hi">B8</i><i class="hi">AD</i></span></div>
+        <table style="margin-top:8px"><tbody>
+          <tr><td>用 Big5 讀</td><td id="mixB" style="font-size:20px"></td></tr>
+          <tr><td>用 UTF-8 讀</td><td id="mixU" style="font-size:20px"></td></tr>
+        </tbody></table>
+      </div>
+    </div>
+
+    <div class="st">
+      <div>
+        <h3>第 5 步：分開的做法：進來時解碼一次</h3>
+        <p>新語言規定：格子要變成文字，<strong>一定要說用哪本對照表</strong>（解碼）。解碼後，字串裡存的是 Unicode 編號，「中」就是第 20013 號，<strong>跟它原本用哪本表寫的無關</strong>。</p>
+        <p>所以 Big5 來的「中」和 UTF-8 來的「中」，進了字串就是同一個字，可以放心接在一起。</p>
+      </div>
+      <div class="fig2">
+        <div class="bitrow"><span>Big5</span><span class="bytes" style="margin:0"><i>A4</i><i>A4</i></span><span class="eq">→ 20013「中」</span></div>
+        <div class="bitrow"><span>UTF-8</span><span class="bytes" style="margin:0"><i class="hi">E4</i><i class="hi">B8</i><i class="hi">AD</i></span><span class="eq">→ 20013「中」</span></div>
+        <p class="note" style="margin:6px 0 0">解碼後一模一樣</p>
+      </div>
+    </div>
+
+    <div class="st">
+      <div>
+        <h3>第 6 步：出去時編碼一次</h3>
+        <p>要存檔、寫進資料庫、送上網路時，再用一本對照表把編號變回格子（編碼）。編碼問題只會出現在<strong>進來</strong>和<strong>出去</strong>這兩個地方，中間的程式完全不用管。</p>
+      </div>
+      <div class="fig2">
+        <div class="flow" style="margin:0">
+          <div class="bytes" style="margin:0"><i>A4</i><i>A4</i></div>
+          <div class="arr">— 解碼（Big5）→</div>
+          <div class="str">"中"</div>
+          <div></div>
+          <div class="arr">程式裡都用文字處理</div>
+          <div></div>
+          <div class="str">"中"</div>
+          <div class="arr">— 編碼（UTF-8）→</div>
+          <div class="bytes" style="margin:0"><i class="hi">E4</i><i class="hi">B8</i><i class="hi">AD</i></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="st">
+      <div>
+        <h3>第 7 步：型別當場擋住錯誤</h3>
+        <p>因為是兩種型別，忘了解碼就直接拿去混用，程式<strong>當場報錯</strong>，而不是悄悄產生亂碼。Rust 更嚴格：不合法的 UTF-8 根本進不了 <code>String</code>。</p>
+        <p>這是吃過虧換來的：Python 2 的字串其實是格子，常跟 unicode 自動混用，一遇到中文就在奇怪的地方出錯。Python 3（2008）才硬性分開。</p>
+      </div>
+      <div class="fig2">
+        <pre><code># Python 3
+b'\xa4\xa4' + '中'
+# TypeError: can't concat str to bytes
+
+// Rust
+String::from_utf8(vec![0xA4, 0xA4])
+// Err：不是合法的 UTF-8</code></pre>
+      </div>
+    </div>
+
+    <div class="st">
+      <div>
+        <h3>第 8 步：回到你們公司的問題</h3>
+        <p>driver 負責「進來時解碼」那一步。它照資料庫標的 US7ASCII 去讀，<strong>用錯了對照表</strong>，「中」就變成問號。</p>
+        <p><code>CAST_TO_RAW</code> 讓資料以「格子」的身分進來，driver 不解碼；你自己在入口用正確的 Big5 解碼一次，後面就全是正確的文字了。C 的 OCI 本來就只給格子，所以同樣做得到。</p>
+      </div>
+      <div class="fig2">
+        <div class="bitrow"><span>driver 自己解</span><span class="bytes" style="margin:0"><i>A4</i><i>A4</i></span><span class="eq" style="color:var(--mag)">→ ASCII → "??"</span></div>
+        <div class="bitrow"><span>CAST_TO_RAW</span><span class="bytes" style="margin:0"><i>A4</i><i>A4</i></span><span class="eq">→ 你用 Big5 → "中"</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="bytes">
+  <div class="wrap two">
+    <div>
+      <h2>電腦只存位元組，字是「解讀」出來的</h2>
+      <p>電腦裡只有 0～255 的數字（位元組）。「哪個字存成哪幾個位元組」的約定叫<strong>編碼</strong>。同一個「中」：</p>
+      <div class="scroll"><table>
+        <thead><tr><th>編碼</th><th>「中」的位元組</th></tr></thead>
+        <tbody>
+          <tr><td>Big5 / cp950</td><td class="mono">A4 A4</td></tr>
+          <tr><td>UTF-8</td><td class="mono">E4 B8 AD</td></tr>
+          <tr><td>Unicode 編號</td><td class="mono">U+4E2D</td></tr>
+        </tbody>
+      </table></div>
+      <p style="margin-top:12px"><strong>Unicode</strong> 是全世界字的編號表；UTF-8、UTF-16、Big5 是把字存成位元組的不同方法。光看位元組，不知道用哪種編碼，就不知道是什麼字。右邊試試看。</p>
+    </div>
+    <div class="panel">
+      <h3>解碼實驗室</h3>
+      <div class="decs" role="group" aria-label="範例">
+        <button class="dec" data-p="A4 A4" aria-pressed="true">中（Big5）</button>
+        <button class="dec" data-p="E4 B8 AD" aria-pressed="false">中（UTF-8）</button>
+        <button class="dec" data-p="B3 5C" aria-pressed="false">許（Big5）</button>
+      </div>
+      <label for="hex">位元組（十六進位，可自己改）</label>
+      <input type="text" id="hex" value="A4 A4" spellcheck="false" autocomplete="off">
+      <div class="bytes" id="hexTiles"></div>
+      <div class="decs" role="group" aria-label="用哪種編碼解讀">
+        <button class="dec" data-d="big5" aria-pressed="true">用 Big5 解讀</button>
+        <button class="dec" data-d="utf-8" aria-pressed="false">用 UTF-8</button>
+        <button class="dec" data-d="ascii" aria-pressed="false">用 ASCII</button>
+        <button class="dec" data-d="windows-1252" aria-pressed="false">用 Latin-1</button>
+      </div>
+      <div class="out"><b id="decOut"></b><small id="decInfo"></small></div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="strings">
+  <div class="wrap two">
+    <div>
+      <h2>「字串型別是 Unicode」：位元組要先解碼才能變字串</h2>
+      <p>Java、JavaScript、C#、Python、Rust 都把<strong>位元組</strong>和<strong>文字</strong>分成兩種型別。字串裡放的是「已經知道是哪些字」的東西，不記得原本是 Big5 還是 UTF-8。所以位元組要變成字串，一定得<strong>解碼</strong>，而且得說用哪種編碼。</p>
+      <div class="flow">
+        <div class="bytes" style="margin:0"><i>A4</i><i>A4</i></div>
+        <div class="arr">— decode("cp950") →</div>
+        <div class="str">"中"</div>
+        <div class="bytes" style="margin:0"><i>A4</i><i>A4</i></div>
+        <div class="arr">— decode("ascii") →</div>
+        <div class="str" style="color:var(--mag)">錯誤</div>
+      </div>
+      <p><strong>C 不一樣</strong>：C 的字串 <code>char*</code> 就是一串位元組，不解碼、不在乎編碼，原樣交給你。</p>
+      <p>driver 要交給你「字串」，就得替你解碼。它相信資料庫自稱的 US7ASCII，又為了簡單請 Oracle 一律轉成 UTF-8，你沒有地方說「其實這是 Big5」。</p>
+    </div>
+    <div class="panel scroll">
+      <table>
+        <thead><tr><th>語言</th><th>位元組</th><th>文字</th></tr></thead>
+        <tbody>
+          <tr><td>Python</td><td class="mono">bytes</td><td class="mono">str</td></tr>
+          <tr><td>Rust</td><td class="mono">Vec&lt;u8&gt;</td><td class="mono">String（必須是合法 UTF-8）</td></tr>
+          <tr><td>Java</td><td class="mono">byte[]</td><td class="mono">String</td></tr>
+          <tr><td>JavaScript</td><td class="mono">Buffer</td><td class="mono">string</td></tr>
+          <tr><td>C#</td><td class="mono">byte[]</td><td class="mono">string</td></tr>
+          <tr><td>C</td><td class="mono" colspan="2">char*：只有位元組，沒有「字串」這回事</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="history">
+  <div class="wrap">
+    <h2>C 的字串就是位元組：1972 年一個 byte 剛好裝一個字</h2>
+    <p>C 誕生時只需要英文，ASCII 一個字一個 byte，「字 = 位元組」是對的。後來全世界的字塞不進一個 byte，新語言才把兩者分開；C 為了相容一直沒改。點年份或按播放看：</p>
+    <div class="tl">
+      <div class="eras" id="eras"></div>
+      <div class="ticks" id="ticks"></div>
+      <div class="mk" id="mk"></div>
+    </div>
+    <div class="years" id="years" role="group" aria-label="年份"></div>
+    <div class="ev panel">
+      <div class="evtxt">
+        <div class="evy" id="evy"></div>
+        <h3 id="evh"></h3>
+        <p id="evp"></p>
+      </div>
+      <div class="evdemo">
+        <div class="evglyph" id="evg"></div>
+        <div class="bytes" id="evb"></div>
+        <small class="note" id="evn"></small>
+      </div>
+    </div>
+    <div class="tlbtns">
+      <button class="btn" id="tlPrev">← 上一個</button>
+      <button class="btn" id="tlPlay">❚❚ 暫停</button>
+      <button class="btn" id="tlNext">下一個 →</button>
+    </div>
+
+    <div class="two" style="margin-top:34px">
+      <div>
+        <h3>UTF-8 為什麼能救 C</h3>
+        <p>Big5 的第二個 byte 可能落在 <code>40–7E</code>，跟 ASCII 重疊，所以「許」的 <code>5C</code> 會被當成 <code>\</code>。UTF-8 規定中文的每個 byte 都 ≥ <code>80</code>，絕不會被誤認成英文字母或符號，C 舊程式拿 <code>char*</code> 搬 UTF-8 也不會出事。設計 UTF-8 的 Ken Thompson 和 Rob Pike，正是做 Unix 的那批人。</p>
+        <p>C 至今沒改，是因為改不動：Unix 的系統呼叫、檔名、網路封包都是位元組，幾十年的程式碼都建立在 <code>char*</code> 上。C11 的 <code>char16_t</code>、C23 的 <code>char8_t</code> 只是型別標籤，不會幫你解碼。</p>
+      </div>
+      <div class="panel">
+        <h3>每個 byte 可能的範圍（00–FF）</h3>
+        <div class="rng" id="rng"></div>
+        <p class="note" style="margin-top:8px">粉紅色是跟 ASCII 重疊、會被誤認的地方。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="legacy">
+  <div class="wrap two">
+    <div>
+      <h2>以前沒出錯，是因為資料從沒被轉換過</h2>
+      <p>舊 AP 的 <code>NLS_LANG</code> 都設成 <code>.US7ASCII</code>，跟資料庫相同，Oracle 就<strong>不轉換、也不檢查</strong>位元組是不是真的 ASCII。AP 本身跑在繁中 Windows 上，把位元組當 Big5 顯示，畫面就正常。資料庫只是在存位元組。</p>
+      <p>字元集多半是很早就定了（早期安裝預設常是 US7ASCII），之後要改得動 CSALTER 或 DMU，風險高，就一直沿用。</p>
+      <p>只要做了這些事就會壞：換成 UTF-8 的 driver 或 Java；exp/expdp 匯到別的字元集；在 SQL 裡用字串函式。右邊是字串函式的例子。</p>
+    </div>
+    <div class="panel">
+      <h3>SUBSTR 照位元組算，切斷半個字</h3>
+      <p class="note">「中許」存成 4 個位元組。<code>SUBSTR(col,1,3)</code> 以為一個 byte 一個字：</p>
+      <div class="bytes"><i>A4</i><i>A4</i><i>B3</i><i class="dim">5C</i></div>
+      <p>結果：<strong id="substr" style="font-size:22px"></strong></p>
+      <h3 style="margin-top:16px">Big5 第二個位元組會撞到 ASCII</h3>
+      <p class="note">「許」的第二個 byte 是 <code>5C</code>，也就是 ASCII 的 <code>\</code>：</p>
+      <div class="bytes"><i>B3</i><i class="hi">5C</i></div>
+      <p class="note">第二個 byte 落在 a–z 時，<code>UPPER</code> 會把它改掉：</p>
+      <div class="bytes"><i>A4</i><i class="hi">61</i></div>
+      <p id="upper"></p>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="rawhex">
+  <div class="wrap two">
+    <div>
+      <h2>CAST_TO_RAW 不會變大，RAWTOHEX 才會</h2>
+      <p><code>UTL_RAW.CAST_TO_RAW</code> 只是告訴 Oracle「這欄當位元組處理」，長度不變，傳的是二進位。SQL*Plus 把 RAW <em>顯示</em>成 hex，看起來像兩倍，那只是顯示。</p>
+      <p>AI 常推薦 <code>RAWTOHEX</code>，是因為結果只有 <code>0-9A-F</code>，經過任何轉換、任何工具（JDBC、ODBC、Spark、匯出 CSV）都不會壞。但 python-oracledb 和 Rust 能直接拿到 bytes，<strong>不需要多一層 hex</strong>。</p>
+      <p class="note">長度限制：SQL 裡 RAW 最多 2000 bytes（<code>MAX_STRING_SIZE=EXTENDED</code> 時 32767）；CLOB 用 <code>DBMS_LOB.SUBSTR</code> 分段。</p>
+    </div>
+    <div class="panel">
+      <h3>「中文」兩個字，傳過來多大</h3>
+      <div class="bars" id="bars1"></div>
+      <h3 style="margin-top:18px">讀 VARCHAR2(100) 要準備的緩衝區</h3>
+      <div class="bars" id="bars2"></div>
+      <p class="note">UTF-8 一個字最多 4 bytes，driver 得照最壞情況準備。</p>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="why">
+  <div class="wrap">
+    <h2>套件為什麼不開放設定字元集</h2>
+    <div class="why">
+      <div><h3>Oracle 自己就不支援這種用法</h3><p>US7ASCII 裡存 Big5 叫 pass-through，官方明講不支援（garbage in, garbage out）。driver 不會為它留選項。</p></div>
+      <div><h3>就算能設也沒用</h3><p>設成 US7ASCII，Oracle 不轉了，但 driver 會照 ASCII 解碼，碰到 A4 一樣失敗。你要的是「宣稱 ASCII、實際用 Big5 解」，更怪。</p></div>
+      <div><h3>只支援 UTF-8 簡單很多</h3><p>緩衝區大小、bind 長度、錯誤處理都只要算一種。支援任意字元集，得把 Oracle 幾百種字元集對到語言的 codec。</p></div>
+      <div><h3>以前開放過，後來拿掉</h3><p>cx_Oracle 舊版有 <code>encoding=</code>，亂碼 issue 不斷，8.0（2020）統一成 UTF-8。thin mode 只實作 UTF-8，thick 跟著一致。</p></div>
+      <div><h3>Rust 是 crate 沒開放</h3><p>底層 ODPI-C 其實能設 <code>dpiCommonCreateParams.encoding</code>，<code>oracle</code> crate 寫死 UTF-8。要改得 fork。</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="langs">
+  <div class="wrap">
+    <h2>有 Unicode 字串的語言都固定轉換；C/C++ 直接呼叫 OCI 才能設定</h2>
+    <div class="scroll">
+      <table>
+        <thead><tr><th>語言 / 套件</th><th>用戶端字元集</th><th>能讓位元組原樣進來</th></tr></thead>
+        <tbody>
+          <tr><td>Python：python-oracledb（thin/thick）</td><td>固定 UTF-8，忽略 NLS_LANG 的字元集</td><td class="n">不能</td></tr>
+          <tr><td>Rust：oracle crate（ODPI-C）</td><td>寫死 UTF-8</td><td class="n">不能</td></tr>
+          <tr><td>Java：JDBC thin / OCI</td><td>一律轉成 UTF-16</td><td class="n">不能</td></tr>
+          <tr><td>Node.js：node-oracledb</td><td>固定 UTF-8</td><td class="n">不能</td></tr>
+          <tr><td>.NET：ODP.NET</td><td>轉成 UTF-16</td><td class="n">不能</td></tr>
+          <tr><td>C：OCI / Pro*C</td><td><code>NLS_LANG</code> 或 <code>OCIEnvNlsCreate</code> 指定</td><td class="y">可以</td></tr>
+          <tr><td>C：ODPI-C 本身</td><td><code>encoding</code> 參數</td><td class="y">可以</td></tr>
+          <tr><td>C++：OCCI</td><td><code>createEnvironment("US7ASCII", …)</code></td><td class="y">可以</td></tr>
+          <tr><td>C++：OCILIB、OTL、SOCI</td><td>底層 OCI，照 NLS_LANG 或套件設定</td><td class="y">大多可以</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="note" style="margin-top:10px">「不能」的那些都可以用 CAST_TO_RAW 拿到原始位元組。</p>
+  </div>
+</section>
+
+<section class="band" id="fix">
+  <div class="wrap">
+    <h2>三條能拿到正確中文的路</h2>
+    <div class="opts">
+      <div class="opt best">
+        <span class="tag">不改 SQL</span>
+        <h3>OCI 用戶端字元集 = 資料庫</h3>
+        <p>ora2doris 的做法：<code>--client-charset db</code>（預設）讓 Oracle 不轉換，再用 <code>--encoding big5</code>、<code>--eudc-map</code> 在程式裡解碼。沒有 RAW 長度限制。</p>
+        <pre><code>ora2doris --encoding big5 --eudc-map eudc.txt …</code></pre>
+      </div>
+      <div class="opt">
+        <span class="tag">任何套件</span>
+        <h3>CAST_TO_RAW，程式裡解碼</h3>
+        <p>拿到 bytes 自己 <code>.decode('cp950')</code>。用 RAW，不要 RAWTOHEX。</p>
+        <pre><code>SELECT UTL_RAW.CAST_TO_RAW(name) AS name FROM t;
+-- Python
+row.name.decode("cp950")</code></pre>
+        <button class="copy" data-c="SELECT UTL_RAW.CAST_TO_RAW(name) AS name FROM t;">複製 SQL</button>
+      </div>
+      <div class="opt">
+        <span class="tag">在資料庫端解碼</span>
+        <h3>解成 NVARCHAR2</h3>
+        <p>國家字元集是 AL16UTF16，轉 UTF-8 不掉字，程式直接拿到中文。Oracle 多花 CPU；造字通常對不到。</p>
+        <pre><code>SELECT UTL_I18N.RAW_TO_NCHAR(
+  UTL_RAW.CAST_TO_RAW(name), 'ZHT16MSWIN950') AS name
+FROM t;</code></pre>
+        <button class="copy" data-c="SELECT UTL_I18N.RAW_TO_NCHAR(UTL_RAW.CAST_TO_RAW(name), 'ZHT16MSWIN950') AS name FROM t;">複製 SQL</button>
+      </div>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer>一句話：舊 AP 能用，是因為兩邊字元集相同、Oracle 不轉換；新套件固定 UTF-8，Oracle 一轉換，Big5 位元組就壞了。</footer>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const $$=s=>[...document.querySelectorAll(s)];
+const H=a=>a.map(x=>`<i>${x}</i>`).join('');
+const Q=a=>a.map(x=>`<i class="q">${x}</i>`).join('');
+const R={
+  legacy:{bad:false,v:'✓ 顯示「中」：位元組一路原封不動',st:[
+    {p:H(['A4','A4']),t:'資料庫存著 Big5 的「中」：A4 A4，但標成 US7ASCII。'},
+    {p:H(['A4','A4']),t:'用戶端也是 US7ASCII，兩邊相同，Oracle 不轉換也不檢查。'},
+    {p:H(['A4','A4']),t:'OCI 把位元組原樣交出去。'},
+    {p:'<b>中</b>',t:'AP 跑在繁中 Windows，把 A4 A4 當 Big5 顯示。'}]},
+  utf8:{bad:true,v:'✗ 變成「??」：在 Oracle 那站就壞了，救不回來',st:[
+    {p:H(['A4','A4']),t:'資料庫存著 A4 A4，自稱 US7ASCII。'},
+    {p:Q(['3F','3F']),t:'driver 要 UTF-8，Oracle 照 US7ASCII 轉換：A4 不是合法 ASCII，換成 ?（3F）。'},
+    {p:'<i class="s">"??"</i>',t:'driver 用 UTF-8 解碼成字串。'},
+    {p:'<b class="bad">??</b>',t:'程式拿到的已經是問號，原本的位元組不見了。'}]},
+  raw:{bad:false,v:'✓ 顯示「中」：RAW 不算文字，Oracle 不碰它',st:[
+    {p:H(['A4','A4']),t:'SQL 寫 UTL_RAW.CAST_TO_RAW(col)。'},
+    {p:H(['A4','A4']),t:'RAW 是位元組，不是文字，Oracle 不轉換。長度不變。'},
+    {p:`<i class="s">b'\\xa4\\xa4'</i>`,t:'driver 不解碼，交給你 bytes / Vec<u8>。'},
+    {p:'<b>中</b>',t:'你自己 .decode("cp950")。'}]},
+  oci:{bad:false,v:'✓ 顯示「中」：SQL 不用改，也沒有 RAW 長度限制',st:[
+    {p:H(['A4','A4']),t:'資料庫存著 A4 A4。'},
+    {p:H(['A4','A4']),t:'ora2doris 直接呼叫 OCI，用戶端字元集設成跟資料庫一樣：不轉換。'},
+    {p:H(['A4','A4']),t:'C 的 char* 只是位元組，原樣交出。'},
+    {p:'<b>中</b>',t:'--encoding big5 在程式裡解碼，造字用 --eudc-map。'}]}
+};
+const X=['12.5%','37.5%','62.5%','87.5%'];
+const pk=$('#pk'),stns=$$('.stn');
+let cur='utf8',step=0,timer=0;
+function show(){
+  const r=R[cur],s=r.st[step];
+  pk.style.left=X[step];
+  setTimeout(()=>{pk.innerHTML=s.p;pk.classList.remove('pop');void pk.offsetWidth;pk.classList.add('pop')},step?600:0);
+  stns.forEach((e,i)=>e.classList.toggle('on',i===step));
+  $$('#steps li').forEach((e,i)=>{e.classList.toggle('seen',i<=step);e.classList.toggle('now',i===step)});
+  $('#verdict').textContent=step===3?r.v:'';
+  $('#verdict').style.color=r.bad?'var(--mag)':'var(--ink)';
+  $('#rail').classList.toggle('bad',r.bad&&step>=1);
+}
+function tick(){
+  show();
+  timer=setTimeout(()=>{step=step<3?step+1:0;tick()},step<3?1700:4200);
+}
+function start(name){
+  cur=name;step=0;clearTimeout(timer);
+  $$('.tab').forEach(b=>b.setAttribute('aria-pressed',b.dataset.r===name));
+  const esc=t=>t.replace(/</g,'&lt;');
+  $('#steps').innerHTML=R[name].st.map((s,i)=>`<li><span>第 ${i+1} 站</span>${esc(s.t)}</li>`).join('');
+  tick();
+}
+$$('.tab').forEach(b=>b.addEventListener('click',()=>start(b.dataset.r)));
+$('#replay').addEventListener('click',()=>start(cur));
+start('utf8');
+
+/* decoder lab */
+const parse=t=>(t.match(/[0-9a-fA-F]{2}/g)||[]).slice(0,24).map(h=>parseInt(h,16));
+let enc='big5';
+function decode(bs,e){
+  if(e==='ascii')return bs.map(b=>b<128?String.fromCharCode(b):'?').join('');
+  return new TextDecoder(e).decode(new Uint8Array(bs));
+}
+function lab(){
+  const bs=parse($('#hex').value);
+  $('#hexTiles').innerHTML=bs.map(b=>`<i>${b.toString(16).toUpperCase().padStart(2,'0')}</i>`).join('');
+  const s=decode(bs,enc);
+  $('#decOut').textContent=s||'（空）';
+  const cps=[...s].map(c=>'U+'+c.codePointAt(0).toString(16).toUpperCase().padStart(4,'0'));
+  const bad=s.includes(String.fromCharCode(0xFFFD))||(enc==='ascii'&&s.includes('?')&&bs.some(b=>b>127));
+  $('#decInfo').textContent=(cps.join(' ')||'')+(bad?' · 有位元組在這種編碼下不合法':'');
+}
+$$('[data-p]').forEach(b=>b.addEventListener('click',()=>{$$('[data-p]').forEach(x=>x.setAttribute('aria-pressed',x===b));$('#hex').value=b.dataset.p;lab()}));
+$$('[data-d]').forEach(b=>b.addEventListener('click',()=>{enc=b.dataset.d;$$('[data-d]').forEach(x=>x.setAttribute('aria-pressed',x===b));lab()}));
+$('#hex').addEventListener('input',()=>{$$('[data-p]').forEach(x=>x.setAttribute('aria-pressed','false'));lab()});
+lab();
+
+/* legacy examples */
+const b5=a=>new TextDecoder('big5').decode(new Uint8Array(a));
+$('#substr').textContent=`「${b5([0xA4,0xA4,0xB3])}」 ← 只剩半個「許」`;
+$('#upper').textContent=`A4 61 是「${b5([0xA4,0x61])}」，UPPER 把 61（a）改成 41（A），變成 A4 41「${b5([0xA4,0x41])}」。`;
+
+/* bars */
+const bars=(id,rows)=>{const m=Math.max(...rows.map(r=>r[1]));$(id).innerHTML=rows.map(r=>`<div class="bar"><span>${r[0]}</span><div class="fill${r[2]?' m':''}" style="width:${r[1]/m*100}%"></div><span class="v">${r[1]} B</span></div>`).join('')};
+bars('#bars1',[['VARCHAR2 原始',4],['CAST_TO_RAW',4],['RAWTOHEX',8,1]]);
+bars('#bars2',[['當文字讀（UTF-8）',400,1],['當 RAW 讀',100]]);
+
+/* history timeline */
+const Y0=1960,Y1=2026,pos=y=>((y-Y0)/(Y1-Y0)*100)+'%';
+$('#eras').innerHTML=[[1960,1980,'a','一字一 byte'],[1980,1992,'b','各國編碼'],[1992,2026,'c','Unicode / UTF-8']].map(e=>`<div class="era ${e[2]}" style="left:${pos(e[0])};width:calc(${pos(e[1])} - ${pos(e[0])})">${e[3]}</div>`).join('');
+$('#ticks').innerHTML=[1960,1980,2000,2020].map(y=>`<span style="left:${pos(y)}">${y}</span>`).join('');
+const EV=[
+  {y:1963,h:'ASCII：128 個字，7 個位元就夠',p:'美國制定 ASCII，只有英文字母、數字和標點。一個 byte 有 8 位元，裝一個 ASCII 字還有剩。',g:'A',b:['41'],n:'A = 41'},
+  {y:1972,h:'C 誕生：char 就是 byte',p:'貝爾實驗室為 Unix 寫出 C，機器是記憶體只有幾十 KB 的 PDP-11。只需要英文，所以 char = 1 byte = 1 個字，字串就是一串 char 加上結尾的 00。又省又簡單，在當時完全正確。',g:'"Hi"',b:['48','69','00'],n:'字串 = 位元組 + 結尾 00'},
+  {y:1984,h:'Big5：中文用兩個 byte 表示一個字',p:'一個 byte 只有 256 種，中文幾萬字塞不下。台灣的 Big5、中國的 GB2312（1980）、日本的 Shift_JIS 都改用兩個 byte。前 128 個仍跟 ASCII 一樣，所以 C 程式不用改就能「搬運」中文。',g:'中',b:['A4','A4'],n:'Big5'},
+  {y:1987,l:'1980 年代',h:'問題浮現：程式以為一個 byte 一個字',p:'strlen 回傳的是 byte 數；切字串會切到半個字。更糟的是 Big5 第二個 byte 可能等於 ASCII 符號：「許」的 5C 就是 \\，在 C 字串、路徑裡被當成跳脫字元。這就是有名的「許功蓋」問題。',g:'許',b:['B3','5C'],n:'5C = \\'},
+  {y:1989,h:'ANSI C 補上 wchar_t 和 locale',p:'C 標準加入寬字元 wchar_t 和 setlocale、mbstowcs 等函式，但 wchar_t 在 Windows 是 2 bytes、Linux 是 4 bytes，各平台不一致，大家還是繼續用 char*。',g:'L"中"',b:['2D','4E'],n:'Windows 上的 wchar_t'},
+  {y:1991,h:'Unicode 1.0：全世界一張表',p:'把所有語言的字編進同一張表，每個字一個號碼。當時以為 16 位元（65,536 個）就夠了。',g:'中',b:['4E','2D'],n:'U+4E2D'},
+  {y:1992,h:'UTF-8：讓 C 的位元組字串也能裝 Unicode',p:'Ken Thompson 和 Rob Pike（Unix 那批人）在餐廳的餐墊上設計出 UTF-8：ASCII 完全不變，其他字的每個 byte 都 ≥ 80，絕不會被誤認成 ASCII。C 的 char* 不用改就能用。',g:'中',b:['E4','B8','AD'],n:'UTF-8'},
+  {y:1995,h:'Java、JavaScript：字串一開始就是 Unicode',p:'Windows NT（1993）、Java、JavaScript 都選 16 位元的 Unicode 當字串。從此「字串」是字，不是位元組；位元組另外用 byte[] 裝。',g:'"中"',b:['4E','2D'],n:'String 裡存的是 U+4E2D'},
+  {y:1996,h:'Unicode 2.0：16 位元不夠了',p:'字數超過 65,536，加入代理對（surrogate pair）。UTF-16 也變成一個字可能佔兩格，Java 的 length() 從此不一定等於字數。',g:'😀',b:['D8','3D','DE','00'],n:'UTF-16 代理對'},
+  {y:2001,h:'Oracle 有了 AL32UTF8，但舊庫留在 US7ASCII',p:'Oracle 9i 起可以用 AL32UTF8（UTF-8）。可是更早建好的資料庫要改字元集風險很高，很多就一直維持 US7ASCII，裡面存著 Big5 位元組。',g:'中',b:['A4','A4'],n:'你們公司的資料庫'},
+  {y:2008,h:'Python 3：bytes 和 str 正式分家',p:'Python 2 的 str 其實是位元組，常跟 unicode 自動混用，一遇中文就在奇怪的地方報 UnicodeDecodeError。Python 3 把兩者分開、不自動轉換，同年 UTF-8 也成為網頁最常用的編碼。',g:"b'\\xa4\\xa4'",b:['A4','A4'],n:'.decode("cp950") → "中"'},
+  {y:2015,h:'Rust 1.0：String 一定是合法 UTF-8',p:'不合法的位元組根本進不了 String，只能放在 Vec<u8>。處理字串時不必擔心裡面有半個字。',g:'String',b:['E4','B8','AD'],n:'只收合法 UTF-8'},
+  {y:2026,l:'今天',h:'今天：網頁約 98% 是 UTF-8，C 仍是位元組',p:'新語言都把位元組和文字分開；C 為了相容，char* 還是位元組。你用 OCI 時拿到的正是原始位元組，所以能自己用 Big5 解碼。',g:'char*',b:['A4','A4'],n:'C：原樣交給你'}
+];
+let ei=0,etimer=0,playing=true;
+$('#years').innerHTML=EV.map((e,i)=>`<button class="yr" data-i="${i}" aria-pressed="false">${e.l||e.y}</button>`).join('');
+function evShow(i){
+  ei=(i+EV.length)%EV.length;const e=EV[ei];
+  $('#mk').style.left=pos(e.y);
+  $('#evy').textContent=e.l||e.y;$('#evh').textContent=e.h;$('#evp').textContent=e.p;
+  $('#evg').textContent=e.g;$('#evn').textContent=e.n;
+  $('#evb').innerHTML=e.b.map(x=>`<i>${x}</i>`).join('');
+  $$('.yr').forEach((b,j)=>b.setAttribute('aria-pressed',j===ei));
+  const ev=$('.ev');ev.classList.remove('fade');void ev.offsetWidth;ev.classList.add('fade');
+}
+function evLoop(){clearTimeout(etimer);if(playing)etimer=setTimeout(()=>{evShow(ei+1);evLoop()},5200)}
+function setPlay(p){playing=p;$('#tlPlay').textContent=p?'❚❚ 暫停':'▶ 播放';evLoop()}
+$$('.yr').forEach(b=>b.addEventListener('click',()=>{evShow(+b.dataset.i);setPlay(false)}));
+$('#tlPrev').addEventListener('click',()=>{evShow(ei-1);setPlay(false)});
+$('#tlNext').addEventListener('click',()=>{evShow(ei+1);setPlay(false)});
+$('#tlPlay').addEventListener('click',()=>setPlay(!playing));
+if(matchMedia('(prefers-reduced-motion: reduce)').matches)playing=false;
+evShow(0);setPlay(playing);
+
+/* byte ranges */
+const seg=(a,b,c)=>`<i class="${c||''}" style="left:${a/256*100}%;width:${(b-a+1)/256*100}%"></i>`;
+$('#rng').innerHTML=[
+  ['ASCII',seg(0,0x7F,'a')],
+  ['Big5 第 1 byte',seg(0x81,0xFE)],
+  ['Big5 第 2 byte',seg(0x40,0x7E,'o')+seg(0xA1,0xFE)],
+  ['UTF-8 第 1 byte',seg(0xC2,0xF4)],
+  ['UTF-8 後續 byte',seg(0x80,0xBF)]
+].map(r=>`<div class="rr"><span>${r[0]}</span><div class="rb">${r[1]}</div></div>`).join('')+'<div class="rax"><span>00</span><span>40</span><span>80</span><span>C0</span><span>FF</span></div>';
+
+/* bit rows */
+$$('.bits[data-b]').forEach(el=>{let h=false,out='';for(const c of el.dataset.b){if(c==='['){h=true;continue}if(c===']'){h=false;continue}if(c===' '){out+='<i class="sp"></i>';continue}const cl=c==='x'?'xx':h?'hl':c==='1'?'on':'';out+=`<b class="${cl}">${c}</b>`}el.innerHTML=out});
+
+/* split section */
+{const bb=a=>new TextDecoder('big5').decode(new Uint8Array(a)),uu=a=>new TextDecoder('utf-8').decode(new Uint8Array(a));
+$('#sp3').textContent=bb([0xA4,0xA4,0xB3])+'（半個字）';
+const m=[0xA4,0xA4,0xE4,0xB8,0xAD];$('#mixB').textContent=bb(m);$('#mixU').textContent=uu(m);}
+
+/* copy */
+$$('.copy').forEach(b=>b.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(b.dataset.c);b.textContent='已複製'}catch(e){b.textContent='無法複製，請手動選取'}setTimeout(()=>b.textContent='複製 SQL',1800)}));
+}
+</script>
+</body>
+</html>
